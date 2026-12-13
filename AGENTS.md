@@ -38,6 +38,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Đã xong `docs/PRD.md`, `docs/yeu-cau.md` (NFR 6 hạng mục), `docs/kien-truc.md`, [ADR 001](docs/adr/001-chon-cong-nghe.md) (`Accepted`), `docs/man-hinh.md` và `docs/wireframe/index.html` cho 8 UC Must.
-- **Việc tiếp theo:** Chốt phản hồi wireframe `docs/wireframe/index.html`, rồi thiết kế sơ đồ CSDL `docs/database/so-do.md` và điền cột API vào `docs/man-hinh.md` (tiếp GĐ 3).
-- **Lưu ý nóng:** `src/` còn trống; `docs/yeu-cau.md` còn 2 ý nhỏ `[CẦN HỎI KHÁCH]` (giờ cao điểm & 3 mốc chi nhánh); cấm phình khỏi 8 UC Must; mọi image phải hỗ trợ `linux/arm64`.
+- **Đang dừng ở đâu:** Đã hoàn thiện `docs/PRD.md` (58 dòng, đồng bộ `yeu-cau.md` & `man-hinh.md`), `docs/yeu-cau.md`, `docs/kien-truc.md`, [ADR 001](docs/adr/001-chon-cong-nghe.md) (`Accepted`), `docs/man-hinh.md` và `docs/wireframe/index.html` cho 8 UC Must.
+- **Việc tiếp theo:** Chốt phản hồi wireframe `docs/wireframe/index.html`, rồi thiết kế `docs/database/so-do.md`, `docs/phan-quyen.md`, `docs/api.md` và điền cột API vào `docs/man-hinh.md` (tiếp GĐ 3).
+- **Lưu ý nóng:** `src/` còn trống; `docs/PRD.md` chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]` (giờ cao điểm & 3 mốc chi nhánh); cấm phình khỏi 8 UC Must; mọi image hỗ trợ `linux/arm64`.
