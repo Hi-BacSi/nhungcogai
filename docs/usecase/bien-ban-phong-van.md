@@ -1,0 +1,527 @@
+# Biên bản phỏng vấn nghiệp vụ
+
+> Mỗi buổi phỏng vấn là một mục riêng. Chép **nguyên lời** câu trả lời quan
+> trọng trước, rồi mới diễn giải — để không mất sắc thái của người trong cuộc.
+
+## Cách ghi
+
+- Ghi ngày, người tham gia, thời lượng.
+- Tách rõ: **câu hỏi** / **câu trả lời nguyên văn** / **diễn giải của người ghi**.
+- Đánh dấu `❗` cho câu trả lời mâu thuẫn với tài liệu đã có.
+- Đánh dấu `❓` cho câu hỏi chưa được trả lời → chuyển sang
+  [danh-sach-no.md](danh-sach-no.md).
+
+---
+
+## Buổi #01 — 2026-12-12
+
+| | |
+|---|---|
+| **Người tham gia** | Chủ dự án (Founder) — người trực tiếp vận hành hằng ngày |
+| **Người phỏng vấn** | Chuyên viên phân tích nghiệp vụ (BA) |
+| **Thời lượng** | ~25 phút (phỏng vấn ngược, 9 câu, hỏi từng câu một) |
+| **Hình thức** | online / ghi chú gửi lại |
+
+### Bối cảnh buổi nói chuyện
+
+Chủ dự án muốn xây một hệ thống quản trị cho **sữa chua nếp cẩm** dùng cho chính
+mình: quản lý khách hàng & đơn hàng, thu chi nguyên vật liệu, biết lợi nhuận,
+nhắc nhân viên gọi khách mua lại, quản lý nhiều chi nhánh, quản lý ship với các
+bên vận chuyển, biết tủ lạnh mỗi chi nhánh còn bao nhiêu, quản lý sản phẩm bán
+theo hộp/combo 5–10–20 (về lâu dài bán thêm sản phẩm khác), và có khách đặt
+**gói tháng** (mỗi tuần mua 1 lần). Vì làm việc này hằng ngày nên rất dễ bỏ sót
+thói quen vô thức và trường hợp ngoại lệ → buổi phỏng vấn này nhằm moi ra
+**quy trình thật**, không bàn về giao diện/công nghệ.
+
+**Phạm vi:** quy trình vận hành thực tế hằng ngày tại 2 chi nhánh (Sài Gòn, Bảo Lộc).
+
+### Câu hỏi & câu trả lời (nguyên văn)
+
+#### Câu 1
+
+> **H:** Hãy nhớ lại **ngày làm việc gần nhất của bạn** — từ lúc sáng bắt đầu công
+> việc cho đến khi xử lý xong đơn hàng đầu tiên: Đầu ngày bạn mở cái gì ra xem
+> trước tiên (Zalo, Facebook, sổ giấy, file Excel, hay gọi hỏi nhân viên ở chi
+> nhánh)? Và khi có một khách nhắn/gọi đặt sữa chua nếp cẩm, thông tin đơn hàng đó
+> đi qua những tay ai, được ghi chép ở đâu cho tới lúc hàng rời khỏi tủ lạnh?
+
+> **Đ:**
+> - đầu ngày tôi mở zalo nhóm, telegram nhóm lên xem trước có đơn hàng nào nhắn vào đó hay không
+> - khi có một khách nhắn/gọi đặt sữa chua nếp cẩm, thông tin đơn hàng đó được đăng vào nhóm zalo, telegram để cho mọi người trong team founder biết và được lưu trên zalo,telegram đó luôn
+
+> **Ghi chú:** Nguồn sự thật duy nhất của đơn hàng hiện là **tin nhắn trong nhóm
+> Zalo + Telegram**, không có sổ/Excel trung tâm. Hai kênh song song → cùng một
+> đơn có thể tồn tại ở hai nơi với nội dung khác nhau.
+
+#### Câu 2
+
+> **H:** Khi một đơn hàng vừa được thả vào nhóm Zalo hoặc Telegram như vậy, điều gì
+> xảy ra tiếp theo để đơn đó **không bị trôi hoặc bị hai người làm trùng**? Cụ
+> thể: ai là người chốt xem **chi nhánh nào** sẽ xuất hàng, bằng cách nào người đó
+> biết chắc tủ lạnh ở chi nhánh kia còn đủ số hộp (nhất là khi khách đặt combo
+> 10–20 hộp), và nếu chi nhánh gần khách nhất hết hàng trong tủ thì lúc đó mọi
+> người xoay xở ra sao?
+
+> **Đ:**
+> - sẽ có 2 bạn chuyên bên nấu sữa chua nếp cẩm xem và chuẩn bị, hiện tại có 2 chi nhánh 1 ở bảo lộc và 1 ở sài gòn. Ở SG thì có 2 bạn đảm nhiệm nấu và xem đơn, còn bảo lộc thì có 1 bạn đảm nhiệm nấu và xem đơn
+
+> **Ghi chú:** Mỗi chi nhánh là một **đơn vị tự vận hành trọn vòng** (nấu + xem
+> đơn), không có điều phối chéo giữa hai chi nhánh. Vai trò "vừa nấu vừa xem
+> đơn" rất dễ xung đột khi cao điểm. Vấn đề *chống trôi đơn / chống làm trùng /
+> xoay hàng giữa chi nhánh* chưa được trả lời trực tiếp → xem `❓` bên dưới.
+
+#### Câu 3
+
+> **H:** Nói kỹ hơn về **cái tủ lạnh ở mỗi chi nhánh** nhé: Mỗi lần các bạn nấu
+> xong một mẻ sữa chua nếp cẩm và cất vào tủ lạnh, bạn có biết chính xác mẻ đó ra
+> được bao nhiêu hộp và **tủ đang có hàng của ngày nào (sắp hết hạn chưa)**
+> không? Ngoài chuyện bán ra theo đơn (lẻ hay gom thành combo 5, 10, 20 hộp), thực
+> tế có những trường hợp nào làm hộp sữa chua biến mất khỏi tủ lạnh mà **không
+> thu được tiền** (ví dụ: hết hạn phải bỏ, bị tách nước/lên men chua quá, vỡ khi
+> vận chuyển, tặng khách dùng thử, hay người nhà/founder lấy ăn) — và hiện tại các
+> bạn đang xử lý, báo lại những hộp đó như thế nào?
+
+> **Đ:**
+> - Mỗi lần nấu xong một mẻ sữa chua nếp cẩm và cất vào tủ lạnh, mẻ đó ra được từ 63-64 hộp, và tủ cũng cs hàng của 2-3 ngày nấu trước đó
+> - trường hợp nào làm hộp sữa chua biến mất khỏi tủ lạnh mà không thu được tiền bao gồm: hết hạn quá 9 ngày phải bỏ, tặng khách dùng thử, người nhà/founder lấy ăn, hiện tại thì chưa có báo lại những hộp đó
+
+> **Ghi chú:** ❗ Tồn kho thực tế là **nhiều lô chồng lên nhau trong cùng tủ**
+> (2–3 ngày nấu gối đầu) với **hạn dùng 9 ngày** → bắt buộc xuất theo lô cũ trước
+> (FIFO), nếu không sẽ vừa bán lô mới vừa bỏ lô cũ. Ba loại "hộp rời tủ không thu
+> tiền" (hết hạn, tặng thử, người nhà lấy) hiện **không được ghi nhận** → tồn kho
+> sổ sách và tủ thật chắc chắn lệch dần.
+
+#### Câu 4
+
+> **H:** Bây giờ nói về nhóm khách rất đặc thù mà bạn nhắc lúc đầu: **khách đặt
+> theo gói tháng (mỗi tuần mua 1 lần)** và cách bạn bán **combo 5, 10, 20 hộp**.
+> Thực tế khi một khách đăng ký gói tháng, họ **trả tiền trước cả tháng một cục**
+> hay **nhận tuần nào trả tuần đó**? Mỗi tuần tới hẹn giao thì ai nhớ mà nhắc
+> chuẩn bị hàng? Và khi khách đột xuất báo *"tuần này chị đi công tác, dời sang
+> tuần sau"* hoặc *"tuần này cho chị thêm 2 hộp nữa"* thì hiện tại bạn đang ghi
+> nhớ và tính tiền bù trừ như thế nào?
+
+> **Đ:**
+> - Khi một khách đăng ký gói tháng, họ trả tiền trước cả tháng một cục
+> - Mỗi tuần tới hẹn giao phải note bằng giấy lại chứ không ai nhắc cả
+> - khi khách đột xuất báo "tuần này chị đi công tác, dời sang tuần sau" hoặc "tuần này cho chị thêm 2 hộp nữa" thì hiện tại đang ghi nhớ bằng note ra giấy thôi và chưa biết cách tính tiền bù trừ thế nào
+
+> **Ghi chú:** ❗ Ba rủi ro chồng lên nhau: (1) **doanh thu nhận trước** cả tháng
+> nhưng giao rải từng tuần → doanh thu và chi phí nằm ở hai kỳ khác nhau; (2) lịch
+> giao chỉ nằm trên **giấy note**, không ai nhắc → dễ giao sót; (3) **dời tuần /
+> thêm hộp chưa có quy tắc bù trừ** → cuối tháng không biết còn nợ khách mấy hộp
+> hay khách còn nợ tiền.
+
+#### Câu 5
+
+> **H:** Sang khâu **giao hàng và thu tiền** ở cả Sài Gòn lẫn Bảo Lộc: Khi hàng đã
+> lấy ra khỏi tủ lạnh để đi giao, các bạn đang dùng những bên vận chuyển nào (Grab,
+> Ahamove, Lalamove, nhân viên tự chạy, hay khách ghé lấy)? Phí ship thực tế ai trả
+> — có trường hợp nào bạn thu khách một mức ship cố định (hoặc freeship cho
+> combo/gói tháng) rồi **shop tự bù phần chênh** khi trời mưa, giờ cao điểm không?
+> Và nếu gặp ca **khách không nghe máy, bom hàng hoặc shipper làm vỡ/chậm** thì
+> hàng và tiền ship lúc đó xử lý ra sao?
+
+> **Đ:**
+> - Khi hàng đã lấy ra khỏi tủ lạnh để đi giao, hiện tại đang khởi nghiệp ban đầu nên sẽ do 2 bạn ở SG chạy xe đi ship, hoặc tự ghé lấy với đơn đầu tiên thì freeship. Nhưng trong vài tháng tới sẽ dùng những bên vận chuyển khác
+> - có trường hợp nào bạn thu khách một mức ship cố định (hoặc freeship cho combo/gói tháng) rồi shop tự bù phần chênh khi trời mưa, giờ cao điểm không? chưa vì hiện tại đơn đầu là freeship
+> - nếu gặp ca khách không nghe máy, bom hàng hoặc shipper làm vỡ/chậm thì hàng và tiền ship lúc đó xử lý ra sao: vẫn chưa gặp tình huống này, viện hiện tại đang bán cho những khách thân quen
+
+> **Ghi chú:** Giai đoạn hiện tại: **ship nội bộ bằng xe của nhân viên**, khách
+> quen tự ghé lấy, **freeship cho đơn đầu tiên**. Ba ngoại lệ chưa xảy ra (không
+> nghe máy, bom hàng, shipper làm vỡ/chậm) nhưng **sẽ xảy ra ngay khi mở rộng
+> sang bên vận chuyển ngoài** → cần chốt trước chứ không thể chờ gặp rồi xử lý.
+
+#### Câu 6
+
+> **H:** Bây giờ đi sâu vào bài toán **nguyên vật liệu và lợi nhuận** — đây thường
+> là chỗ dễ bị "lãi ảo" nhất: Thực tế khi đi mua nguyên vật liệu (sữa, nếp cẩm,
+> đường, hộp nhựa, muỗng, tem nhãn, túi giữ nhiệt...), **ai là người mua**, mua gộp
+> cho cả tuần/tháng hay mua lắt nhắt theo từng mẻ nấu? Hai chi nhánh **Sài Gòn và
+> Bảo Lộc tự mua riêng** hay có chuyển hàng/nguyên liệu qua lại cho nhau không? Và
+> hiện tại hóa đơn mua nguyên liệu cùng các chi phí khác (như tiền xăng tự đi ship,
+> tiền điện tủ lạnh, lương các bạn nhân viên) đang được ghi lại ở đâu?
+
+> **Đ:**
+> - Thực tế khi đi mua nguyên vật liệu (sữa, nếp cẩm, đường, hộp nhựa, muỗng, tem nhãn, túi giữ nhiệt...), ai là người mua: do 2 bạn ở SG đi mua ở bách hóa xanh, còn ở Bảo Lộc thì do 1 bạn đi mua ở bách hóa xanh
+> - Cả 2 chi nhánh đều mua lắt nhắt theo từng mẻ nấu
+> - Hai chi nhánh Sài Gòn và Bảo Lộc tự mua riêng
+> - hiện tại hóa đơn mua nguyên liệu thì do các bạn đi mua rồi ghi lại trong giấy note còn các chi phí khác như tiền xăng tự đi ship, tiền điện tủ lạnh thì chưa tính tới
+
+> **Ghi chú:** ❗ **Giá vốn mỗi mẻ bị phân tán** thành nhiều lần mua lắt nhắt ở
+> Bách Hóa Xanh, ghi giấy note, không gắn chi nhánh/mẻ. Chi phí vận hành thật
+> (xăng ship, điện tủ lạnh) **chưa được tính vào bất kỳ đâu** → mọi con số lãi
+> tính ra hiện tại đều là **lãi gộp, chưa phải lãi thật**.
+
+#### Câu 7
+
+> **H:** Liên quan trực tiếp tới chỗ mua nguyên liệu và bán hàng đó là **dòng tiền
+> thực tế**: Khi khách trả tiền mua sữa chua (chuyển khoản hay tiền mặt), tiền đó
+> chảy về đâu — một tài khoản chung, tài khoản riêng của từng founder, hay các bạn
+> nhân viên cầm tiền mặt? Ngược lại, lúc các bạn ra Bách Hóa Xanh mua nguyên liệu
+> cho mẻ mới thì các bạn **ứng tiền túi rồi cuối tuần quyết toán lại**, hay **rút
+> thẳng từ tiền bán hàng / quỹ riêng của chi nhánh**? Và cuối tuần hoặc cuối tháng,
+> bạn đang gom số liệu bằng cách nào để biết tháng đó lời hay lỗ?
+
+> **Đ:**
+> - Khi khách trả tiền mua sữa chua thì có chuyển khoản và có tiền mặt, tiền đó do 2 bạn ở SG nhận còn ở Bảo Lộc thì do 1 đi mua hàng lúc nãy nhận luôn
+> - lúc các bạn ra Bách Hóa Xanh mua nguyên liệu cho mẻ mới thì các bạn rút thẳng từ tiền bán hàng / quỹ riêng của chi nhánh
+> - cuối tuần hoặc cuối tháng, vẫn chưa gom số liệu để biết tháng đó lời hay lỗ
+
+> **Ghi chú:** ❗ Đây là **điểm mù lớn nhất**: mỗi chi nhánh tự thu tiền (tiền mặt
+> + chuyển khoản vào tài khoản riêng), tự rút ra mua nguyên liệu — **không có quỹ
+> chung, không đối soát, chưa từng chốt lãi/lỗ**. Muốn biết lãi thật thì phải dựng
+> lại toàn bộ dòng tiền hai chiều (thu – chi) theo từng chi nhánh, từng ngày.
+
+#### Câu 8
+
+> **H:** Bây giờ nói về ý bạn muốn **nhắc nhân viên gọi/nhắn khách mua lại sau vài
+> ngày**: Theo thói quen ăn thực tế của khách nhà bạn, **sau bao nhiêu ngày** kể từ
+> lúc nhận hàng thì nên hỏi thăm mua lại — mốc đó có khác nhau giữa khách mua **vài
+> hộp lẻ** với khách mua **combo 10–20 hộp** không? Hiện tại **ai** là người
+> nhắn/gọi cho khách (bạn hay các bạn ở chi nhánh), và khi gọi mà khách bảo *"nhà
+> chị chưa ăn hết, mấy hôm nữa gọi lại"* hoặc *"thôi đợt này chị không lấy"* — hay
+> với khách **đang chạy gói tháng** — thì bạn muốn tránh những tình huống "vô
+> duyên" nào khi nhắc lại?
+
+> **Đ:**
+> - Theo thói quen ăn thực tế của khách nhà, với những ai mua 5-10 hộp thì tầm 4-5 ngày là gọi hỏi mua lại còn mua 20 hộp thì tầm 7 ngày
+> - Hiện tại bạn của người nào thì người đó sẽ nhắn hoặc gọi
+> - khi gọi mà khách bảo "nhà chị chưa ăn hết, mấy hôm nữa gọi lại" hoặc "thôi đợt này chị không lấy" — hay với khách đang chạy gói tháng — thì bạn muốn tránh những tình huống "vô duyên" nào khi nhắc lại: chê sản phẩm ăn dở quá
+
+> **Ghi chú:** Quy tắc nhắc lại **không theo chi nhánh mà theo quan hệ cá nhân**
+> ("bạn của ai thì người đó gọi") → mỗi khách phải có **một người phụ trách** để
+> tránh hai người cùng gọi. Mốc nhắc: **5–10 hộp → 4–5 ngày; 20 hộp → 7 ngày**.
+> Cần loại trừ khỏi danh sách nhắc: khách **đang chạy gói tháng** (đã có lịch giao
+> riêng) và khách đã từng **chê sản phẩm** — gọi lại những người này sẽ phản cảm.
+
+#### Câu 9
+
+> **H:** Về **cách tính tiền linh động và kế hoạch bán thêm sản phẩm mới** về lâu
+> dài: Hiện tại với khách quen, khi mua **combo 5, 10, 20 hộp** thì bạn giảm giá
+> trực tiếp hay tặng thêm hộp — và nếu khách mua số lỡ cỡ (ví dụ **7 hộp** hay
+> **12 hộp**) thì bạn tính giá kiểu gì? Có trường hợp khách quen **nhận hàng trước
+> rồi vài ngày sau mới chuyển khoản (ghi nợ)** hoặc bạn tự giảm giá riêng cho từng
+> người không? Cuối cùng, khi sau này bạn bán thêm sản phẩm khác, những món đó có
+> cũng **nấu theo mẻ, trữ tủ lạnh với hạn dùng riêng** và bán **gộp chung trong
+> cùng một đơn hoặc gói tháng** không?
+
+> **Đ:**
+> - Hiện tại với khách quen, khi mua combo 5, 10, 20 hộp thì tặng thêm hộp
+> - Tôi chỉ bán 5,10,20 hộp chứ chưa bao giờ gặp khách 7 hộp hay 12 hộp
+> - Có trường hợp khách quen nhận hàng trước rồi vài ngày sau mới chuyển khoản (ghi nợ) hoặc bạn tự giảm giá riêng cho từng người không? hiện tại nhận hàng là trả tiền ngay chứ chưa có ai mắc nợ cả, đôi lúc bạn của founder thì founder sẽ tự giảm 1 ít tiền
+> - khi sau này bạn bán thêm sản phẩm khác, những món đó có cũng nấu theo mẻ, trữ tủ lạnh với hạn dùng riêng và bán gộp chung trong cùng một đơn hoặc gói tháng không? có luôn
+
+> **Ghi chú:** ❗ **Combo là tặng hộp chứ không giảm giá** → hàng tặng vẫn là hàng
+> thật rời tủ, phải trừ tồn kho và tính vào giá vốn, nếu không lợi nhuận bị thổi
+> lên. Đã có **giảm giá tay** của founder cho bạn bè → không khớp bảng giá chuẩn.
+> Sản phẩm tương lai **cùng mẻ, cùng tủ lạnh, hạn dùng riêng, gộp chung đơn/gói
+> tháng** → mô hình dữ liệu phải hỗ trợ **n-sản phẩm, n-lô, n-hạn** ngay từ đầu,
+> không được thiết kế cứng một sản phẩm.
+
+### Phát hiện chính
+
+- Nguồn sự thật của đơn hàng là **nhóm Zalo + Telegram**, không có nơi chốt duy
+  nhất.
+- **Tồn kho chưa được theo dõi**: mỗi mẻ 63–64 hộp, nhiều lô chồng lên nhau, hạn 9
+  ngày, chưa có FIFO, chưa có ghi nhận hộp hỏng/tặng/người nhà lấy.
+- **Chưa từng chốt lãi/lỗ**; chi phí vận hành (xăng, điện) chưa được tính; dòng
+  tiền mỗi chi nhánh tự thu tự chi, không đối soát.
+- **Gói tháng đã thu trước cả tháng**, lịch giao ghi giấy, chưa có quy tắc bù trừ
+  khi dời tuần/thêm hộp.
+- **Nhắc mua lại theo quan hệ người phụ trách khách**, mốc 4–5 ngày (5–10 hộp) và
+  7 ngày (20 hộp); cần loại khách gói tháng và khách đã chê.
+- **Combo tặng hộp**, có giảm giá tay; sản phẩm tương lai gộp chung đơn/gói tháng.
+
+### Câu hỏi chưa được trả lời (`❓`)
+
+- ❓ Cơ chế chống **mất đơn / trôi tin nhắn / hai người xử lý trùng** khi đơn chỉ
+  nằm trong nhóm chat Zalo + Telegram.
+- ❓ Khi **một chi nhánh thiếu hàng** (hoặc khách ở xa chi nhánh kia), có chuyển
+  hàng/điều phối giữa Sài Gòn – Bảo Lộc không, và nếu có thì ai quyết.
+- ❓ **Lương/thu nhập của các bạn nhân viên** được trả theo cách nào (cố định, theo
+  mẻ, theo đơn) và ai trả — vì đây là một khoản chi phí chưa nằm trong tính toán.
+- ❓ Quy tắc bù trừ **gói tháng** khi dời tuần / thêm hộp / khách bỏ hẳn.
+- ❓ Tiêu chí xác định một khách là **"đã chê sản phẩm"** và thời hạn trước khi
+  được phép nhắc lại.
+
+### Việc cần làm sau buổi
+
+- [ ] Chốt danh sách `❓` ở trên trong buổi phỏng vấn #02 (ưu tiên: chống trôi đơn,
+      điều phối giữa chi nhánh, quy tắc bù trừ gói tháng).
+- [ ] Dùng nội dung file này làm đầu vào cho [use-case.md](use-case.md),
+      [nghiep-vu.md](nghiep-vu.md) và `docs/PRD.md`.
+- [ ] Chốt lại với Chủ dự án: có cần **quỹ/đối soát chung** giữa các chi nhánh hay
+      tiếp tục mỗi chi nhánh tự quản quỹ.
+
+---
+
+## Buổi #02 — 2026-12-12
+
+| | |
+|---|---|
+| **Người tham gia** | Chủ dự án (Founder) |
+| **Người phỏng vấn** | Chuyên viên phân tích nghiệp vụ (BA) |
+| **Thời lượng** | ~12 phút (phỏng vấn tiếp nối, 5 câu, chốt các điểm treo `❓` từ Buổi #01) |
+| **Hình thức** | online / ghi chú gửi lại |
+
+### Bối cảnh buổi nói chuyện
+
+Buổi #02 nhằm chốt dứt điểm 5 điểm còn treo của Buổi #01: (1) chống trùng đơn khi
+nhiều người cùng xem nhóm chat và cách xử lý khi tủ thiếu hàng; (2) cơ cấu team
+founder và việc tách lãi lỗ theo chi nhánh; (3) quy tắc combo tặng hộp và gói
+tháng; (4) xử lý khách chê, khách hẹn lại, và nhắc gia hạn gói tháng; (5) chi phí
+marketing và phân quyền xem số liệu.
+
+### Câu hỏi & câu trả lời (nguyên văn)
+
+#### Câu 1
+
+> **H:** Ở chi nhánh Sài Gòn hiện có **2 bạn cùng xem đơn** trên nhóm Zalo và
+> Telegram. Thực tế từ trước đến giờ, khi một đơn mới vừa hiện lên nhóm: Làm sao bạn
+> A biết là bạn B **đã nhận đơn đó rồi** để không soạn trùng hai phần? Và nếu có
+> khách đột xuất đặt **combo 20 hộp** mà lúc đó trong tủ lạnh chỉ còn **12 hộp**,
+> các bạn thường xử lý tình huống đó ra sao (hẹn khách qua hôm sau chờ nấu mẻ mới,
+> giao trước 12 hộp rồi giao bù, hay có bao giờ gửi hàng giữa Bảo Lộc và Sài Gòn
+> không)?
+
+> **Đ:**
+> - Ở chi nhánh Sài Gòn hiện có 2 bạn cùng xem đơn trên nhóm Zalo và Telegram. Thực tế từ trước đến giờ, khi một đơn mới vừa hiện lên nhóm: Làm sao bạn A biết là bạn B đã nhận đơn đó rồi để không soạn trùng hai phần? => hiện tại cả 2 bạn đều ở chung 1 nhà nên sẽ biết sắp xếp để không soạn trùng
+> - nếu có khách đột xuất đặt combo 20 hộp mà lúc đó trong tủ lạnh chỉ còn 12 hộp, các bạn thường xử lý tình huống đó ra sao => hẹn khách qua hôm sau chờ nấu mẻ mới và sẽ không bao giờ có trường hợp gửi hàng giữa Bảo Lộc và Sài Gòn
+
+> **Ghi chú:** Việc chống trùng hiện dựa **hoàn toàn vào việc ở chung nhà** → đây là
+> cơ chế "người với người", sẽ vỡ ngay khi có người làm xa/mới hoặc hai người cùng
+> tin nhắn một lúc. Tồn kho **hai chi nhánh độc lập 100%**, không có chuyển hàng
+> chéo Sài Gòn – Bảo Lộc. Khi thiếu hàng: **không giao tách**, hẹn khách hôm sau
+> chờ mẻ mới → hệ thống cần chặn/xác nhận theo **số hộp khả dụng trong tủ** trước
+> khi nhận đơn.
+
+#### Câu 2
+
+> **H:** Nói rõ hơn về **cơ cấu tiền nong và lợi nhuận** để sau này tính đúng: 3 bạn
+> đang nấu và giao hàng (2 bạn ở Sài Gòn, 1 bạn ở Bảo Lộc) là **nhân viên nhận
+> lương** (lương cứng tháng, tính theo mẻ, hay theo đơn), hay **chính là người trong
+> team founder cùng chia lợi nhuận**? Và khi cuối tháng bạn muốn biết **"lợi nhuận
+> như thế nào"**, bạn cần biết **lãi lỗ riêng từng chi nhánh** (Sài Gòn lời bao
+> nhiêu, Bảo Lộc lời bao nhiêu) hay chỉ cần **gộp chung toàn bộ** — và tiền dư sau
+> khi trừ chi phí ở 2 chi nhánh có được gom về một chỗ hoặc chia lại không?
+
+> **Đ:**
+> - 3 bạn đang nấu và giao hàng (2 bạn ở Sài Gòn, 1 bạn ở Bảo Lộc) là nhân viên nhận lương (lương cứng tháng, tính theo mẻ, hay theo đơn), hay chính là người trong team founder cùng chia lợi nhuận? => đó chính là người trong team founder cùng chia lợi nhuận. Trong team founder có 5 người, còn lại 2 bạn thì lo chuyện marketing
+> - Và khi cuối tháng bạn muốn biết "lợi nhuận như thế nào", bạn cần biết lãi lỗ riêng từng chi nhánh (Sài Gòn lời bao nhiêu, Bảo Lộc lời bao nhiêu) hay chỉ cần gộp chung toàn bộ — và tiền dư sau khi trừ chi phí ở 2 chi nhánh có được gom về một chỗ hoặc chia lại không? muốn biết riêng Sài Gòn lời bao nhiêu, Bảo Lộc lời bao nhiêu. tiền dư sau khi trừ chi phí ở 2 chi nhánh sẽ riêng
+
+> **Ghi chú:** ❗ Không có lương cứng — cả 5 founder **cùng chia lợi nhuận**, nên mọi
+> sai lệch doanh thu/chi phí đều trực tiếp làm sai phần chia của từng người. Lãi lỗ
+> và **quỹ tiền dư tách riêng Sài Gòn / Bảo Lộc** → báo cáo bắt buộc phải có **hai
+> báo cáo lãi lỗ độc lập**, không chỉ một con số gộp.
+
+#### Câu 3
+
+> **H:** Bây giờ chốt dứt điểm quy tắc cho **combo tặng hộp** và **gói tháng** để
+> sau này không bị ghi giấy tay rồi rối bù trừ: (1) Hiện tại khách mua **combo 5, 10,
+> 20 hộp** thì cụ thể bạn đang **tặng thêm mấy hộp** cho từng mức (hay số hộp tặng
+> có thể thay đổi theo từng đợt)? (2) Với **gói tháng** (trả trước 1 cục, giao mỗi
+> tuần 1 lần): một gói chuẩn gồm **mấy tuần**? Và nếu chốt thành quy tắc chuẩn từ
+> bây giờ, bạn muốn xử lý 3 ca này như thế nào: khách báo **dời lịch 1 tuần** (đi
+> công tác); khách **xin thêm vài hộp** trong tuần giao; khách muốn **dừng gói giữa
+> chừng**.
+
+> **Đ:**
+> - Hiện tại khách mua combo 5, 10, 20 hộp thì cụ thể bạn đang tặng thêm mấy hộp cho từng mức (hay số hộp tặng có thể thay đổi theo từng đợt)? nếu mua combo 5 thì không tặng, combo 10 tặng 1, combo 20 tặng 3
+> - Với gói tháng (trả trước 1 cục, giao mỗi tuần 1 lần): một gói chuẩn gồm mấy tuần? Và nếu chốt thành quy tắc chuẩn từ bây giờ, bạn muốn xử lý 3 ca này như thế nào: một gói chuẩn gồm 4 tuần
+>   - Khách báo dời lịch 1 tuần (đi công tác): thì tự động đẩy lùi lịch giao sang tuần kế tiếp
+>   - Khách xin thêm vài hộp trong tuần giao: thu tiền lẻ thêm ngay lúc giao
+>   - Khách muốn dừng gói giữa chừng: giữ bảo lưu
+
+> **Ghi chú:** Quy tắc chốt: **combo 5 → tặng 0; combo 10 → tặng 1; combo 20 → tặng
+> 3**. Gói tháng chuẩn **4 tuần**, trả trước 1 cục. Ba ca ngoại lệ đã có quy tắc
+> chuẩn: dời tuần = **đẩy lịch** (không mất buổi); thêm hộp = **thu tiền lẻ ngay**
+> (không đụng vào phần đã trả trước); dừng giữa chừng = **bảo lưu** (không hoàn
+> tiền, số buổi còn lại giữ nguyên giá trị). Hộp tặng vẫn là hàng thật rời tủ → phải
+> trừ tồn kho và tính vào giá vốn.
+
+#### Câu 4
+
+> **H:** Sang nốt phần **chăm sóc & nhắc khách mua lại**: (1) Khi gọi/nhắn hỏi thăm
+> mà gặp **khách chê sản phẩm** (ví dụ bảo chua quá, ngọt quá, ăn không hợp), bạn
+> muốn **ngừng nhắc mua lại vĩnh viễn** đối với khách đó luôn, hay chỉ **tạm dừng**
+> để sau này khi cải tiến công thức mới hỏi lại? (2) Nếu khách không chê mà chỉ bảo
+> *"nhà chị vẫn còn, mấy hôm nữa nhắn lại"* thì thường hẹn lùi lại mấy ngày? (3) Với
+> **khách gói tháng**, trong 4 tuần đang chạy thì không nhắc mua lẻ — vậy **trước khi
+> giao tuần thứ 4 (tuần cuối cùng)**, bạn có cần nhắc người phụ trách nhắn khách
+> **gia hạn gói tháng mới** không?
+
+> **Đ:**
+> - Khi gọi/nhắn hỏi thăm mà gặp khách chê sản phẩm (ví dụ bảo chua quá, ngọt quá, ăn không hợp), bạn muốn ngừng nhắc mua lại vĩnh viễn đối với khách đó luôn, hay chỉ tạm dừng để sau này khi cải tiến công thức mới hỏi lại? => chỉ tạm dừng để sau này khi cải tiến công thức mới hỏi lại
+> - Nếu khách không chê mà chỉ bảo "nhà chị vẫn còn, mấy hôm nữa nhắn lại" thì thường hẹn lùi lại mấy ngày? tầm 2-3 ngày gọi lại tiếp
+> - Với khách gói tháng, trong 4 tuần đang chạy thì không nhắc mua lẻ — vậy trước khi giao tuần thứ 4 (tuần cuối cùng), bạn có cần nhắc người phụ trách nhắn khách gia hạn gói tháng mới không? => cần nhắc người phụ trách nhắn khách gia hạn gói tháng mới
+
+> **Ghi chú:** Khách chê → **tạm dừng có lý do** (lưu lý do chê + gắn với lần cải
+> tiến công thức để mở lại hàng loạt), không xóa khách. Khách còn hàng → **hẹn lùi
+> 2–3 ngày**. Khách gói tháng → **tự nhắc gia hạn trước tuần 4** cho đúng người phụ
+> trách.
+
+#### Câu 5
+
+> **H:** Chốt nốt hai điểm về **chi phí chung và phân quyền xem số liệu** trong team
+> 5 founder: (1) Với **2 bạn lo marketing** (ví dụ tiền chạy quảng cáo, in tem nhãn,
+> làm bao bì, chụp ảnh sản phẩm...), những khoản chi này hiện có phát sinh không —
+> và nếu có thì bạn muốn tính thành **chi phí chung riêng của toàn team**, hay **phân
+> bổ vào từng chi nhánh** (Sài Gòn / Bảo Lộc)? (2) Trong **team 5 founder**, bạn muốn
+> **cả 5 người đều nhìn thấy hết** số liệu doanh thu – chi phí – lợi nhuận của cả hai
+> chi nhánh, hay phân tách rõ (ví dụ: chi nhánh nào chỉ thao tác/xem đơn và tủ lạnh
+> của chi nhánh đó, còn báo cáo lợi nhuận chỉ một số người xem)?
+
+> **Đ:**
+> - Với 2 bạn lo marketing (ví dụ tiền chạy quảng cáo, in tem nhãn, làm bao bì, chụp ảnh sản phẩm...), những khoản chi này hiện có phát sinh không? => có phát sinh
+>   - nếu có thì bạn muốn tính thành chi phí chung riêng của toàn team, hay phân bổ vào từng chi nhánh (Sài Gòn / Bảo Lộc)? => phân bổ vào từng chi nhánh
+> - Trong team 5 founder, bạn muốn cả 5 người đều nhìn thấy hết số liệu doanh thu – chi phí – lợi nhuận của cả hai chi nhánh, hay phân tách rõ => chi nhánh nào chỉ thao tác/xem đơn và tủ lạnh của chi nhánh đó, còn muốn xem tổng cả 2 hoặc báo cáo lợi nhuận chỉ một số người xem
+
+> **Ghi chú:** Chi phí marketing **có phát sinh thật** và được **phân bổ về từng chi
+> nhánh** → mỗi khoản chi marketing phải gắn chi nhánh chịu chi phí ngay khi nhập
+> (nếu không, lãi lỗ từng chi nhánh sai). Phân quyền: **mỗi chi nhánh chỉ thao tác
+> và xem đơn/tủ lạnh của mình**; xem **tổng cả 2 chi nhánh** và **báo cáo lợi nhuận**
+> chỉ dành cho **một số người** (cần chốt danh sách) → mô hình dữ liệu phải có
+> **cấp quyền theo chi nhánh + cấp quyền xem báo cáo tài chính**.
+
+### Phát hiện chính & quy tắc đã chốt
+
+- **Tồn kho 2 chi nhánh độc lập 100%**: không bao giờ chuyển hàng chéo Sài Gòn –
+  Bảo Lộc. Thiếu hàng → **hẹn khách hôm sau chờ mẻ mới**, không giao tách.
+- Việc **chống trùng đơn** hiện chỉ dựa vào "ở chung nhà" → rủi ro khi mở rộng.
+- **Team founder 5 người** (2 vận hành Sài Gòn, 1 vận hành Bảo Lộc, 2 marketing),
+  **cùng chia lợi nhuận**, không có lương cứng.
+- **Lãi lỗ và quỹ tiền dư tách riêng** Sài Gòn / Bảo Lộc → cần 2 báo cáo lãi lỗ độc lập.
+- **Chi phí marketing có thật** và **phân bổ về từng chi nhánh**.
+- **Combo: 5 → tặng 0; 10 → tặng 1; 20 → tặng 3** (hộp tặng phải trừ tồn kho và
+  tính giá vốn).
+- **Gói tháng chuẩn 4 tuần**, trả trước 1 cục; dời tuần → **đẩy lịch**; thêm hộp →
+  **thu tiền lẻ ngay**; dừng giữa chừng → **bảo lưu**; **trước tuần 4 → nhắc người
+  phụ trách xin gia hạn**.
+- **Chăm sóc khách**: khách chê → **tạm dừng nhắc** (mở lại khi cải tiến công thức);
+  khách còn hàng → **lùi 2–3 ngày**.
+- **Phân quyền**: chi nhánh chỉ thao tác/xem đơn & tủ lạnh của mình; **xem tổng và
+  báo cáo lợi nhuận chỉ một số người**.
+
+### Trạng thái các câu hỏi treo từ Buổi #01
+
+- ✅ Cơ chế chống **mất đơn / trôi tin nhắn / hai người xử lý trùng** → hiện dựa vào
+  việc ở chung nhà; ghi nhận là rủi ro cần cơ chế "nhận đơn" rõ ràng khi làm hệ thống.
+- ✅ **Điều phối hàng giữa Sài Gòn – Bảo Lộc** → **không có**, hai kho độc lập hoàn toàn.
+- ✅ **Lương/thu nhập nhân viên** → không có lương; 3 bạn vận hành là founder cùng chia
+  lợi nhuận.
+- ✅ **Quy tắc bù trừ gói tháng** → 4 tuần/gói; dời = đẩy lịch; thêm hộp = thu ngay;
+  dừng = bảo lưu.
+- ✅ **Tiêu chí "đã chê sản phẩm"** → chưa chốt danh mục lý do, nhưng chốt cơ chế
+  **tạm dừng** và mở lại khi cải tiến công thức.
+
+### Chi tiết đã chốt sau buổi #02
+
+Ba điểm còn để mở đã được Chủ dự án trả lời trực tiếp ngay sau buổi #02:
+
+- ✅ **Tỷ lệ phân bổ chi phí marketing** giữa Sài Gòn và Bảo Lộc: **nhập trực tiếp theo chi
+  nhánh** (không chia theo tỷ lệ doanh thu, không 50/50) → mỗi khoản chi marketing
+  phải chọn chi nhánh chịu chi phí khi nhập liệu.
+- ✅ **Ai trong 5 founder được xem báo cáo lợi nhuận tổng**: **ưu tiên 2 bạn founder đảm
+  nhiệm marketing** (2 bạn này được xem báo cáo tổng lợi nhuận của cả hai chi nhánh).
+- ✅ **Danh mục lý do khách chê**: **chua quá**, **ngọt quá**.
+
+> **Nguyên văn trả lời của Chủ dự án:**
+>
+> - Tỷ lệ phân bổ chi phí marketing giữa SG và Bảo Lộc: nhập trực tiếp theo chi nhánh
+> - Ai trong 5 founder được xem báo cáo lợi nhuận tổng: ưu tiên 2 bạn founder đảm nhiệm marketing
+> - Danh mục lý do khách chê: chua quá , ngọt quá
+
+> Còn một điểm mở nhỏ cho buổi sau: có cần thêm lý do chê ngoài `chua quá` và
+> `ngọt quá` (ví dụ `ăn không hợp`, `lý do khác`) khi thực tế phát sinh hay không.
+
+### Việc cần làm sau buổi
+
+- [x] Chốt 3 chi tiết còn để mở ở trên với Chủ dự án.
+- [ ] Chuyển sang viết [nghiep-vu.md](nghiep-vu.md), [use-case.md](use-case.md) và
+      `docs/PRD.md` từ hai biên bản #01 + #02.
+- [ ] Kiểm tra lại [pham-vi.md](pham-vi.md) xem phạm vi có cần cập nhật theo phát
+      hiện mới (tách lãi lỗ chi nhánh, phân bổ marketing, phân quyền).
+
+---
+
+## Bổ sung số liệu sau hồ sơ nghiệp vụ — 2026-12-12
+
+> Trả lời 5 câu hỏi còn thiếu thông tin (nguyên văn).
+
+> **Đ:**
+> - Giá bán & giá vốn: hiện tại do tôi chưa mua nguyên liệu được số lượng sỉ nên giá vốn một hộp là 4500 VND, mỗi hộp giá bán 9000VND, combo 5 hộp giá bán 45000VND, combo 10 hộp giá bán 90000VND, combo 20 hộp giá bán 180000VND. Nếu sau này mua nguyên liệu được số lượng sỉ thì giá vốn sẽ thấp hơn. Một mẻ 63–64 hộp tốn 250000VND
+> - Tần suất & hao hụt: Chi nhánh SG nấu 3-4 mẻ/ tuần còn bảo lộc thì chưa khai trương
+>   - trung bình mỗi tuần bỏ/tặng/người nhà lấy bao nhiêu hộp: hiện tại lâu lâu mới xuất hiện thôi
+> - Trường thông tin của một đơn: khi đăng lên nhóm Zalo/Telegram hiện  tên, SĐT, địa chỉ, giờ giao, ghi chú…
+> - Giao hàng ở Bảo Lộc: đi xe máy giao, có freeship đơn đầu
+> - Vai trò của chính bạn: tôi thuộc nhóm 2 bạn marketing và vận hành Sài Gòn luôn
+>   - ngoài 2 bạn marketing, ai được xem báo cáo lợi nhuận tổng: không còn ai
+
+> **Ghi chú:** ❗ Ba điểm làm thay đổi bức tranh nghiệp vụ: (1) **Bảo Lộc chưa khai
+> trương** → hiện chỉ có một chi nhánh thật đang vận hành là Sài Gòn (3–4 mẻ/tuần);
+> (2) đã có **giá vốn 4.500đ/hộp và giá bán 9.000đ/hộp** → lần đầu tiên tính được lãi
+> gộp (50%) và giá vốn hộp tặng combo; (3) **chỉ 2 bạn marketing** được xem báo cáo lợi
+> nhuận tổng, Chủ dự án kiêm cả marketing và vận hành Sài Gòn.
+
+---
+
+## Điều chỉnh mô hình phân quyền theo chức vụ — 2026-12-12
+
+> **Bối cảnh:** Phần ghi chú trên (và câu trả lời Buổi #02 Câu 5) đang chốt quy tắc
+> **"xem báo cáo lợi nhuận tổng chỉ dành cho 2 bạn founder marketing — ngoài 2 người
+> này không còn ai"**. Chủ dự án sau đó quyết định **bỏ cơ chế phân quyền chéo kiểu
+> này** và thay bằng mô hình phân cấp theo chức vụ. Nội dung dưới đây **thay thế** quy
+> tắc phân quyền cũ ở Buổi #02 Câu 5 và ở mục "Bổ sung số liệu"; các nội dung khác của
+> hai biên bản **giữ nguyên giá trị lịch sử**.
+
+### Nguyên văn trao đổi
+
+> - "thay vì quyền chéo 5 founder thì tôi muốn **cả 5 founder đều có quyền như nhau
+>   (chủ shop - admin)**. Thay vào đó **phân cấp theo chức vụ** như sale & CSKH, kế
+>   toán..."
+> - "bộ 5 chức vụ trên đã sát với dự tính nhân sự của mình"
+
+### Quyết định đã chốt
+
+1. **Cả 5 founder đều có quyền ngang nhau** — cùng một chức vụ **Chủ shop (Admin)**,
+   không còn kiểu "chỉ 2 bạn marketing được xem lợi nhuận tổng" và "chi nhánh nào chỉ
+   xem chi nhánh đó" áp lên nhóm founder.
+2. Quyền hạn được phân cấp theo **chức vụ (Role)** như sale & CSKH, kế toán, vận hành,
+   giao hàng — để khi tuyển thêm nhân sự (hoặc mở thêm chi nhánh) chỉ cần gán chức vụ
+   thay vì tạo tài khoản founder mới.
+3. Phân quyền chạy trên **2 trục độc lập**:
+
+   | Trục | Quyết định điều gì | Giá trị |
+   |---|---|---|
+   | **Chức vụ (Role)** | Được thao tác những nghiệp vụ nào | 5 chức vụ cốt lõi (bên dưới) |
+   | **Phạm vi chi nhánh (Branch Scope)** | Được xem dữ liệu chi nhánh nào | `Toàn hệ thống` hoặc `Chỉ chi nhánh được gán` (Sài Gòn / Bảo Lộc) |
+
+4. **5 chức vụ cốt lõi** (chi tiết nhiệm vụ & ma trận quyền: xem
+   [nghiep-vu.md](nghiep-vu.md#1-ai-dùng-danh-sách-vai-trò--công-việc-hằng-ngày)):
+
+   | # | Chức vụ | Phạm vi chi nhánh |
+   |---|---|---|
+   | 1 | **Chủ shop (Admin)** — cả 5 founder | Toàn hệ thống (xem gộp + tách riêng từng chi nhánh) |
+   | 2 | **Sale & CSKH** | Theo chi nhánh được gán (hoặc toàn hệ thống nếu trực Zalo/Page chung) |
+   | 3 | **Vận hành chi nhánh (Bếp & Kho)** | Bắt buộc đúng 1 chi nhánh |
+   | 4 | **Giao hàng (Shipper nội bộ)** | Chỉ các đơn được phân công tại chi nhánh |
+   | 5 | **Kế toán** | Toàn hệ thống (xem tách riêng từng chi nhánh & tổng) |
+
+5. **Hai quy tắc bổ sung:**
+   - **Kiêm nhiệm nhiều chức vụ (multi-role):** 1 tài khoản được gán nhiều chức vụ cùng
+     lúc — phản ánh thực tế hiện tại (2 bạn Sài Gòn vừa nấu vừa đi ship).
+   - **Nhật ký thao tác (Audit Log):** vì cả 5 founder ngang quyền Admin, mọi thao tác
+     nhạy cảm (sửa giá vốn, giảm giá cho bạn, hủy đơn đã thu tiền, sửa số liệu quỹ/hao
+     hụt) phải tự động ghi *ai làm — khi nào — từ gì sang gì* để đối chiếu khi chia lợi
+     nhuận.
+
+### Việc cần làm sau quyết định này
+
+- [x] Cập nhật [nghiep-vu.md](nghiep-vu.md) theo 5 chức vụ & ma trận quyền mới.
+- [x] Cập nhật [so-do-use-case.puml](so-do-use-case.puml) (đổi 3 tác nhân founder cũ
+      thành 5 tác nhân theo chức vụ) và render lại `so-do-use-case.png`.
+- [x] Đồng bộ [use-case.md](use-case.md): cột "Vai trò" ở UC-01 → UC-32; bổ sung use
+      case quản lý tài khoản & phân quyền.
+- [ ] Bổ sung mục "Phân quyền" vào `docs/pham-vi.md` và mục "Người dùng mục tiêu" của
+      `docs/PRD.md`.

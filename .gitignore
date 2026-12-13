@@ -1,0 +1,36 @@
+# --- Biến môi trường & bí mật ---
+.env
+.env.*
+!.env.example
+
+# --- Phụ thuộc ---
+node_modules/
+.pnpm-store/
+vendor/
+
+# --- Cơ sở dữ liệu cục bộ (không commit dữ liệu) ---
+data/*.db
+data/*.db-journal
+data/*.sqlite
+data/*.sqlite3
+
+# --- Kết quả build / cache ---
+build/
+dist/
+out/
+coverage/
+.cache/
+.tmp/
+
+# --- Hệ điều hành & trình soạn thảo ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/settings.local.json
+
+# --- Log ---
+*.log
+logs/
+npm-debug.log*
+yarn-error.log*

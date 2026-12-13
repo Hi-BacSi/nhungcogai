@@ -1,0 +1,85 @@
+# Danh sách nợ
+
+> Ba loại nợ: **kỹ thuật** (code/thiết kế chưa tốt), **nghiệp vụ** (hiểu chưa
+> đủ), **câu hỏi mở** (chưa có câu trả lời). Mỗi mục phải có người chịu trách
+> nhiệm và điều kiện đóng.
+
+> **Nguồn:** toàn bộ use case không nằm ở BẢN ĐẦU, chuyển từ
+> [pham-vi.md](pham-vi.md) — phân nhóm **Must / Should-Could / Won't** đã duyệt
+> ngày **2026-12-12**.
+> **Thứ tự ưu tiên:** số nhỏ làm trước; đề xuất thứ tự làm ngay sau Bản đầu đã ghi
+> kèm ở mục *Phụ thuộc*.
+
+---
+
+## 1. Use Case dời sang BẢN SAU & KHÔNG LÀM (theo thứ tự ưu tiên)
+
+### 1.1 BẢN SAU — Should (ưu tiên 1–10)
+
+| Thứ tự ưu tiên | Mã | Tên Use Case | Nhóm | Lý do | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|---|---|
+| 1 | `UC-07` | Ghi nhận hao hụt và xuất không thu tiền | Bản sau — Should | Hộp quá hạn/tặng thử/người nhà ăn hiện "lâu lâu mới xuất hiện" nên chưa cản vòng bán hàng Bản đầu, nhưng cần sớm để tồn kho khớp thực tế và tính đủ thiệt hại 4.500đ/hộp vào `UC-32`. | `UC-04`, `UC-06` (đã có ở Bản đầu) | Mở — Bản sau |
+| 2 | `UC-29` | Ghi nhận chi phí vận hành chi nhánh | Bản sau — Should | Tiền xăng tự ship và điện tủ lạnh chưa được ghi nhận ở đâu; bổ sung ngay sau Bản đầu để lãi ròng trên `UC-32` phản ánh đủ chi phí vận hành. | `UC-31` (quỹ chi nhánh) | Mở — Bản sau |
+| 3 | `UC-30` | Ghi nhận chi phí marketing theo chi nhánh | Bản sau — Should | Chi phí quảng cáo, tem nhãn, bao bì phát sinh theo đợt chứ không theo từng đơn hằng ngày; phân bổ vào lãi lỗ từng chi nhánh sau khi vòng bán hàng ổn định. | `UC-32` (tiêu thụ số liệu) | Mở — Bản sau |
+| 4 | `UC-31` | Theo dõi thu chi quỹ chi nhánh | Bản sau — Should | Cần để đối soát tiền mặt/chuyển khoản và tiền thu hộ của shipper khi rút tiền bán hàng mua nguyên liệu, nhưng chưa bắt buộc để chốt doanh thu và lãi lỗ cơ bản ở Bản đầu. | `UC-04`, `UC-16` (đã có ở Bản đầu) | Mở — Bản sau |
+| 5 | `UC-19` | Đăng ký gói tháng cho khách | Bản sau — Should | Luồng bán định kỳ 4 tuần thu trước 1 cục tách biệt với đơn lẻ; tách sang Bản sau để giữ Bản đầu gọn ≤ 8 UC và tập trung xử lý đơn lẻ đang chiếm đa số. | `UC-02`, `UC-09` (đã có ở Bản đầu) | Mở — Bản sau |
+| 6 | `UC-21` | Tra cứu tiến độ và thêm hộp lẻ cho gói tháng | Bản sau — Should | Phụ thuộc trực tiếp `UC-19` để theo dõi 4/4 tuần giao và tính tiền lẻ mua thêm lúc giao, nên triển khai trọn cụm gói tháng. | `UC-19` | Mở — Bản sau |
+| 7 | `UC-22` | Dời lịch giao sang kỳ kế tiếp | Bản sau — Should | Xử lý ngoại lệ dời lịch +7 ngày thay giấy note tay trên gói tháng; phụ thuộc `UC-19` nên đi cùng cụm gói tháng. | `UC-19`, `UC-21` | Mở — Bản sau |
+| 8 | `UC-24` | Nhắc lịch giao và gia hạn gói tháng | Bản sau — Should | Trị điểm đau tự note giấy lịch giao tuần và nhắc gia hạn trước tuần 4; phụ thuộc `UC-19` và cần tác vụ quét định kỳ. | `UC-19`, `UC-22` | Mở — Bản sau |
+| 9 | `UC-25` | Nhắc gọi khách hàng mua lại | Bản sau — Should | Trị điểm đau quên mốc chăm sóc 3 nhịp (4–5 / 7 / 2–3 ngày) phân tán theo từng founder; là tối ưu doanh thu quay lại nên làm sau khi có lịch sử đơn hoàn tất ổn định. | `UC-14`, `UC-16` (đã có ở Bản đầu) | Mở — Bản sau |
+| 10 | `UC-26` | Cập nhật kết quả chăm sóc khách hàng | Bản sau — Should | Đi cặp với `UC-25` để đóng nhắc việc (tránh gọi trùng) và tạm dừng nhắc khách chê `chua quá`/`ngọt quá`, không ảnh hưởng vòng bán hàng cốt lõi. | `UC-25` | Mở — Bản sau |
+
+### 1.2 BẢN SAU — Could (ưu tiên 11–16)
+
+| Thứ tự ưu tiên | Mã | Tên Use Case | Nhóm | Lý do | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|---|---|
+| 11 | `UC-08` | Cảnh báo lô hàng sắp hoặc đã quá hạn | Bản sau — Could | Bản đầu `UC-06` đã xếp FEFO và chặn bán lô quá hạn 9 ngày trên màn hình tồn kho; tác vụ quét cảnh báo đầu ngày là lớp tiện ích bổ sung. | `UC-06`, `UC-07` | Mở — Bản sau |
+| 12 | `UC-23` | Bảo lưu và kích hoạt lại gói tháng | Bản sau — Could | Ngoại lệ ít gặp hơn của gói tháng (khách dừng giữa chừng rồi quay lại); triển khai sau khi luồng gói tháng chuẩn đã chạy. | `UC-19`, `UC-22` | Mở — Bản sau |
+| 13 | `UC-12` | Áp dụng và duyệt giảm giá ngoại lệ cho người quen | Bản sau — Could | Chỉ phát sinh "đôi lúc bạn của founder thì tự giảm một ít", không chặn vòng đơn hàng chuẩn; bổ sung để minh bạch số tiền giảm khi chia lợi nhuận. | `UC-09`, `UC-32`, `UC-34` | Mở — Bản sau |
+| 14 | `UC-34` | Xem nhật ký thao tác nhạy cảm | Bản sau — Could | Phục vụ 5 founder đối chiếu chéo khi chia lợi nhuận; Bản đầu nhóm nhỏ thân quen chưa cần màn hình tra cứu (vẫn ghi log nền ở tầng dữ liệu). | Ghi log nền từ `UC-01`, `UC-02` | Mở — Bản sau |
+| 15 | `UC-33` | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Bản sau — Could | Hiện chỉ 5 founder tự vận hành (đã seed tài khoản) và chưa tuyển nhân sự ngoài; chỉ cần giao diện quản trị khi bắt đầu thuê thêm người. | `UC-01` (đã có ở Bản đầu) | Mở — Bản sau |
+| 16 | `UC-03` | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Bản sau — Could | Chỉ Sài Gòn đang chạy, Bảo Lộc chưa khai trương (seed sẵn trạng thái); chỉ cần màn hình bật/tắt chi nhánh khi Bảo Lộc chuẩn bị khai trương. | `UC-33` (gán nhân sự chi nhánh) | Mở — Bản sau |
+
+### 1.3 KHÔNG LÀM — Won't (ưu tiên 17)
+
+| Thứ tự ưu tiên | Mã | Tên Use Case | Nhóm | Lý do | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|---|---|
+| 17 | `UC-18` | Điều phối giao qua đơn vị vận chuyển ngoài | Không làm — Won't | Hiện 100% đơn giao bằng xe máy nội bộ hoặc khách ghé lấy, chưa chọn đối tác vận chuyển ngoài ("vài tháng tới") và chưa từng phát sinh COD/bom hàng/vỡ hàng bên thứ 3 — làm sớm sẽ thừa và dễ sai spec. | `UC-14`, `UC-09` (đã có ở Bản đầu) | Không làm — Chờ điều kiện |
+
+> **Điều kiện xem lại `UC-18`:** chốt được đối tác vận chuyển ngoài và có đơn thật
+> giao qua bên thứ 3 (hoặc có đơn COD cần thu hộ) → mở lại thành Bản sau, cập nhật
+> [use-case.md](use-case.md) và [pham-vi.md](pham-vi.md) trước khi code.
+
+---
+
+## 2. Nợ kỹ thuật
+
+| Mã | Mô tả | Ảnh hưởng nếu để lâu | Điều kiện đóng | Trạng thái |
+|---|---|---|---|---|
+| TD-001 | Nhật ký thao tác nhạy cảm (`UC-34`) chưa có màn hình xem ở Bản đầu | Không có chỗ đối chiếu "ai sửa gì" khi chia lợi nhuận; nếu không ghi log ngay từ Bản đầu thì dữ liệu cũ mất vĩnh viễn | Ghi log nền cho các thao tác nhạy cảm ở Bản đầu (`UC-02`, `UC-09`) + màn hình xem khi làm `UC-34` | Mở |
+| TD-002 | Báo cáo lãi lỗ (`UC-32`) Bản đầu chưa có hao hụt/chi phí vận hành/marketing | Số lãi ròng tạm tính cao hơn thực tế | Có `UC-07`, `UC-29`, `UC-30` và bỏ giá trị mặc định `0` trong công thức | Mở |
+
+## 3. Nợ nghiệp vụ
+
+| Mã | Mô tả | Điều kiện đóng | Trạng thái |
+|---|---|---|---|
+| BD-001 | Chưa có số liệu thời gian mất mỗi ngày/tuần và số lần nhầm/quên thực tế để đo hiệu quả Bản đầu | Chủ dự án trả lời hoặc đo được trong 1 tuần vận hành thật | Mở |
+| BD-002 | Chưa chốt đối tác vận chuyển ngoài, thời điểm dùng và mức phí ship (điều kiện mở lại `UC-18`) | Có tên đối tác, phí ship và mốc thời gian chuyển sang giao ngoài | Mở |
+
+## 4. Câu hỏi mở
+
+| Mã | Câu hỏi | Cần hỏi ai | Hạn chót | Trạng thái |
+|---|---|---|---|---|
+| OQ-001 | Bảo Lộc khai trương khi nào để biết lúc nào cần `UC-03` và `UC-33`? | Chủ dự án | Chưa đặt | Mở |
+| OQ-002 | Khi thuê nhân sự marketing ngoài, có tách chức vụ phụ chỉ nhập chi phí marketing và xem chỉ số đơn/khách mới (không xem lãi lỗ tổng) không? | Chủ dự án | Trước khi làm `UC-30` | Mở |
+| OQ-003 | Mức trần giảm giá ngoại lệ cho người quen (nếu có) khi làm `UC-12`? | Chủ dự án | Trước khi làm `UC-12` | Mở |
+
+## 5. Quy ước
+
+- `Mở` → `Đang làm` → `Đã đóng (ngày, bằng chứng)`
+- Use case ở mục 1 dùng trạng thái `Mở — Bản sau` / `Không làm — Chờ điều kiện`;
+  chuyển sang `Đang làm` khi bắt đầu triển khai đợt tương ứng.
+- Đóng nợ phải kèm bằng chứng: commit, test, hoặc câu trả lời bằng văn bản.
+- Nợ kỹ thuật quá 2 giai đoạn chưa đóng: đưa lên đầu phiên làm việc.
+- Chuyển một use case từ Bản sau sang Bản đầu phải cập nhật cả [pham-vi.md](pham-vi.md)
+  và kiểm tra lại bảng phụ thuộc (không được tạo phụ thuộc vào Bản sau/Không làm).

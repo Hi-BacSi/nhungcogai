@@ -1,0 +1,31 @@
+# --- Kiểm soát phiên bản ---
+.git
+.gitignore
+.gitattributes
+.github
+
+# --- Bí mật (không bao giờ đưa vào image) ---
+.env
+.env.*
+
+# --- Tài liệu & kiểm thử (không cần trong image) ---
+docs/
+tests/
+data/
+backup/
+.agents/
+.claude/
+*.md
+
+# --- Phụ thuộc & kết quả build cũ ---
+node_modules/
+build/
+dist/
+out/
+coverage/
+
+# --- Log & hệ điều hành ---
+*.log
+npm-debug.log
+logs/
+.DS_Store

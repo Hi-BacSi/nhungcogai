@@ -1,0 +1,2650 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Những Cô Gái — Wireframe Bấm Thử (Bản đầu v1.0 · 8 UC Must)</title>
+  <style>
+    :root {
+      --bg: #f5f5f4;
+      --surface: #ffffff;
+      --surface-muted: #fafaf9;
+      --border: #d6d3d1;
+      --border-strong: #a8a29e;
+      --text: #1c1917;
+      --text-muted: #57534e;
+      --primary: #7c2d12;
+      --primary-hover: #5c1f0a;
+      --primary-soft: #ffedd5;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --info: #1d4ed8;
+      --info-bg: #dbeafe;
+      --radius: 8px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    /* Prototype Toolbar */
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #1c1917;
+      color: #f5f5f4;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 2px solid #f59e0b;
+      font-size: 12px;
+    }
+    .proto-bar strong { color: #fbbf24; }
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .proto-bar select, .proto-bar button {
+      background: #292524;
+      color: #f5f5f4;
+      border: 1px solid #57534e;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .proto-bar button:hover { background: #44403c; }
+    .proto-bar button.active {
+      background: #d97706;
+      color: #1c1917;
+      border-color: #fbbf24;
+      font-weight: 600;
+    }
+    .proto-spacer { flex: 1; }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      min-height: calc(100vh - 46px);
+    }
+    .sidebar {
+      width: 245px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .brand {
+      padding: 8px 10px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; color: var(--primary); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .nav-btn:hover { background: var(--surface-muted); border-color: var(--border); }
+    .nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #fdba74;
+      font-weight: 600;
+    }
+    .nav-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: #e7e5e4;
+      color: var(--text);
+    }
+    .nav-divider {
+      margin: 8px 0 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      padding: 0 10px;
+    }
+    .user-box {
+      margin-top: auto;
+      padding: 10px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 12px;
+    }
+
+    .main {
+      flex: 1;
+      padding: 20px;
+      max-width: 1140px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Common UI Blocks */
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .page-title { margin: 0; font-size: 20px; font-weight: 700; }
+    .page-meta { font-size: 12px; color: var(--text-muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+
+    /* Buttons & Wireframe Number Badges */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 6px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn:hover:not(:disabled) { background: #f5f5f4; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-danger {
+      background: var(--danger-bg);
+      border-color: #fca5a5;
+      color: var(--danger);
+    }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .btn-num {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: #fef08a;
+      color: #1c1917;
+      border: 1px solid #ca8a04;
+      border-radius: 4px;
+      padding: 0 4px;
+      line-height: 1.4;
+    }
+    body.hide-nums .btn-num { display: none; }
+
+    /* Badges & Alerts */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .b-ok { background: var(--success-bg); color: var(--success); border-color: #86efac; }
+    .b-warn { background: var(--warning-bg); color: var(--warning); border-color: #fcd34d; }
+    .b-err { background: var(--danger-bg); color: var(--danger); border-color: #fca5a5; }
+    .b-info { background: var(--info-bg); color: var(--info); border-color: #93c5fd; }
+    .b-muted { background: #e7e5e4; color: #44403c; border-color: #d6d3d1; }
+
+    .alert {
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px solid;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .alert-warn { background: var(--warning-bg); border-color: #fcd34d; color: #78350f; }
+    .alert-err { background: var(--danger-bg); border-color: #fca5a5; color: #7f1d1d; }
+    .alert-info { background: var(--info-bg); border-color: #93c5fd; color: #1e3a8a; }
+    .alert-ok { background: var(--success-bg); border-color: #86efac; color: #14532d; }
+
+    /* Forms */
+    .form-row { margin-bottom: 12px; }
+    .form-row label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .form-row input, .form-row select, .form-row textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      background: var(--surface);
+    }
+    .form-row input:disabled, .form-row select:disabled {
+      background: #e7e5e4;
+      color: var(--text-muted);
+    }
+    .field-err {
+      color: var(--danger);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--surface-muted);
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    /* Chips */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      padding: 5px 11px;
+      border-radius: 99px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* States: Loading / Empty / Error */
+    .skeleton-box {
+      background: linear-gradient(90deg, #e7e5e4 25%, #f5f5f4 50%, #e7e5e4 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      border-radius: 6px;
+      height: 18px;
+      margin-bottom: 10px;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+    }
+
+    /* Login Centered */
+    .login-wrap {
+      max-width: 440px;
+      margin: 28px auto;
+    }
+
+    /* Toast */
+    .toast-area {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: #1c1917;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      border-left: 4px solid #fbbf24;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 25, 23, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 70;
+      padding: 16px;
+    }
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      max-width: 520px;
+      width: 100%;
+      padding: 18px;
+      border: 1px solid var(--border);
+    }
+
+    @media (max-width: 820px) {
+      .app-shell { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        flex-direction: row;
+        flex-wrap: wrap;
+        padding: 10px;
+      }
+      .brand, .nav-divider, .user-box { width: 100%; }
+      .nav-btn { width: auto; flex: 1 1 auto; }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- THANH CÔNG CỤ KIỂM THỬ WIREFRAME -->
+  <div class="proto-bar">
+    <strong>BẢN MẪU TĨNH (8 UC MUST)</strong>
+    <div class="proto-group">
+      <span>Vai trò thử:</span>
+      <select id="roleSwitcher" aria-label="Chuyển vai trò thử nghiệm"></select>
+    </div>
+    <div class="proto-group" id="stateButtons">
+      <span>Trạng thái UI:</span>
+      <button type="button" data-state="success" class="active">Success</button>
+      <button type="button" data-state="loading">Loading</button>
+      <button type="button" data-state="empty">Empty</button>
+      <button type="button" data-state="error">Error</button>
+      <button type="button" data-state="auth002">AUTH-002</button>
+    </div>
+    <div class="proto-spacer"></div>
+    <div class="proto-group">
+      <button type="button" id="toggleNumsBtn" class="active">Hiện số nút [1][2]</button>
+      <button type="button" id="resetDataBtn">Khôi phục dữ liệu mẫu</button>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell"></div>
+  <div id="modalRoot"></div>
+  <div id="toastArea" class="toast-area"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const TODAY = "2026-12-13";
+      const ROLE_LABELS = {
+        admin: "Chủ shop (Admin)",
+        sale: "Sale & CSKH",
+        kitchen: "Vận hành (Bếp & Kho)",
+        shipper: "Giao hàng (Shipper)",
+        accountant: "Kế toán"
+      };
+
+      const ACCOUNTS = [
+        {
+          id: "u-founder",
+          username: "linh.founder",
+          name: "Chị Linh (Founder kiêm nhiệm)",
+          roles: ["admin", "kitchen", "shipper"],
+          branchScope: "all",
+          kitchenBranch: "sg",
+          shipperBranch: "sg"
+        },
+        {
+          id: "u-admin",
+          username: "an.admin",
+          name: "Anh An (Chủ shop Admin)",
+          roles: ["admin"],
+          branchScope: "all"
+        },
+        {
+          id: "u-sale",
+          username: "mai.sale",
+          name: "Bé Mai (Sale & CSKH - SG)",
+          roles: ["sale"],
+          branchScope: "sg"
+        },
+        {
+          id: "u-kitchen",
+          username: "bep.sg",
+          name: "Chị Hoa (Bếp & Kho - SG)",
+          roles: ["kitchen"],
+          branchScope: "sg",
+          kitchenBranch: "sg"
+        },
+        {
+          id: "u-shipper",
+          username: "tuan.ship",
+          name: "Anh Tuấn (Shipper - SG)",
+          roles: ["shipper"],
+          branchScope: "sg",
+          shipperBranch: "sg"
+        },
+        {
+          id: "u-acc",
+          username: "minh.ketoan",
+          name: "Chị Minh (Kế toán)",
+          roles: ["accountant"],
+          branchScope: "all"
+        }
+      ];
+
+      function createInitialData() {
+        return {
+          branches: [
+            { id: "sg", name: "Sài Gòn", status: "Đang hoạt động" },
+            { id: "bl", name: "Bảo Lộc", status: "Chưa khai trương" }
+          ],
+          products: [
+            {
+              id: "SP01",
+              name: "Sữa chua nếp cẩm",
+              shelfLifeDays: 9,
+              retailPrice: 9000,
+              refCost: 4500,
+              status: "Đang bán"
+            }
+          ],
+          combos: [
+            { id: "CB05", productId: "SP01", name: "Combo 5", paidQty: 5, price: 45000, giftQty: 0 },
+            { id: "CB10", productId: "SP01", name: "Combo 10", paidQty: 10, price: 90000, giftQty: 1 },
+            { id: "CB20", productId: "SP01", name: "Combo 20", paidQty: 20, price: 180000, giftQty: 3 }
+          ],
+          batches: [
+            {
+              id: "L01-SG",
+              branchId: "sg",
+              productId: "SP01",
+              cookDate: "2026-12-03",
+              expiryDate: "2026-12-12",
+              initQty: 64,
+              remainQty: 5,
+              ingredientCost: 250000,
+              unitCost: 3906,
+              source: "Quỹ chi nhánh",
+              note: "Bách Hóa Xanh Q.3 (quá hạn chưa tiêu hủy)"
+            },
+            {
+              id: "L02-SG",
+              branchId: "sg",
+              productId: "SP01",
+              cookDate: "2026-12-05",
+              expiryDate: "2026-12-14",
+              initQty: 63,
+              remainQty: 12,
+              ingredientCost: 250000,
+              unitCost: 3968,
+              source: "Quỹ chi nhánh",
+              note: "Bách Hóa Xanh Q.3"
+            },
+            {
+              id: "L03-SG",
+              branchId: "sg",
+              productId: "SP01",
+              cookDate: "2026-12-11",
+              expiryDate: "2026-12-20",
+              initQty: 64,
+              remainQty: 46,
+              ingredientCost: 250000,
+              unitCost: 3906,
+              source: "Quỹ chi nhánh",
+              note: "Bách Hóa Xanh Q.10"
+            }
+          ],
+          orders: [
+            {
+              id: "DH-007",
+              branchId: "sg",
+              createdDate: "2026-12-11",
+              customerName: "Chị Thảo",
+              phone: "0903111222",
+              address: "120 Võ Văn Tần, Q.3",
+              deliveryTime: "10:00 11/12",
+              deliveryMethod: "Nhân viên đi xe máy giao",
+              ownerCare: "Bé Mai",
+              items: [{ comboId: "CB10", label: "Combo 10", qty: 1, paidBoxes: 10, giftBoxes: 1, totalBoxes: 11, amount: 90000 }],
+              totalAmount: 90000,
+              shipFeeCustomer: 0,
+              freeshipFirstOrder: true,
+              status: "Hoàn tất",
+              paymentStatus: "Đã thanh toán",
+              paymentMethod: "Chuyển khoản",
+              collectedAmount: 90000,
+              pickerName: "Chị Hoa",
+              shipperId: "u-shipper",
+              shipperName: "Anh Tuấn",
+              batchExports: [{ batchId: "L02-SG", qty: 11, unitCost: 3968 }]
+            },
+            {
+              id: "DH-008",
+              branchId: "sg",
+              createdDate: "2026-12-12",
+              customerName: "Anh Nam",
+              phone: "0908555666",
+              address: "45 Lý Tự Trọng, Q.1",
+              deliveryTime: "15:00 12/12",
+              deliveryMethod: "Nhân viên đi xe máy giao",
+              ownerCare: "Bé Mai",
+              items: [{ comboId: "CB20", label: "Combo 20", qty: 1, paidBoxes: 20, giftBoxes: 3, totalBoxes: 23, amount: 180000 }],
+              totalAmount: 180000,
+              shipFeeCustomer: 15000,
+              freeshipFirstOrder: false,
+              status: "Đang giao",
+              paymentStatus: "Chưa thanh toán",
+              paymentMethod: "",
+              collectedAmount: 0,
+              pickerName: "Chị Hoa",
+              shipperId: "u-shipper",
+              shipperName: "Anh Tuấn",
+              batchExports: [{ batchId: "L02-SG", qty: 5, unitCost: 3968 }, { batchId: "L03-SG", qty: 18, unitCost: 3906 }]
+            },
+            {
+              id: "DH-009",
+              branchId: "sg",
+              createdDate: "2026-12-13",
+              customerName: "Chị Ngọc",
+              phone: "0912333444",
+              address: "Khách tự ghé lấy tại bếp",
+              deliveryTime: "11:30 hôm nay",
+              deliveryMethod: "Khách tự ghé lấy",
+              ownerCare: "Bé Mai",
+              items: [{ comboId: "CB05", label: "Combo 5", qty: 1, paidBoxes: 5, giftBoxes: 0, totalBoxes: 5, amount: 45000 }],
+              totalAmount: 45000,
+              shipFeeCustomer: 0,
+              freeshipFirstOrder: true,
+              status: "Sẵn sàng giao",
+              paymentStatus: "Chưa thanh toán",
+              paymentMethod: "",
+              collectedAmount: 0,
+              pickerName: "Chị Hoa",
+              shipperId: "",
+              shipperName: "",
+              batchExports: [{ batchId: "L02-SG", qty: 5, unitCost: 3968 }]
+            },
+            {
+              id: "DH-010",
+              branchId: "sg",
+              createdDate: "2026-12-13",
+              customerName: "Chị Lan",
+              phone: "0901234567",
+              address: "88 Nguyễn Đình Chiểu, Q.3",
+              deliveryTime: "14:00 hôm nay",
+              deliveryMethod: "Nhân viên đi xe máy giao",
+              ownerCare: "Bé Mai",
+              items: [{ comboId: "CB10", label: "Combo 10", qty: 1, paidBoxes: 10, giftBoxes: 1, totalBoxes: 11, amount: 90000 }],
+              totalAmount: 90000,
+              shipFeeCustomer: 0,
+              freeshipFirstOrder: true,
+              status: "Chờ soạn",
+              paymentStatus: "Chưa thanh toán",
+              paymentMethod: "",
+              collectedAmount: 0,
+              pickerName: "",
+              shipperId: "",
+              shipperName: "",
+              batchExports: []
+            },
+            {
+              id: "DH-011",
+              branchId: "sg",
+              createdDate: "2026-12-13",
+              customerName: "Anh Khoa",
+              phone: "0977888999",
+              address: "12 Phan Xích Long, Phú Nhuận",
+              deliveryTime: "09:00 14/12",
+              deliveryMethod: "Nhân viên đi xe máy giao",
+              ownerCare: "Chị Linh",
+              items: [{ comboId: "CB20", label: "Combo 20", qty: 3, paidBoxes: 60, giftBoxes: 9, totalBoxes: 69, amount: 540000 }],
+              totalAmount: 540000,
+              shipFeeCustomer: 0,
+              freeshipFirstOrder: true,
+              status: "Chờ mẻ mới",
+              scheduledDate: "2026-12-14",
+              paymentStatus: "Chưa thanh toán",
+              paymentMethod: "",
+              collectedAmount: 0,
+              pickerName: "",
+              shipperId: "",
+              shipperName: "",
+              batchExports: []
+            }
+          ],
+          nextBatchNum: 4,
+          nextOrderNum: 12,
+          exportLogs: []
+        };
+      }
+
+      let db = createInitialData();
+      let currentUser = ACCOUNTS[0];
+      let currentScreen = "SCR-05";
+      let uiStateMode = "success"; // success | loading | empty | error | auth002
+      let selectedOrderId = "DH-010";
+      let editingOrderId = null;
+      let orderStatusFilter = "Tất cả";
+      let orderSearchText = "";
+      let branchFilter = "all";
+      let deliveryTab = "pending";
+      let loginFailCount = 0;
+      let loginLockedUntil = null;
+      let showPassword = false;
+      let reportFrom = "2026-12-01";
+      let reportTo = "2026-12-31";
+      let reportErrorMsg = "";
+      let draftOrder = null;
+
+      // Helpers
+      const fmtVND = (n) => Number(n || 0).toLocaleString("vi-VN") + " đ";
+      const esc = (s) => String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+      const numTag = (n) => `<span class="btn-num">[${n}]</span>`;
+      const hasRole = (r) => currentUser && currentUser.roles.includes(r);
+      const isAdmin = () => hasRole("admin");
+      const canSeeCost = () => isAdmin() || hasRole("accountant");
+
+      function toast(msg) {
+        const area = document.getElementById("toastArea");
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = msg;
+        area.appendChild(el);
+        setTimeout(() => el.remove(), 3400);
+      }
+
+      function addDays(isoDate, days) {
+        const d = new Date(isoDate + "T00:00:00");
+        d.setDate(d.getDate() + Number(days || 0));
+        return d.toISOString().slice(0, 10);
+      }
+
+      function daysDiff(fromIso, toIso) {
+        const a = new Date(fromIso + "T00:00:00");
+        const b = new Date(toIso + "T00:00:00");
+        return Math.round((b - a) / 86400000);
+      }
+
+      function batchStatus(batch) {
+        const rem = daysDiff(TODAY, batch.expiryDate);
+        if (rem < 0) return { label: "Đã quá hạn", cls: "b-err", expired: true, remainDays: rem };
+        if (rem <= 2) return { label: "Sắp hết hạn", cls: "b-warn", expired: false, remainDays: rem };
+        return { label: "Còn hạn", cls: "b-ok", expired: false, remainDays: rem };
+      }
+
+      function getAvailableStock(branchId) {
+        return db.batches
+          .filter((b) => b.branchId === branchId && b.remainQty > 0 && !batchStatus(b).expired)
+          .reduce((sum, b) => sum + b.remainQty, 0);
+      }
+
+      function getSortedFEFO(branchId) {
+        return db.batches
+          .filter((b) => b.branchId === branchId)
+          .slice()
+          .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+      }
+
+      function suggestFEFOPlan(branchId, neededBoxes) {
+        let remain = neededBoxes;
+        const plan = [];
+        const usable = getSortedFEFO(branchId).filter((b) => b.remainQty > 0 && !batchStatus(b).expired);
+        for (const b of usable) {
+          if (remain <= 0) break;
+          const take = Math.min(b.remainQty, remain);
+          plan.push({ batchId: b.id, expiryDate: b.expiryDate, take, unitCost: b.unitCost });
+          remain -= take;
+        }
+        return { plan, missing: remain };
+      }
+
+      function isFirstOrderFreeship(phone, excludeOrderId = null) {
+        const clean = (phone || "").trim();
+        if (!clean) return true;
+        return !db.orders.some(
+          (o) => o.id !== excludeOrderId && o.phone === clean && o.status === "Hoàn tất"
+        );
+      }
+
+      function branchName(id) {
+        const b = db.branches.find((x) => x.id === id);
+        return b ? b.name : id;
+      }
+
+      function statusBadge(status) {
+        const map = {
+          "Chờ soạn": "b-info",
+          "Chờ mẻ mới": "b-warn",
+          "Sẵn sàng giao": "b-ok",
+          "Đang giao": "b-info",
+          "Hoàn tất": "b-ok",
+          "Đã hủy": "b-muted",
+          "Giao thất bại": "b-err"
+        };
+        return `<span class="badge ${map[status] || "b-muted"}">${esc(status)}</span>`;
+      }
+
+      function canAccessScreen(screen) {
+        if (screen === "SCR-01") return true;
+        if (!currentUser) return false;
+        if (screen === "SCR-02") return isAdmin() || hasRole("sale") || hasRole("accountant");
+        if (screen === "SCR-03") return isAdmin() || hasRole("kitchen") || hasRole("accountant");
+        if (screen === "SCR-04") return isAdmin() || hasRole("kitchen") || hasRole("sale") || hasRole("accountant");
+        if (screen === "SCR-05") return isAdmin() || hasRole("sale") || hasRole("kitchen") || hasRole("accountant");
+        if (screen === "SCR-06") return isAdmin() || hasRole("sale");
+        if (screen === "SCR-07") return isAdmin() || hasRole("sale") || hasRole("kitchen") || hasRole("accountant") || hasRole("shipper");
+        if (screen === "SCR-08") return isAdmin() || hasRole("shipper") || hasRole("kitchen") || hasRole("accountant");
+        if (screen === "SCR-09") return isAdmin() || hasRole("accountant");
+        return false;
+      }
+
+      function defaultScreenForUser(user) {
+        if (user.roles.includes("admin") || user.roles.includes("sale")) return "SCR-05";
+        if (user.roles.includes("kitchen")) return "SCR-04";
+        if (user.roles.includes("shipper")) return "SCR-08";
+        if (user.roles.includes("accountant")) return "SCR-09";
+        return "SCR-05";
+      }
+
+      function go(screen, opts = {}) {
+        if (opts.orderId) selectedOrderId = opts.orderId;
+        if (opts.editOrderId !== undefined) {
+          editingOrderId = opts.editOrderId;
+          draftOrder = null;
+        }
+        currentScreen = screen;
+        render();
+      }
+
+      // Modal helper
+      function openModal(html) {
+        document.getElementById("modalRoot").innerHTML = `<div class="modal-backdrop">${html}</div>`;
+      }
+      function closeModal() {
+        document.getElementById("modalRoot").innerHTML = "";
+      }
+
+      // Render UI State overrides
+      function renderStateOverride(title) {
+        if (uiStateMode === "loading") {
+          return `
+            <div class="page-header">
+              <div><h1 class="page-title">${esc(title)}</h1><div class="page-meta">Trạng thái giả lập: Loading</div></div>
+            </div>
+            <div class="card">
+              <div class="skeleton-box" style="width:40%"></div>
+              <div class="skeleton-box" style="width:90%"></div>
+              <div class="skeleton-box" style="width:82%"></div>
+              <div class="skeleton-box" style="width:65%"></div>
+            </div>`;
+        }
+        if (uiStateMode === "auth002" || !canAccessScreen(currentScreen)) {
+          return `
+            <div class="page-header"><h1 class="page-title">${esc(title)}</h1></div>
+            <div class="alert alert-err">
+              <strong>[AUTH-002] Không đủ quyền theo chức vụ và phạm vi chi nhánh</strong><br/>
+              Bạn không có quyền thực hiện thao tác hoặc truy cập màn hình này với vai trò hiện tại (${esc(currentUser.roles.map((r) => ROLE_LABELS[r]).join(" + "))}).<br/>
+              <small>TraceId: wf-${Date.now().toString(36)} · Đã ghi nhận vào nhật ký truy cập bị từ chối.</small>
+              <div style="margin-top:10px">
+                <button class="btn btn-sm" id="backSafeBtn">Về màn hình được phép</button>
+              </div>
+            </div>`;
+        }
+        if (uiStateMode === "error") {
+          return `
+            <div class="page-header"><h1 class="page-title">${esc(title)}</h1></div>
+            <div class="alert alert-err">
+              <strong>[APP-000] Có lỗi xảy ra, vui lòng thử lại.</strong><br/>
+              Không thể tải dữ liệu từ máy chủ (mô phỏng lỗi kết nối / DB-001).<br/>
+              <small>TraceId: err-demo-9482</small>
+              <div style="margin-top:10px">
+                <button class="btn btn-primary btn-sm" id="retryStateBtn">Thử lại</button>
+              </div>
+            </div>`;
+        }
+        if (uiStateMode === "empty") {
+          return `
+            <div class="page-header"><h1 class="page-title">${esc(title)}</h1></div>
+            <div class="empty-state">
+              <p><strong>Chưa có dữ liệu hiển thị (Trạng thái Empty)</strong></p>
+              <p class="page-meta">Mỗi màn hình đều có thông điệp rõ ràng và gợi ý hành động tiếp theo thay vì trang trắng.</p>
+              <button class="btn btn-primary btn-sm" id="retryStateBtn">Quay lại trạng thái có dữ liệu</button>
+            </div>`;
+        }
+        return null;
+      }
+
+      // Navigation Sidebar
+      function renderSidebar() {
+        if (currentScreen === "SCR-01") return "";
+        const pendingOrders = db.orders.filter((o) => o.status === "Chờ soạn" || o.status === "Chờ mẻ mới").length;
+        const shipCount = db.orders.filter((o) => o.status === "Sẵn sàng giao" || o.status === "Đang giao").length;
+
+        const items = [
+          { id: "SCR-05", label: "Đơn hàng", badge: pendingOrders, allow: canAccessScreen("SCR-05") },
+          { id: "SCR-04", label: "Tồn kho tủ lạnh FEFO", badge: getAvailableStock("sg") + " hộp", allow: canAccessScreen("SCR-04") },
+          { id: "SCR-03", label: "Mẻ nấu & Nhập lô", badge: db.batches.length, allow: canAccessScreen("SCR-03") },
+          { id: "SCR-08", label: "Giao hàng & Thu tiền", badge: shipCount, allow: canAccessScreen("SCR-08") },
+          { id: "SCR-02", label: "Sản phẩm & Combo", badge: "", allow: canAccessScreen("SCR-02") },
+          { id: "SCR-09", label: "Báo cáo Lãi lỗ", badge: "", allow: canAccessScreen("SCR-09") }
+        ];
+
+        return `
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brand-title">NHỮNG CÔ GÁI</div>
+              <div class="brand-sub">Vận hành Nội bộ · Bản đầu (8 UC)</div>
+            </div>
+            <div class="nav-divider">Phân hệ Bản đầu</div>
+            ${items
+              .filter((x) => x.allow)
+              .map(
+                (x) => `
+              <button type="button" class="nav-btn ${currentScreen === x.id || (x.id === "SCR-05" && (currentScreen === "SCR-06" || currentScreen === "SCR-07")) ? "active" : ""}" data-nav="${x.id}">
+                <span>${esc(x.label)}</span>
+                ${x.badge !== "" ? `<span class="nav-badge">${esc(x.badge)}</span>` : ""}
+              </button>`
+              )
+              .join("")}
+            <div class="nav-divider">Phiên làm việc</div>
+            <button type="button" class="nav-btn" data-nav="SCR-01">
+              <span>Đăng nhập (SCR-01)</span>
+            </button>
+            <div class="user-box">
+              <div><strong>${esc(currentUser.name)}</strong></div>
+              <div style="margin-top:4px; color:var(--text-muted)">
+                Chức vụ: ${esc(currentUser.roles.map((r) => ROLE_LABELS[r]).join(" + "))}
+              </div>
+              <div style="color:var(--text-muted)">
+                Phạm vi: ${currentUser.branchScope === "all" ? "Toàn hệ thống (SG / BL)" : "Chi nhánh " + branchName(currentUser.branchScope)}
+              </div>
+            </div>
+          </aside>`;
+      }
+
+      // Screens
+      function renderSCR01() {
+        return `
+          <div class="main">
+            <div class="login-wrap">
+              <div class="card">
+                <h1 class="page-title" style="margin-bottom:4px">Đăng nhập hệ thống</h1>
+                <p class="page-meta" style="margin-top:0">SCR-01 · UC-01 · Phân quyền 2 trục (Chức vụ × Chi nhánh)</p>
+                <div id="loginMsg"></div>
+                <div class="form-row">
+                  <label for="loginUser">Tài khoản / SĐT / Email *</label>
+                  <input id="loginUser" type="text" value="${esc(currentUser ? currentUser.username : "")}" placeholder="Ví dụ: linh.founder" />
+                  <div class="field-err" id="loginUserErr"></div>
+                </div>
+                <div class="form-row">
+                  <label for="loginPass">Mật khẩu *</label>
+                  <div style="display:flex; gap:6px">
+                    <input id="loginPass" type="${showPassword ? "text" : "password"}" value="123456" />
+                    <button type="button" class="btn btn-sm" id="togglePassBtn">${numTag(1)} ${showPassword ? "Ẩn" : "Hiện"}</button>
+                  </div>
+                  <div class="field-err" id="loginPassErr"></div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; margin-top:14px">
+                  <button type="button" class="btn btn-primary" id="doLoginBtn">${numTag(2)} Đăng nhập</button>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-title">Tài khoản seed mẫu (nhấp để điền nhanh)</div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px">
+                  ${ACCOUNTS.map(
+                    (a) => `<button type="button" class="btn btn-sm quick-acc" data-acc="${a.id}">${esc(a.username)} (${esc(a.roles.join("+"))})</button>`
+                  ).join("")}
+                </div>
+                <p class="page-meta" style="margin-bottom:0; margin-top:10px">
+                  Mật khẩu mẫu: <code>123456</code>. Nhập sai 5 lần liên tiếp sẽ mô phỏng khóa 15 phút (TC-04).
+                </p>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderSCR02() {
+        const override = renderStateOverride("SCR-02: Danh mục Sản phẩm & Combo");
+        if (override) return `<main class="main">${override}</main>`;
+        const showCost = canSeeCost();
+        const admin = isAdmin();
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Danh mục Sản phẩm &amp; Combo</h1>
+                <div class="page-meta">SCR-02 · UC-02 · Hạn dùng chuẩn, giá bán, giá vốn tham chiếu &amp; hộp tặng kèm</div>
+              </div>
+              ${admin ? `<button type="button" class="btn btn-primary" id="addProductBtn">${numTag(1)} + Thêm sản phẩm</button>` : `<span class="badge b-muted">Chế độ chỉ xem</span>`}
+            </div>
+
+            ${!showCost ? `<div class="alert alert-info">Vai trò <strong>Sale &amp; CSKH</strong> chỉ xem giá bán; cột giá vốn tham chiếu được ẩn theo đặc tả UC-02 (TC-08).</div>` : ""}
+
+            <div class="card">
+              <div class="card-title">Bảng sản phẩm</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã</th><th>Tên sản phẩm</th><th>Hạn dùng</th><th>Giá bán lẻ</th>
+                      ${showCost ? "<th>Giá vốn tham chiếu</th>" : ""}
+                      <th>Trạng thái</th>
+                      ${admin ? "<th>Thao tác</th>" : ""}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${db.products
+                      .map(
+                        (p) => `
+                      <tr>
+                        <td><strong>${esc(p.id)}</strong></td>
+                        <td>${esc(p.name)}</td>
+                        <td>${p.shelfLifeDays} ngày</td>
+                        <td>${fmtVND(p.retailPrice)}</td>
+                        ${showCost ? `<td>${fmtVND(p.refCost)}</td>` : ""}
+                        <td><span class="badge ${p.status === "Đang bán" ? "b-ok" : "b-muted"}">${esc(p.status)}</span></td>
+                        ${
+                          admin
+                            ? `<td>
+                                <button type="button" class="btn btn-sm edit-prod-btn" data-id="${p.id}">${numTag(2)} Sửa</button>
+                                <button type="button" class="btn btn-sm btn-danger del-prod-btn" data-id="${p.id}">${numTag(3)} Ngưng bán</button>
+                              </td>`
+                            : ""
+                        }
+                      </tr>`
+                      )
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>Cấu hình Combo &amp; Hộp tặng kèm</span>
+                ${admin ? `<button type="button" class="btn btn-sm" id="addComboBtn">${numTag(4)} + Thêm Combo</button>` : ""}
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tên combo</th><th>Số hộp mua</th><th>Giá bán combo</th><th>Hộp tặng kèm (0đ)</th><th>Tổng thực xuất</th>
+                      ${admin ? "<th>Thao tác</th>" : ""}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${db.combos
+                      .map(
+                        (c) => `
+                      <tr>
+                        <td><strong>${esc(c.name)}</strong></td>
+                        <td>${c.paidQty} hộp</td>
+                        <td>${fmtVND(c.price)}</td>
+                        <td><span class="badge b-warn">+${c.giftQty} hộp tặng</span></td>
+                        <td><strong>${c.paidQty + c.giftQty} hộp</strong></td>
+                        ${admin ? `<td><button type="button" class="btn btn-sm edit-combo-btn" data-id="${c.id}">${numTag(5)} Sửa</button></td>` : ""}
+                      </tr>`
+                      )
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </main>`;
+      }
+
+      function renderSCR03() {
+        const override = renderStateOverride("SCR-03: Ghi nhận Mẻ nấu & Nhập lô");
+        if (override) return `<main class="main">${override}</main>`;
+        const canCreate = isAdmin() || hasRole("kitchen");
+        const lockedBranch = !isAdmin() && hasRole("kitchen") ? currentUser.kitchenBranch : null;
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Ghi nhận Mẻ nấu &amp; Nhập lô</h1>
+                <div class="page-meta">SCR-03 · UC-04 · Tạo lô mới (+9 ngày) &amp; tính giá vốn thực tế</div>
+              </div>
+              <button type="button" class="btn" data-nav="SCR-04">${numTag(3)} Xem tủ lạnh FEFO →</button>
+            </div>
+
+            ${
+              canCreate
+                ? `
+              <div class="card">
+                <div class="card-title">Nhập mẻ nấu mới</div>
+                <div class="grid-2">
+                  <div class="form-row">
+                    <label for="cookBranch">Chi nhánh *</label>
+                    <select id="cookBranch" ${lockedBranch ? "disabled" : ""}>
+                      ${db.branches
+                        .map((b) => {
+                          const disabledOpt = b.status !== "Đang hoạt động" ? "disabled" : "";
+                          const selected = (lockedBranch || "sg") === b.id ? "selected" : "";
+                          return `<option value="${b.id}" ${disabledOpt} ${selected}>${esc(b.name)} (${esc(b.status)})</option>`;
+                        })
+                        .join("")}
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="cookProduct">Sản phẩm *</label>
+                    <select id="cookProduct">
+                      ${db.products
+                        .filter((p) => p.status === "Đang bán")
+                        .map((p) => `<option value="${p.id}">${esc(p.name)} (hạn ${p.shelfLifeDays} ngày)</option>`)
+                        .join("")}
+                    </select>
+                  </div>
+                  <div class="form-row">
+                    <label for="cookDate">Ngày nấu *</label>
+                    <input id="cookDate" type="date" value="${TODAY}" />
+                    <div class="field-err" id="cookDateErr"></div>
+                  </div>
+                  <div class="form-row">
+                    <label for="cookQty">Số hộp thành phẩm thực tế *</label>
+                    <input id="cookQty" type="number" value="64" min="1" />
+                    <div class="field-err" id="cookQtyErr"></div>
+                  </div>
+                  <div class="form-row">
+                    <label for="cookCost">Chi phí nguyên liệu (VND) *</label>
+                    <input id="cookCost" type="number" value="250000" min="0" step="1000" />
+                    <div class="field-err" id="cookCostErr"></div>
+                  </div>
+                  <div class="form-row">
+                    <label for="cookSource">Nguồn tiền chi</label>
+                    <select id="cookSource">
+                      <option value="Quỹ chi nhánh">Quỹ chi nhánh (mặc định)</option>
+                      <option value="Chi ngoài quỹ (founder ứng)">Chi ngoài quỹ (founder ứng)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label for="cookNote">Nơi mua / Ghi chú</label>
+                  <input id="cookNote" type="text" value="Bách Hóa Xanh" />
+                </div>
+                <div class="alert alert-info" id="cookPreview"></div>
+                <div style="display:flex; gap:8px">
+                  <button type="button" class="btn btn-primary" id="saveBatchBtn">${numTag(1)} Lưu mẻ nấu &amp; Nhập tủ</button>
+                  <button type="button" class="btn" id="resetBatchFormBtn">${numTag(2)} Làm mới form</button>
+                </div>
+              </div>`
+                : `<div class="alert alert-info">Vai trò <strong>Kế toán</strong> chỉ xem và đối soát giá vốn mẻ nấu, không có quyền tạo lô mới.</div>`
+            }
+
+            <div class="card">
+              <div class="card-title">Lịch sử mẻ nấu đã nhập</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Mã lô</th><th>CN</th><th>Sản phẩm</th><th>Ngày nấu</th><th>Hết hạn</th><th>SL nhập</th><th>Chi phí NL</th><th>Giá vốn/hộp</th><th>Ghi chú</th></tr>
+                  </thead>
+                  <tbody>
+                    ${db.batches
+                      .slice()
+                      .reverse()
+                      .map((b) => {
+                        const p = db.products.find((x) => x.id === b.productId);
+                        return `
+                          <tr>
+                            <td><strong>${esc(b.id)}</strong></td>
+                            <td>${esc(branchName(b.branchId))}</td>
+                            <td>${esc(p ? p.name : b.productId)}</td>
+                            <td>${esc(b.cookDate)}</td>
+                            <td>${esc(b.expiryDate)}</td>
+                            <td>${b.initQty} hộp</td>
+                            <td>${fmtVND(b.ingredientCost)}</td>
+                            <td><strong>${fmtVND(b.unitCost)}</strong></td>
+                            <td>${esc(b.note)}</td>
+                          </tr>`;
+                      })
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </main>`;
+      }
+
+      function renderSCR04() {
+        const override = renderStateOverride("SCR-04: Tồn kho Tủ lạnh (FEFO)");
+        if (override) return `<main class="main">${override}</main>`;
+
+        const activeBranch = !isAdmin() && hasRole("kitchen") ? currentUser.kitchenBranch : branchFilter === "all" ? "sg" : branchFilter;
+        const batches = getSortedFEFO(activeBranch);
+        const usable = batches.filter((b) => !batchStatus(b).expired && b.remainQty > 0).reduce((s, b) => s + b.remainQty, 0);
+        const expSoon = batches.filter((b) => {
+          const st = batchStatus(b);
+          return !st.expired && st.remainDays <= 2 && b.remainQty > 0;
+        }).reduce((s, b) => s + b.remainQty, 0);
+        const expired = batches.filter((b) => batchStatus(b).expired && b.remainQty > 0).reduce((s, b) => s + b.remainQty, 0);
+        const showCost = canSeeCost() || hasRole("kitchen");
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Tồn kho Tủ lạnh (FEFO)</h1>
+                <div class="page-meta">SCR-04 · UC-06 · Xếp lô hết hạn gần nhất trước, tự loại lô quá hạn khỏi tồn bán</div>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center">
+                ${
+                  isAdmin()
+                    ? `<select id="stockBranchSelect" style="padding:7px 10px; border-radius:6px; border:1px solid var(--border-strong)">
+                        <option value="sg" ${activeBranch === "sg" ? "selected" : ""}>Chi nhánh Sài Gòn</option>
+                        <option value="bl" ${activeBranch === "bl" ? "selected" : ""}>Chi nhánh Bảo Lộc (Chưa khai trương)</option>
+                      </select>`
+                    : `<span class="badge b-info">Chi nhánh ${esc(branchName(activeBranch))}</span>`
+                }
+                <button type="button" class="btn" id="refreshStockBtn">${numTag(2)} Tải lại</button>
+                ${
+                  isAdmin() || hasRole("kitchen")
+                    ? `<button type="button" class="btn btn-primary" data-nav="SCR-03">${numTag(1)} + Ghi nhận mẻ nấu</button>`
+                    : ""
+                }
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="stat-card">
+                <div class="stat-label">Tồn khả dụng để bán (đã loại quá hạn)</div>
+                <div class="stat-val" style="color:var(--success)">${usable} hộp</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Sắp hết hạn (≤ 2 ngày)</div>
+                <div class="stat-val" style="color:var(--warning)">${expSoon} hộp</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Đã quá hạn 9 ngày (bị chặn bán)</div>
+                <div class="stat-val" style="color:var(--danger)">${expired} hộp</div>
+              </div>
+            </div>
+
+            ${
+              batches.length === 0
+                ? `<div class="empty-state"><p><strong>Tủ lạnh chưa có lô nào</strong></p><p class="page-meta">Tồn khả dụng để bán: 0 hộp.</p></div>`
+                : `
+              <div class="card">
+                <div class="card-title">Danh sách lô theo thứ tự FEFO (Hạn dùng gần nhất ở trên)</div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Mã lô</th><th>Sản phẩm</th><th>Ngày nấu</th><th>Hết hạn</th><th>Thời hạn</th>
+                        <th>Nhập ban đầu</th><th>Còn lại</th><th>Trạng thái</th>
+                        ${showCost && !hasRole("sale") ? "<th>Giá vốn/hộp</th>" : ""}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${batches
+                        .map((b) => {
+                          const st = batchStatus(b);
+                          const p = db.products.find((x) => x.id === b.productId);
+                          return `
+                            <tr style="${st.expired ? "background:#fef2f2" : ""}">
+                              <td><strong>${esc(b.id)}</strong></td>
+                              <td>${esc(p ? p.name : b.productId)}</td>
+                              <td>${esc(b.cookDate)}</td>
+                              <td>${esc(b.expiryDate)}</td>
+                              <td>${st.remainDays < 0 ? `Quá ${Math.abs(st.remainDays)} ngày` : `Còn ${st.remainDays} ngày`}</td>
+                              <td>${b.initQty}</td>
+                              <td><strong>${b.remainQty} hộp</strong></td>
+                              <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
+                              ${showCost && !hasRole("sale") ? `<td>${fmtVND(b.unitCost)}</td>` : ""}
+                            </tr>`;
+                        })
+                        .join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>`
+            }
+          </main>`;
+      }
+
+      function renderSCR05() {
+        const override = renderStateOverride("SCR-05: Danh sách Đơn hàng");
+        if (override) return `<main class="main">${override}</main>`;
+
+        const statuses = ["Tất cả", "Chờ soạn", "Chờ mẻ mới", "Sẵn sàng giao", "Đang giao", "Hoàn tất", "Đã hủy"];
+        const filtered = db.orders.filter((o) => {
+          if (orderStatusFilter !== "Tất cả" && o.status !== orderStatusFilter) return false;
+          if (orderSearchText.trim()) {
+            const q = orderSearchText.trim().toLowerCase();
+            const hit = o.id.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q) || o.phone.includes(q);
+            if (!hit) return false;
+          }
+          return true;
+        });
+
+        const canCreate = isAdmin() || hasRole("sale");
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Danh sách Đơn hàng</h1>
+                <div class="page-meta">SCR-05 · UC-09 &amp; UC-14 · Nguồn sự thật duy nhất thay Zalo / Telegram</div>
+              </div>
+              ${canCreate ? `<button type="button" class="btn btn-primary" id="newOrderBtn">${numTag(1)} + Tạo đơn mới</button>` : ""}
+            </div>
+
+            <div class="card">
+              <div class="chips">
+                ${statuses
+                  .map(
+                    (s) => `<button type="button" class="chip ${orderStatusFilter === s ? "active" : ""}" data-ostatus="${esc(s)}">${s === "Tất cả" ? numTag(2) + " " : ""}${esc(s)}</button>`
+                  )
+                  .join("")}
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px">
+                <input id="orderSearchInput" type="text" value="${esc(orderSearchText)}" placeholder="Tìm theo mã đơn, tên khách hoặc SĐT..." style="flex:1; min-width:220px; padding:7px 10px; border:1px solid var(--border-strong); border-radius:6px" />
+              </div>
+
+              ${
+                filtered.length === 0
+                  ? `<div class="empty-state"><p><strong>Chưa có đơn hàng phù hợp bộ lọc</strong></p><button type="button" class="btn btn-sm" id="clearOrderFilterBtn">Xóa bộ lọc</button></div>`
+                  : `
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Mã đơn</th><th>Khách &amp; SĐT</th><th>CN / Phương thức</th><th>Sản phẩm &amp; SL</th>
+                        <th>Tổng thu</th><th>Người soạn</th><th>Trạng thái</th><th>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${filtered
+                        .map((o) => {
+                          const totalBoxes = o.items.reduce((s, it) => s + it.totalBoxes, 0);
+                          return `
+                            <tr>
+                              <td><strong>${esc(o.id)}</strong><br/><small class="page-meta">${esc(o.createdDate)}</small></td>
+                              <td>
+                                <strong>${esc(o.customerName)}</strong><br/>
+                                <small>${esc(o.phone)}</small>
+                                ${o.freeshipFirstOrder ? `<br/><span class="badge b-ok">Freeship đơn đầu</span>` : ""}
+                              </td>
+                              <td>${esc(branchName(o.branchId))}<br/><small class="page-meta">${esc(o.deliveryMethod)}</small></td>
+                              <td>
+                                ${o.items.map((it) => `${esc(it.label)} × ${it.qty}`).join(", ")}<br/>
+                                <small><strong>Thực xuất: ${totalBoxes} hộp</strong></small>
+                              </td>
+                              <td><strong>${fmtVND(o.totalAmount + o.shipFeeCustomer)}</strong><br/><small>${esc(o.paymentStatus)}</small></td>
+                              <td>${o.pickerName ? `<span class="badge b-info">${esc(o.pickerName)}</span>` : `<span class="page-meta">Chưa nhận</span>`}</td>
+                              <td>${statusBadge(o.status)}</td>
+                              <td>
+                                <button type="button" class="btn btn-sm view-order-btn" data-id="${o.id}">${numTag(3)} Xem</button>
+                                ${canCreate && o.status !== "Hoàn tất" && o.status !== "Đã hủy" ? `<button type="button" class="btn btn-sm edit-order-btn" data-id="${o.id}">${numTag(4)} Sửa</button>` : ""}
+                                ${o.status === "Chờ mẻ mới" && (isAdmin() || hasRole("kitchen")) ? `<button type="button" class="btn btn-sm" data-nav="SCR-03">${numTag(5)} Nấu bù</button>` : ""}
+                              </td>
+                            </tr>`;
+                        })
+                        .join("")}
+                    </tbody>
+                  </table>
+                </div>`
+              }
+            </div>
+          </main>`;
+      }
+
+      function initDraftOrder() {
+        if (editingOrderId) {
+          const orig = db.orders.find((o) => o.id === editingOrderId);
+          if (orig) {
+            draftOrder = JSON.parse(JSON.stringify(orig));
+            return;
+          }
+        }
+        if (!draftOrder) {
+          draftOrder = {
+            branchId: "sg",
+            customerName: "",
+            phone: "",
+            deliveryMethod: "Nhân viên đi xe máy giao",
+            address: "",
+            deliveryTime: "16:00 hôm nay",
+            ownerCare: currentUser.name,
+            items: [{ comboId: "CB10", qty: 1 }],
+            waitNextBatch: false,
+            scheduledDate: addDays(TODAY, 1)
+          };
+        }
+      }
+
+      function renderSCR06() {
+        const override = renderStateOverride("SCR-06: Tạo / Sửa Đơn hàng");
+        if (override) return `<main class="main">${override}</main>`;
+        initDraftOrder();
+
+        const avail = getAvailableStock(draftOrder.branchId);
+        let paidBoxes = 0;
+        let giftBoxes = 0;
+        let amount = 0;
+        for (const it of draftOrder.items) {
+          const c = db.combos.find((x) => x.id === it.comboId);
+          if (c && it.qty > 0) {
+            paidBoxes += c.paidQty * it.qty;
+            giftBoxes += c.giftQty * it.qty;
+            amount += c.price * it.qty;
+          }
+        }
+        const totalBoxes = paidBoxes + giftBoxes;
+        const enough = totalBoxes > 0 && totalBoxes <= avail;
+        const freeship = isFirstOrderFreeship(draftOrder.phone, editingOrderId);
+        const shipFee = draftOrder.deliveryMethod === "Khách tự ghé lấy" || freeship ? 0 : 15000;
+        const dupOrder = db.orders.find(
+          (o) => o.id !== editingOrderId && o.phone === draftOrder.phone.trim() && o.status === "Chờ soạn" && o.branchId === draftOrder.branchId
+        );
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">${editingOrderId ? `Sửa đơn ${esc(editingOrderId)}` : "Tạo đơn hàng mới"}</h1>
+                <div class="page-meta">SCR-06 · UC-09 · Tự cộng hộp tặng kèm, kiểm tra tồn khả dụng đúng chi nhánh &amp; freeship đơn đầu</div>
+              </div>
+              <button type="button" class="btn" data-nav="SCR-05">${numTag(1)} ← Quay lại</button>
+            </div>
+
+            <div class="card">
+              <div class="card-title">1. Thông tin khách hàng &amp; Chi nhánh</div>
+              <div class="grid-2">
+                <div class="form-row">
+                  <label for="ordBranch">Chi nhánh phục vụ *</label>
+                  <select id="ordBranch">
+                    ${db.branches
+                      .map(
+                        (b) => `<option value="${b.id}" ${b.status !== "Đang hoạt động" ? "disabled" : ""} ${draftOrder.branchId === b.id ? "selected" : ""}>${esc(b.name)} (${esc(b.status)})</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="ordMethod">Phương thức giao (Bản đầu: 2 hình thức) *</label>
+                  <select id="ordMethod">
+                    <option value="Nhân viên đi xe máy giao" ${draftOrder.deliveryMethod === "Nhân viên đi xe máy giao" ? "selected" : ""}>Nhân viên đi xe máy giao</option>
+                    <option value="Khách tự ghé lấy" ${draftOrder.deliveryMethod === "Khách tự ghé lấy" ? "selected" : ""}>Khách tự ghé lấy</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="ordName">Tên khách hàng *</label>
+                  <input id="ordName" type="text" value="${esc(draftOrder.customerName)}" placeholder="Ví dụ: Chị Hương" />
+                  <div class="field-err" id="ordNameErr"></div>
+                </div>
+                <div class="form-row">
+                  <label for="ordPhone">Số điện thoại * (Thử 0903111222 là khách cũ)</label>
+                  <input id="ordPhone" type="text" value="${esc(draftOrder.phone)}" placeholder="10 chữ số, VD: 0909123456" />
+                  <div class="field-err" id="ordPhoneErr"></div>
+                </div>
+              </div>
+              <div class="form-row">
+                <label for="ordAddr">Địa chỉ giao ${draftOrder.deliveryMethod === "Nhân viên đi xe máy giao" ? "*" : "(không bắt buộc khi ghé lấy)"}</label>
+                <input id="ordAddr" type="text" value="${esc(draftOrder.address)}" placeholder="Số nhà, đường, quận..." />
+                <div class="field-err" id="ordAddrErr"></div>
+              </div>
+              <div class="grid-2">
+                <div class="form-row">
+                  <label for="ordTime">Giờ giao dự kiến</label>
+                  <input id="ordTime" type="text" value="${esc(draftOrder.deliveryTime)}" />
+                </div>
+                <div class="form-row">
+                  <label for="ordCare">Người phụ trách CSKH</label>
+                  <input id="ordCare" type="text" value="${esc(draftOrder.ownerCare)}" />
+                </div>
+              </div>
+              ${dupOrder ? `<div class="alert alert-warn">Cảnh báo nghi ngờ trùng đơn: SĐT này đang có đơn <strong>${esc(dupOrder.id)}</strong> ở trạng thái <code>Chờ soạn</code> hôm nay.</div>` : ""}
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>2. Chọn Sản phẩm / Combo</span>
+                <button type="button" class="btn btn-sm" id="addOrderItemBtn">${numTag(2)} + Thêm dòng sản phẩm</button>
+              </div>
+              ${draftOrder.items
+                .map((it, idx) => {
+                  const c = db.combos.find((x) => x.id === it.comboId);
+                  return `
+                    <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap">
+                      <select class="ord-item-combo" data-idx="${idx}" style="flex:2; min-width:220px; padding:8px; border:1px solid var(--border-strong); border-radius:6px">
+                        ${db.combos
+                          .map((cb) => `<option value="${cb.id}" ${cb.id === it.comboId ? "selected" : ""}>${esc(cb.name)} (${fmtVND(cb.price)} · tặng ${cb.giftQty} hộp)</option>`)
+                          .join("")}
+                      </select>
+                      <input class="ord-item-qty" data-idx="${idx}" type="number" min="1" value="${it.qty}" style="width:90px; padding:8px; border:1px solid var(--border-strong); border-radius:6px" />
+                      <span>→ Thực xuất: <strong>${c ? (c.paidQty + c.giftQty) * it.qty : 0} hộp</strong></span>
+                      ${draftOrder.items.length > 1 ? `<button type="button" class="btn btn-sm btn-danger rm-item-btn" data-idx="${idx}">Xóa</button>` : ""}
+                    </div>`;
+                })
+                .join("")}
+              <div class="field-err" id="ordItemsErr"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">3. Đối chiếu tồn kho &amp; Freeship đơn đầu</div>
+              <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px">
+                <div>
+                  <strong>Tồn khả dụng tại ${esc(branchName(draftOrder.branchId))}:</strong> ${avail} hộp
+                  → ${
+                    enough
+                      ? `<span class="badge b-ok">ĐỦ HÀNG (lưu sang Chờ soạn)</span>`
+                      : `<span class="badge b-err">KHÔNG ĐỦ HÀNG (cần ${totalBoxes} hộp, chỉ còn ${avail} hộp còn hạn)</span>`
+                  }
+                </div>
+                <div>
+                  <strong>Freeship đơn đầu:</strong>
+                  ${
+                    freeship
+                      ? `<span class="badge b-ok">Freeship đơn đầu (0 đ)</span>`
+                      : `<span class="badge b-muted">Khách cũ (đã có đơn Hoàn tất) · Ship: ${fmtVND(shipFee)}</span>`
+                  }
+                </div>
+                <div>
+                  Hộp tính tiền: <strong>${paidBoxes}</strong> · Hộp tặng kèm (0đ): <strong>${giftBoxes}</strong> · <strong>Tổng hộp thực xuất: ${totalBoxes} hộp</strong>
+                </div>
+                <div style="font-size:16px">
+                  <strong>Tổng tiền hàng: ${fmtVND(amount)}</strong> + Phí ship thu khách: <strong>${fmtVND(shipFee)}</strong> = <strong style="color:var(--primary)">${fmtVND(amount + shipFee)}</strong>
+                </div>
+              </div>
+
+              ${
+                !enough
+                  ? `
+                <div class="alert alert-warn">
+                  <label style="display:flex; align-items:center; gap:8px; cursor:pointer">
+                    <input type="checkbox" id="waitNextBatchChk" ${draftOrder.waitNextBatch ? "checked" : ""} />
+                    <strong>Hẹn giao ngày sau (lưu đơn nguyên số lượng ở trạng thái Chờ mẻ mới)</strong>
+                  </label>
+                  ${
+                    draftOrder.waitNextBatch
+                      ? `<div class="form-row" style="margin-top:8px; max-width:240px; margin-bottom:0">
+                          <label for="ordScheduleDate">Ngày hẹn giao *</label>
+                          <input id="ordScheduleDate" type="date" value="${esc(draftOrder.scheduledDate || addDays(TODAY, 1))}" />
+                          <div class="field-err" id="ordScheduleErr"></div>
+                        </div>`
+                      : ""
+                  }
+                </div>`
+                  : ""
+              }
+
+              <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:12px">
+                <button type="button" class="btn" data-nav="SCR-05">${numTag(3)} Hủy bỏ</button>
+                <button type="button" class="btn btn-primary" id="saveOrderBtn">${numTag(4)} Lưu đơn hàng</button>
+              </div>
+            </div>
+          </main>`;
+      }
+
+      function renderSCR07() {
+        const override = renderStateOverride("SCR-07: Chi tiết & Soạn / Giao đơn hàng");
+        if (override) return `<main class="main">${override}</main>`;
+        const o = db.orders.find((x) => x.id === selectedOrderId) || db.orders[0];
+        if (!o) return `<main class="main"><div class="empty-state">Không tìm thấy đơn hàng.</div></main>`;
+
+        if (hasRole("shipper") && !isAdmin() && !hasRole("sale") && !hasRole("kitchen") && o.shipperId !== currentUser.id) {
+          return `<main class="main"><div class="alert alert-err"><strong>[AUTH-002]</strong> Shipper chỉ được xem đơn được phân công cho mình (TC-58).</div></main>`;
+        }
+
+        const totalBoxes = o.items.reduce((s, it) => s + it.totalBoxes, 0);
+        const fefo = suggestFEFOPlan(o.branchId, totalBoxes);
+        const canEditCancel = isAdmin() || hasRole("sale");
+        const canKitchen = isAdmin() || hasRole("kitchen");
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Đơn hàng #${esc(o.id)} ${statusBadge(o.status)} ${o.freeshipFirstOrder ? `<span class="badge b-ok">Freeship đơn đầu</span>` : ""}</h1>
+                <div class="page-meta">SCR-07 · UC-09, UC-14, UC-16 · Chi nhánh ${esc(branchName(o.branchId))}</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap">
+                <button type="button" class="btn" data-nav="SCR-05">${numTag(1)} ← Danh sách</button>
+                ${canEditCancel && o.status !== "Hoàn tất" && o.status !== "Đã hủy" ? `<button type="button" class="btn" id="detailEditBtn">${numTag(2)} Sửa đơn</button>` : ""}
+                ${canEditCancel && o.status !== "Hoàn tất" && o.status !== "Đã hủy" ? `<button type="button" class="btn btn-danger" id="detailCancelBtn">${numTag(3)} Hủy đơn</button>` : ""}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Khối A: Thông tin đơn &amp; Khách hàng</div>
+              <div class="grid-2">
+                <div>
+                  <p><strong>Khách hàng:</strong> ${esc(o.customerName)} · ${esc(o.phone)}</p>
+                  <p><strong>Địa chỉ:</strong> ${esc(o.address || "Khách tự ghé lấy")}</p>
+                  <p><strong>Phương thức giao:</strong> ${esc(o.deliveryMethod)} (${esc(o.deliveryTime)})</p>
+                </div>
+                <div>
+                  <p><strong>Chi tiết hộp:</strong> ${o.items.map((it) => `${esc(it.label)}: ${it.paidBoxes} mua + ${it.giftBoxes} tặng = ${it.totalBoxes} hộp`).join("; ")}</p>
+                  <p><strong>Cần thu:</strong> ${fmtVND(o.totalAmount + o.shipFeeCustomer)} (Ship thu khách: ${fmtVND(o.shipFeeCustomer)})</p>
+                  <p><strong>Thanh toán:</strong> <span class="badge ${o.paymentStatus === "Đã thanh toán" ? "b-ok" : "b-warn"}">${esc(o.paymentStatus)}</span> ${o.paymentMethod ? `(${esc(o.paymentMethod)})` : ""}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>Khối B: Soạn đơn chống trùng &amp; Đề xuất xuất kho FEFO</span>
+                ${o.status === "Chờ soạn" && canKitchen && !o.pickerName ? `<button type="button" class="btn btn-sm" id="simulateOtherPickerBtn" title="Thử nghiệm ca 2 người bấm cùng lúc">Giả lập người khác nhận trước</button>` : ""}
+              </div>
+
+              <p><strong>Người đang soạn:</strong> ${o.pickerName ? `<span class="badge b-info">${esc(o.pickerName)} (Đã khóa chống soạn trùng)</span>` : "Chưa có ai nhận"}</p>
+
+              ${
+                o.status === "Chờ soạn" && canKitchen
+                  ? `
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px">
+                  <button type="button" class="btn" id="claimPickBtn" ${o.pickerName ? "disabled" : ""}>${numTag(4)} ${o.pickerName ? `Đang được ${esc(o.pickerName)} soạn` : "Nhận soạn đơn"}</button>
+                </div>
+                <div class="alert ${fefo.missing > 0 ? "alert-err" : "alert-info"}">
+                  <strong>Đề xuất trừ kho FEFO (${totalBoxes} hộp gồm cả hộp tặng, bỏ qua lô đã quá hạn):</strong>
+                  ${
+                    fefo.plan.length === 0
+                      ? "<br/>Không có lô còn hạn khả dụng."
+                      : `<ul style="margin:6px 0 0 18px">${fefo.plan.map((p) => `<li>Lô <strong>${esc(p.batchId)}</strong> (hết hạn ${esc(p.expiryDate)}): xuất <strong>${p.take} hộp</strong></li>`).join("")}</ul>`
+                  }
+                  ${fefo.missing > 0 ? `<div style="margin-top:6px"><strong>Thiếu ${fefo.missing} hộp còn hạn — không thể xuất FEFO.</strong></div>` : ""}
+                </div>
+                <div class="grid-2" style="align-items:end">
+                  <div class="form-row" style="margin-bottom:0">
+                    <label for="assignShipper">Phân công Shipper (nếu giao xe máy)</label>
+                    <select id="assignShipper" ${o.deliveryMethod === "Khách tự ghé lấy" ? "disabled" : ""}>
+                      <option value="u-shipper">Anh Tuấn (Shipper - SG)</option>
+                      <option value="u-founder">Chị Linh (Founder kiêm giao - SG)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <button type="button" class="btn btn-primary" id="confirmFefoBtn" ${fefo.missing > 0 ? "disabled" : ""}>${numTag(5)} Xác nhận xuất FEFO &amp; Sẵn sàng giao</button>
+                  </div>
+                </div>`
+                  : ""
+              }
+
+              ${
+                o.status === "Chờ mẻ mới"
+                  ? `<div class="alert alert-warn">Đơn đang chờ mẻ nấu mới (hẹn ${esc(o.scheduledDate || "ngày mai")}). Sau khi nhập mẻ tại SCR-03, tồn đủ có thể chuyển sang soạn.</div>`
+                  : ""
+              }
+            </div>
+
+            <div class="card">
+              <div class="card-title">Khối C: Lịch sử xuất lô &amp; Thu tiền</div>
+              ${
+                o.batchExports.length === 0
+                  ? `<p class="page-meta">Chưa xuất kho — bấm Nhận soạn và Xác nhận xuất FEFO để lưu vết giá vốn từng lô.</p>`
+                  : `
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Mã lô đã xuất</th><th>Số hộp xuất</th>${canSeeCost() || hasRole("kitchen") ? "<th>Giá vốn lô/hộp</th><th>Thành tiền vốn</th>" : ""}</tr></thead>
+                    <tbody>
+                      ${o.batchExports
+                        .map(
+                          (ex) => `<tr><td><strong>${esc(ex.batchId)}</strong></td><td>${ex.qty} hộp</td>${canSeeCost() || hasRole("kitchen") ? `<td>${fmtVND(ex.unitCost)}</td><td>${fmtVND(ex.qty * ex.unitCost)}</td>` : ""}</tr>`
+                        )
+                        .join("")}
+                    </tbody>
+                  </table>
+                </div>`
+              }
+              <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap">
+                ${
+                  o.status === "Sẵn sàng giao" && o.deliveryMethod === "Khách tự ghé lấy" && canKitchen && o.paymentStatus !== "Đã thanh toán"
+                    ? `<button type="button" class="btn btn-primary" id="pickupPayBtn">${numTag(6)} Thu tiền tại quầy &amp; Hoàn tất</button>`
+                    : ""
+                }
+                ${canAccessScreen("SCR-08") ? `<button type="button" class="btn" data-nav="SCR-08">${numTag(7)} Mở màn hình Giao &amp; Thu tiền →</button>` : ""}
+              </div>
+            </div>
+          </main>`;
+      }
+
+      function renderSCR08() {
+        const override = renderStateOverride("SCR-08: Đơn giao & Thu tiền (Shipper / Ghé lấy)");
+        if (override) return `<main class="main">${override}</main>`;
+
+        const visibleOrders = db.orders.filter((o) => {
+          if (isAdmin() || hasRole("accountant")) return o.status === "Sẵn sàng giao" || o.status === "Đang giao" || o.status === "Hoàn tất";
+          if (hasRole("shipper") && !hasRole("kitchen")) {
+            return o.shipperId === currentUser.id && (o.status === "Sẵn sàng giao" || o.status === "Đang giao" || o.status === "Hoàn tất");
+          }
+          if (hasRole("kitchen") && !hasRole("shipper")) {
+            return o.branchId === currentUser.kitchenBranch && o.deliveryMethod === "Khách tự ghé lấy" && (o.status === "Sẵn sàng giao" || o.status === "Hoàn tất");
+          }
+          return o.branchId === "sg" && (o.status === "Sẵn sàng giao" || o.status === "Đang giao" || o.status === "Hoàn tất");
+        });
+
+        const list = visibleOrders.filter((o) =>
+          deliveryTab === "pending" ? o.status === "Sẵn sàng giao" || o.status === "Đang giao" : o.status === "Hoàn tất"
+        );
+
+        const canOperate = isAdmin() || hasRole("shipper") || hasRole("kitchen");
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Đơn giao &amp; Thu tiền (Mobile-first)</h1>
+                <div class="page-meta">SCR-08 · UC-14 &amp; UC-16 · Giao hàng xe máy nội bộ / Khách ghé lấy &amp; xác nhận thực thu</div>
+              </div>
+            </div>
+
+            <div class="chips">
+              <button type="button" class="chip ${deliveryTab === "pending" ? "active" : ""}" data-dtab="pending">${numTag(1)} Chờ giao / Đang giao</button>
+              <button type="button" class="chip ${deliveryTab === "done" ? "active" : ""}" data-dtab="done">Đã hoàn tất hôm nay</button>
+            </div>
+
+            ${
+              list.length === 0
+                ? `<div class="empty-state"><p><strong>Không có đơn nào trong mục này</strong></p></div>`
+                : list
+                    .map((o) => {
+                      const totalNeed = o.totalAmount + o.shipFeeCustomer;
+                      const isPickup = o.deliveryMethod === "Khách tự ghé lấy";
+                      const canStartShip = (isAdmin() || hasRole("shipper")) && !isPickup && o.status === "Sẵn sàng giao";
+                      const canCollect =
+                        canOperate &&
+                        !hasRole("accountant") &&
+                        o.paymentStatus !== "Đã thanh toán" &&
+                        ((isPickup && o.status === "Sẵn sàng giao") || (!isPickup && o.status === "Đang giao"));
+
+                      return `
+                        <div class="card">
+                          <div class="card-title">
+                            <span>#${esc(o.id)} · ${esc(o.deliveryMethod)} ${o.shipperName ? `(${esc(o.shipperName)})` : ""}</span>
+                            ${statusBadge(o.status)}
+                          </div>
+                          <p style="margin:4px 0"><strong>Khách:</strong> ${esc(o.customerName)} · ${esc(o.phone)} · ${esc(o.address)}</p>
+                          <p style="margin:4px 0"><strong>Cần thu:</strong> ${fmtVND(totalNeed)} · <span class="badge ${o.paymentStatus === "Đã thanh toán" ? "b-ok" : "b-warn"}">${esc(o.paymentStatus)}</span> ${o.paymentMethod ? `(${esc(o.paymentMethod)})` : ""}</p>
+
+                          ${
+                            canCollect
+                              ? `
+                            <div style="background:var(--surface-muted); padding:10px; border-radius:6px; border:1px solid var(--border); margin-top:10px">
+                              <div class="grid-2">
+                                <div class="form-row" style="margin-bottom:0">
+                                  <label>Hình thức thanh toán *</label>
+                                  <select class="pay-method" data-id="${o.id}">
+                                    <option value="">-- Chọn hình thức --</option>
+                                    <option value="Tiền mặt">Tiền mặt</option>
+                                    <option value="Chuyển khoản">Chuyển khoản</option>
+                                  </select>
+                                </div>
+                                <div class="form-row" style="margin-bottom:0">
+                                  <label>Số tiền thực thu (VND) *</label>
+                                  <input type="number" class="pay-amount" data-id="${o.id}" value="${totalNeed}" min="0" />
+                                </div>
+                              </div>
+                            </div>`
+                              : ""
+                          }
+
+                          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px">
+                            ${canStartShip ? `<button type="button" class="btn start-ship-btn" data-id="${o.id}">${numTag(2)} Bắt đầu giao</button>` : ""}
+                            <button type="button" class="btn view-order-btn" data-id="${o.id}">${numTag(3)} Xem chi tiết</button>
+                            ${canCollect ? `<button type="button" class="btn btn-primary collect-pay-btn" data-id="${o.id}">${numTag(4)} Xác nhận thu tiền &amp; Hoàn tất</button>` : ""}
+                            ${!isPickup && o.status === "Đang giao" && (isAdmin() || hasRole("shipper")) ? `<button type="button" class="btn btn-danger fail-ship-btn" data-id="${o.id}">${numTag(5)} Giao thất bại</button>` : ""}
+                          </div>
+                        </div>`;
+                    })
+                    .join("")
+            }
+          </main>`;
+      }
+
+      function computePnL(branchId) {
+        const paidOrders = db.orders.filter(
+          (o) => o.branchId === branchId && o.status === "Hoàn tất" && o.paymentStatus === "Đã thanh toán" && o.createdDate >= reportFrom && o.createdDate <= reportTo
+        );
+        const revenue = paidOrders.reduce((s, o) => s + Number(o.collectedAmount || o.totalAmount), 0);
+        const cogs = paidOrders.reduce(
+          (s, o) => s + o.batchExports.reduce((bx, ex) => bx + ex.qty * ex.unitCost, 0),
+          0
+        );
+        const cookTotal = db.batches
+          .filter((b) => b.branchId === branchId && b.cookDate >= reportFrom && b.cookDate <= reportTo)
+          .reduce((s, b) => s + b.ingredientCost, 0);
+        const profit = revenue - cogs;
+        return { revenue, cogs, cookTotal, profit, count: paidOrders.length };
+      }
+
+      function renderSCR09() {
+        const override = renderStateOverride("SCR-09: Báo cáo Lãi lỗ");
+        if (override) return `<main class="main">${override}</main>`;
+
+        const sg = computePnL("sg");
+        const bl = computePnL("bl");
+        const total = {
+          revenue: sg.revenue + bl.revenue,
+          cogs: sg.cogs + bl.cogs,
+          cookTotal: sg.cookTotal + bl.cookTotal,
+          profit: sg.profit + bl.profit,
+          count: sg.count + bl.count
+        };
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">Báo cáo Lãi lỗ theo Chi nhánh &amp; Tổng hợp</h1>
+                <div class="page-meta">SCR-09 · UC-32 · Minh bạch chia lợi nhuận cho 5 founder (chỉ đọc)</div>
+              </div>
+              <button type="button" class="btn" id="exportReportBtn">${numTag(1)} Xuất báo cáo (CSV)</button>
+            </div>
+
+            <div class="card">
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end">
+                <div class="form-row" style="margin-bottom:0">
+                  <label for="repFrom">Từ ngày</label>
+                  <input id="repFrom" type="date" value="${esc(reportFrom)}" />
+                </div>
+                <div class="form-row" style="margin-bottom:0">
+                  <label for="repTo">Đến ngày</label>
+                  <input id="repTo" type="date" value="${esc(reportTo)}" />
+                </div>
+                <button type="button" class="btn btn-primary" id="applyReportBtn">${numTag(2)} Xem báo cáo</button>
+              </div>
+              ${reportErrorMsg ? `<div class="field-err" style="margin-top:8px">${esc(reportErrorMsg)}</div>` : ""}
+            </div>
+
+            <div class="alert alert-warn">
+              <strong>Lưu ý dữ liệu Bản đầu (E4):</strong> Có dữ liệu chi phí Bản sau chưa ghi nhận (Hao hụt <code>UC-07</code>, Vận hành xăng/điện <code>UC-29</code>, Marketing <code>UC-30</code> mặc định bằng <code>0 đ</code>).
+            </div>
+
+            ${
+              total.count === 0 && total.cookTotal === 0
+                ? `<div class="alert alert-info">Kỳ báo cáo chưa có giao dịch nào (E3). Các chỉ tiêu hiển thị 0 đ.</div>`
+                : ""
+            }
+
+            <div class="grid-3">
+              <div class="stat-card">
+                <div class="stat-label">CHI NHÁNH SÀI GÒN (${sg.count} đơn hoàn tất)</div>
+                <div class="stat-val" style="color:var(--primary)">${fmtVND(sg.profit)}</div>
+                <div class="page-meta">DT thực thu: ${fmtVND(sg.revenue)} · Giá vốn (+tặng): ${fmtVND(sg.cogs)}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">CHI NHÁNH BẢO LỘC (Chưa khai trương)</div>
+                <div class="stat-val">${fmtVND(bl.profit)}</div>
+                <div class="page-meta">DT thực thu: 0 đ · Giá vốn: 0 đ</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">TỔNG HỢP TOÀN HỆ THỐNG</div>
+                <div class="stat-val" style="color:var(--success)">${fmtVND(total.profit)}</div>
+                <div class="page-meta">DT thực thu: ${fmtVND(total.revenue)} · Giá vốn: ${fmtVND(total.cogs)}</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">Bảng bóc tách cấu phần lãi lỗ (Chỉ đọc)</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Chỉ tiêu</th><th>Chi nhánh Sài Gòn</th><th>Chi nhánh Bảo Lộc</th><th>Tổng hợp</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>1. Doanh thu thực thu (UC-16)</td><td><strong>${fmtVND(sg.revenue)}</strong></td><td>${fmtVND(bl.revenue)}</td><td><strong>${fmtVND(total.revenue)}</strong></td></tr>
+                    <tr><td>2. Giá vốn hàng bán theo lô FEFO (gồm hộp tặng)</td><td>${fmtVND(sg.cogs)}</td><td>${fmtVND(bl.cogs)}</td><td>${fmtVND(total.cogs)}</td></tr>
+                    <tr><td>3. Tổng tiền chi nguyên liệu các mẻ nấu trong kỳ (tham chiếu UC-04)</td><td>${fmtVND(sg.cookTotal)}</td><td>${fmtVND(bl.cookTotal)}</td><td>${fmtVND(total.cookTotal)}</td></tr>
+                    <tr><td>4. Hao hụt (UC-07) · Vận hành (UC-29) · Marketing (UC-30)</td><td>0 đ (Bản sau)</td><td>0 đ (Bản sau)</td><td>0 đ (Bản sau)</td></tr>
+                    <tr style="background:var(--surface-muted)"><td><strong>Lợi nhuận ròng (= Doanh thu − Giá vốn)</strong></td><td><strong style="color:var(--primary)">${fmtVND(sg.profit)}</strong></td><td><strong>${fmtVND(bl.profit)}</strong></td><td><strong style="color:var(--success)">${fmtVND(total.profit)}</strong></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </main>`;
+      }
+
+      // Event Bindings
+      function bindEvents() {
+        document.querySelectorAll("[data-nav]").forEach((el) => {
+          el.addEventListener("click", () => go(el.getAttribute("data-nav")));
+        });
+
+        const backSafe = document.getElementById("backSafeBtn");
+        if (backSafe) {
+          backSafe.addEventListener("click", () => {
+            uiStateMode = "success";
+            syncToolbar();
+            go(defaultScreenForUser(currentUser));
+          });
+        }
+
+        const retryBtn = document.getElementById("retryStateBtn");
+        if (retryBtn) {
+          retryBtn.addEventListener("click", () => {
+            uiStateMode = "success";
+            syncToolbar();
+            render();
+          });
+        }
+
+        // SCR-01 Login
+        if (currentScreen === "SCR-01") {
+          document.getElementById("togglePassBtn").addEventListener("click", () => {
+            showPassword = !showPassword;
+            render();
+          });
+          document.querySelectorAll(".quick-acc").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const acc = ACCOUNTS.find((a) => a.id === btn.getAttribute("data-acc"));
+              if (acc) {
+                document.getElementById("loginUser").value = acc.username;
+                document.getElementById("loginPass").value = "123456";
+              }
+            });
+          });
+          document.getElementById("doLoginBtn").addEventListener("click", () => {
+            const u = document.getElementById("loginUser").value.trim();
+            const p = document.getElementById("loginPass").value;
+            document.getElementById("loginUserErr").textContent = "";
+            document.getElementById("loginPassErr").textContent = "";
+            const msgBox = document.getElementById("loginMsg");
+            msgBox.innerHTML = "";
+
+            if (loginLockedUntil && Date.now() < loginLockedUntil) {
+              msgBox.innerHTML = `<div class="alert alert-err">Tài khoản tạm khóa 15 phút do nhập sai quá 5 lần. Thử lại sau ${new Date(loginLockedUntil).toLocaleTimeString("vi-VN")}.</div>`;
+              return;
+            }
+            if (!u || !p) {
+              if (!u) document.getElementById("loginUserErr").textContent = "[VAL-001] Vui lòng nhập tài khoản.";
+              if (!p) document.getElementById("loginPassErr").textContent = "[VAL-001] Vui lòng nhập mật khẩu.";
+              return;
+            }
+            const acc = ACCOUNTS.find((a) => a.username === u);
+            if (!acc || p !== "123456") {
+              loginFailCount += 1;
+              if (loginFailCount >= 5) {
+                loginLockedUntil = Date.now() + 15 * 60 * 1000;
+                msgBox.innerHTML = `<div class="alert alert-err">Nhập sai mật khẩu 5 lần liên tiếp. Tài khoản bị khóa 15 phút.</div>`;
+              } else {
+                msgBox.innerHTML = `<div class="alert alert-err">Thông tin đăng nhập không đúng (lần ${loginFailCount}/5).</div>`;
+              }
+              return;
+            }
+            loginFailCount = 0;
+            loginLockedUntil = null;
+            currentUser = acc;
+            syncToolbar();
+            toast(`Đăng nhập thành công: ${acc.name}`);
+            go(defaultScreenForUser(acc));
+          });
+        }
+
+        // SCR-02 Products & Combos
+        if (currentScreen === "SCR-02") {
+          const addProdBtn = document.getElementById("addProductBtn");
+          if (addProdBtn) {
+            addProdBtn.addEventListener("click", () => openProductModal(null));
+          }
+          document.querySelectorAll(".edit-prod-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const p = db.products.find((x) => x.id === btn.getAttribute("data-id"));
+              openProductModal(p);
+            });
+          });
+          document.querySelectorAll(".del-prod-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const id = btn.getAttribute("data-id");
+              const hasOpen = db.orders.some((o) => o.status === "Chờ soạn");
+              const p = db.products.find((x) => x.id === id);
+              if (hasOpen) {
+                p.status = "Ngưng bán";
+                toast("[BIZ-001] Sản phẩm đang có đơn Chờ soạn → Không thể xóa, đã chuyển Ngưng bán.");
+                render();
+              }
+            });
+          });
+          const addComboBtn = document.getElementById("addComboBtn");
+          if (addComboBtn) {
+            addComboBtn.addEventListener("click", () => openComboModal(null));
+          }
+          document.querySelectorAll(".edit-combo-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const c = db.combos.find((x) => x.id === btn.getAttribute("data-id"));
+              openComboModal(c);
+            });
+          });
+        }
+
+        // SCR-03 Cook batch
+        if (currentScreen === "SCR-03") {
+          const cookDate = document.getElementById("cookDate");
+          const cookQty = document.getElementById("cookQty");
+          const cookCost = document.getElementById("cookCost");
+          const cookProduct = document.getElementById("cookProduct");
+          const preview = document.getElementById("cookPreview");
+
+          const updatePreview = () => {
+            if (!preview) return;
+            const prod = db.products.find((p) => p.id === cookProduct.value) || db.products[0];
+            const q = Number(cookQty.value || 0);
+            const c = Number(cookCost.value || 0);
+            const exp = cookDate.value ? addDays(cookDate.value, prod.shelfLifeDays) : "—";
+            const unit = q > 0 ? Math.round(c / q) : 0;
+            let warn = "";
+            if (q > 0 && unit > 0 && Math.abs(unit - prod.refCost) > 2000) {
+              warn = `<br/><strong style="color:var(--warning)">Cảnh báo (E5): Giá vốn ${fmtVND(unit)}/hộp chênh lệch nhiều so với định mức ${fmtVND(prod.refCost)}/hộp!</strong>`;
+            }
+            preview.innerHTML = `Dự kiến: Hạn sử dụng <strong>${esc(exp)}</strong> (+${prod.shelfLifeDays} ngày) · Giá vốn thực tế: <strong>${fmtVND(unit)}/hộp</strong>${warn}`;
+          };
+
+          if (preview) {
+            updatePreview();
+            [cookDate, cookQty, cookCost, cookProduct].forEach((el) => el.addEventListener("input", updatePreview));
+          }
+
+          const saveBtn = document.getElementById("saveBatchBtn");
+          if (saveBtn) {
+            saveBtn.addEventListener("click", () => {
+              document.getElementById("cookDateErr").textContent = "";
+              document.getElementById("cookQtyErr").textContent = "";
+              document.getElementById("cookCostErr").textContent = "";
+              const d = cookDate.value;
+              const q = Number(cookQty.value);
+              const c = Number(cookCost.value);
+              let bad = false;
+              if (!d || d > TODAY) {
+                document.getElementById("cookDateErr").textContent = "[VAL-001] Ngày nấu không được trống hoặc ở tương lai.";
+                bad = true;
+              }
+              if (!q || q <= 0) {
+                document.getElementById("cookQtyErr").textContent = "[VAL-001] Số hộp thành phẩm phải lớn hơn 0.";
+                bad = true;
+              }
+              if (!c || c <= 0) {
+                document.getElementById("cookCostErr").textContent = "[VAL-001] Bắt buộc nhập chi phí nguyên liệu (> 0 đ).";
+                bad = true;
+              }
+              if (bad) return;
+
+              const prod = db.products.find((p) => p.id === cookProduct.value) || db.products[0];
+              const branchId = document.getElementById("cookBranch").value;
+              const num = String(db.nextBatchNum++).padStart(2, "0");
+              const newBatch = {
+                id: `L${num}-${branchId.toUpperCase()}`,
+                branchId,
+                productId: prod.id,
+                cookDate: d,
+                expiryDate: addDays(d, prod.shelfLifeDays),
+                initQty: q,
+                remainQty: q,
+                ingredientCost: c,
+                unitCost: Math.round(c / q),
+                source: document.getElementById("cookSource").value,
+                note: document.getElementById("cookNote").value.trim()
+              };
+              db.batches.push(newBatch);
+              toast(`Đã tạo lô ${newBatch.id} (+${q} hộp vào tủ lạnh ${branchName(branchId)})`);
+              render();
+            });
+          }
+
+          const resetBtn = document.getElementById("resetBatchFormBtn");
+          if (resetBtn) {
+            resetBtn.addEventListener("click", () => render());
+          }
+        }
+
+        // SCR-04 Stock
+        if (currentScreen === "SCR-04") {
+          const sel = document.getElementById("stockBranchSelect");
+          if (sel) {
+            sel.addEventListener("change", () => {
+              branchFilter = sel.value;
+              render();
+            });
+          }
+          const refBtn = document.getElementById("refreshStockBtn");
+          if (refBtn) {
+            refBtn.addEventListener("click", () => {
+              toast("Đã cập nhật tồn kho FEFO.");
+              render();
+            });
+          }
+        }
+
+        // SCR-05 Orders list
+        if (currentScreen === "SCR-05") {
+          document.querySelectorAll("[data-ostatus]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              orderStatusFilter = btn.getAttribute("data-ostatus");
+              render();
+            });
+          });
+          const searchInput = document.getElementById("orderSearchInput");
+          if (searchInput) {
+            searchInput.addEventListener("input", (e) => {
+              orderSearchText = e.target.value;
+              render();
+              const inp = document.getElementById("orderSearchInput");
+              if (inp) {
+                inp.focus();
+                inp.setSelectionRange(orderSearchText.length, orderSearchText.length);
+              }
+            });
+          }
+          const clearBtn = document.getElementById("clearOrderFilterBtn");
+          if (clearBtn) {
+            clearBtn.addEventListener("click", () => {
+              orderStatusFilter = "Tất cả";
+              orderSearchText = "";
+              render();
+            });
+          }
+          const newBtn = document.getElementById("newOrderBtn");
+          if (newBtn) {
+            newBtn.addEventListener("click", () => go("SCR-06", { editOrderId: null }));
+          }
+          document.querySelectorAll(".edit-order-btn").forEach((btn) => {
+            btn.addEventListener("click", () => go("SCR-06", { editOrderId: btn.getAttribute("data-id") }));
+          });
+        }
+
+        document.querySelectorAll(".view-order-btn").forEach((btn) => {
+          btn.addEventListener("click", () => go("SCR-07", { orderId: btn.getAttribute("data-id") }));
+        });
+
+        // SCR-06 Create/Edit Order
+        if (currentScreen === "SCR-06") {
+          const syncDraftInputs = () => {
+            draftOrder.branchId = document.getElementById("ordBranch").value;
+            draftOrder.deliveryMethod = document.getElementById("ordMethod").value;
+            draftOrder.customerName = document.getElementById("ordName").value;
+            draftOrder.phone = document.getElementById("ordPhone").value;
+            draftOrder.address = document.getElementById("ordAddr").value;
+            draftOrder.deliveryTime = document.getElementById("ordTime").value;
+            draftOrder.ownerCare = document.getElementById("ordCare").value;
+            const chk = document.getElementById("waitNextBatchChk");
+            if (chk) draftOrder.waitNextBatch = chk.checked;
+            const sd = document.getElementById("ordScheduleDate");
+            if (sd) draftOrder.scheduledDate = sd.value;
+          };
+
+          ["ordBranch", "ordMethod"].forEach((id) => {
+            document.getElementById(id).addEventListener("change", () => {
+              syncDraftInputs();
+              render();
+            });
+          });
+          document.getElementById("ordPhone").addEventListener("change", () => {
+            syncDraftInputs();
+            render();
+          });
+          const chk = document.getElementById("waitNextBatchChk");
+          if (chk) {
+            chk.addEventListener("change", () => {
+              syncDraftInputs();
+              render();
+            });
+          }
+          document.getElementById("addOrderItemBtn").addEventListener("click", () => {
+            syncDraftInputs();
+            draftOrder.items.push({ comboId: "CB05", qty: 1 });
+            render();
+          });
+          document.querySelectorAll(".ord-item-combo").forEach((sel) => {
+            sel.addEventListener("change", () => {
+              syncDraftInputs();
+              draftOrder.items[Number(sel.getAttribute("data-idx"))].comboId = sel.value;
+              render();
+            });
+          });
+          document.querySelectorAll(".ord-item-qty").forEach((inp) => {
+            inp.addEventListener("change", () => {
+              syncDraftInputs();
+              draftOrder.items[Number(inp.getAttribute("data-idx"))].qty = Number(inp.value || 0);
+              render();
+            });
+          });
+          document.querySelectorAll(".rm-item-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              syncDraftInputs();
+              draftOrder.items.splice(Number(btn.getAttribute("data-idx")), 1);
+              render();
+            });
+          });
+
+          document.getElementById("saveOrderBtn").addEventListener("click", () => {
+            syncDraftInputs();
+            document.getElementById("ordNameErr").textContent = "";
+            document.getElementById("ordPhoneErr").textContent = "";
+            document.getElementById("ordAddrErr").textContent = "";
+            document.getElementById("ordItemsErr").textContent = "";
+            const schErr = document.getElementById("ordScheduleErr");
+            if (schErr) schErr.textContent = "";
+
+            let bad = false;
+            if (!draftOrder.customerName.trim()) {
+              document.getElementById("ordNameErr").textContent = "[VAL-001] Vui lòng nhập tên khách.";
+              bad = true;
+            }
+            if (!/^0\d{9}$/.test(draftOrder.phone.trim())) {
+              document.getElementById("ordPhoneErr").textContent = "[VAL-001] SĐT không đúng định dạng 10 số (bắt đầu bằng 0).";
+              bad = true;
+            }
+            if (draftOrder.deliveryMethod === "Nhân viên đi xe máy giao" && !draftOrder.address.trim()) {
+              document.getElementById("ordAddrErr").textContent = "[VAL-001] Giao tận nơi bắt buộc nhập địa chỉ.";
+              bad = true;
+            }
+            if (draftOrder.items.some((x) => !x.qty || x.qty <= 0)) {
+              document.getElementById("ordItemsErr").textContent = "[VAL-001] Số lượng từng dòng phải > 0.";
+              bad = true;
+            }
+            if (bad) return;
+
+            const builtItems = draftOrder.items.map((it) => {
+              const c = db.combos.find((x) => x.id === it.comboId);
+              return {
+                comboId: c.id,
+                label: c.name,
+                qty: it.qty,
+                paidBoxes: c.paidQty * it.qty,
+                giftBoxes: c.giftQty * it.qty,
+                totalBoxes: (c.paidQty + c.giftQty) * it.qty,
+                amount: c.price * it.qty
+              };
+            });
+            const totalBoxes = builtItems.reduce((s, x) => s + x.totalBoxes, 0);
+            const avail = getAvailableStock(draftOrder.branchId);
+            const enough = totalBoxes <= avail;
+            if (!enough && !draftOrder.waitNextBatch) {
+              toast(`[BIZ-001] Không đủ tồn khả dụng (${avail} hộp). Hãy chọn "Hẹn giao ngày sau".`);
+              return;
+            }
+            if (!enough && (!draftOrder.scheduledDate || draftOrder.scheduledDate < TODAY)) {
+              if (schErr) schErr.textContent = "[VAL-001] Ngày hẹn giao phải từ hôm nay trở đi.";
+              return;
+            }
+
+            const freeship = isFirstOrderFreeship(draftOrder.phone, editingOrderId);
+            const shipFee = draftOrder.deliveryMethod === "Khách tự ghé lấy" || freeship ? 0 : 15000;
+            const totalAmount = builtItems.reduce((s, x) => s + x.amount, 0);
+            const newId = editingOrderId || `DH-${String(db.nextOrderNum++).padStart(3, "0")}`;
+            const orderObj = {
+              id: newId,
+              branchId: draftOrder.branchId,
+              createdDate: TODAY,
+              customerName: draftOrder.customerName.trim(),
+              phone: draftOrder.phone.trim(),
+              address: draftOrder.address.trim() || "Khách tự ghé lấy",
+              deliveryTime: draftOrder.deliveryTime.trim(),
+              deliveryMethod: draftOrder.deliveryMethod,
+              ownerCare: draftOrder.ownerCare.trim(),
+              items: builtItems,
+              totalAmount,
+              shipFeeCustomer: shipFee,
+              freeshipFirstOrder: freeship,
+              status: enough ? "Chờ soạn" : "Chờ mẻ mới",
+              scheduledDate: enough ? "" : draftOrder.scheduledDate,
+              paymentStatus: "Chưa thanh toán",
+              paymentMethod: "",
+              collectedAmount: 0,
+              pickerName: "",
+              shipperId: "",
+              shipperName: "",
+              batchExports: []
+            };
+            if (editingOrderId) {
+              const idx = db.orders.findIndex((o) => o.id === editingOrderId);
+              if (idx >= 0) db.orders[idx] = orderObj;
+            } else {
+              db.orders.unshift(orderObj);
+            }
+            draftOrder = null;
+            editingOrderId = null;
+            toast(`Đã lưu đơn ${orderObj.id} (${orderObj.status})`);
+            go("SCR-07", { orderId: orderObj.id });
+          });
+        }
+
+        // SCR-07 Detail
+        if (currentScreen === "SCR-07") {
+          const o = db.orders.find((x) => x.id === selectedOrderId);
+          const editBtn = document.getElementById("detailEditBtn");
+          if (editBtn && o) {
+            editBtn.addEventListener("click", () => go("SCR-06", { editOrderId: o.id }));
+          }
+          const cancelBtn = document.getElementById("detailCancelBtn");
+          if (cancelBtn && o) {
+            cancelBtn.addEventListener("click", () => {
+              if (o.paymentStatus === "Đã thanh toán" && !isAdmin()) {
+                toast("[AUTH-002] Chỉ Chủ shop (Admin) được hủy đơn đã thu tiền!");
+                return;
+              }
+              openModal(`
+                <div class="modal">
+                  <h3 style="margin-top:0">Hủy đơn #${esc(o.id)}</h3>
+                  <div class="form-row">
+                    <label for="cancelReason">Lý do hủy *</label>
+                    <input id="cancelReason" type="text" placeholder="Nhập lý do hủy đơn..." />
+                    <div class="field-err" id="cancelReasonErr"></div>
+                  </div>
+                  <div style="display:flex; gap:8px; justify-content:flex-end">
+                    <button type="button" class="btn" id="closeModalBtn">Đóng</button>
+                    <button type="button" class="btn btn-danger" id="confirmCancelBtn">Xác nhận hủy</button>
+                  </div>
+                </div>`);
+              document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+              document.getElementById("confirmCancelBtn").addEventListener("click", () => {
+                const reason = document.getElementById("cancelReason").value.trim();
+                if (!reason) {
+                  document.getElementById("cancelReasonErr").textContent = "[VAL-001] Vui lòng nhập lý do hủy.";
+                  return;
+                }
+                o.status = "Đã hủy";
+                o.cancelReason = reason;
+                closeModal();
+                toast(`Đã hủy đơn ${o.id} (đã ghi nhật ký nền).`);
+                render();
+              });
+            });
+          }
+          const simBtn = document.getElementById("simulateOtherPickerBtn");
+          if (simBtn && o) {
+            simBtn.addEventListener("click", () => {
+              o.pickerName = "Founder khác (đang giữ đơn)";
+              toast("[BIZ-001] Đang được người khác nhận soạn trước — nút nhận soạn đã bị khóa!");
+              render();
+            });
+          }
+          const claimBtn = document.getElementById("claimPickBtn");
+          if (claimBtn && o) {
+            claimBtn.addEventListener("click", () => {
+              if (o.pickerName) {
+                toast(`[BIZ-001] Đơn đang được ${o.pickerName} soạn.`);
+                return;
+              }
+              o.pickerName = currentUser.name;
+              toast(`Bạn đã nhận soạn đơn ${o.id} (khóa chống soạn trùng).`);
+              render();
+            });
+          }
+          const fefoBtn = document.getElementById("confirmFefoBtn");
+          if (fefoBtn && o) {
+            fefoBtn.addEventListener("click", () => {
+              const totalBoxes = o.items.reduce((s, it) => s + it.totalBoxes, 0);
+              const fefo = suggestFEFOPlan(o.branchId, totalBoxes);
+              if (fefo.missing > 0) {
+                toast("[BIZ-001] Tồn kho khả dụng vừa thay đổi, không đủ xuất FEFO!");
+                return;
+              }
+              for (const step of fefo.plan) {
+                const b = db.batches.find((x) => x.id === step.batchId);
+                b.remainQty -= step.take;
+              }
+              o.batchExports = fefo.plan.map((p) => ({ batchId: p.batchId, qty: p.take, unitCost: p.unitCost }));
+              o.status = "Sẵn sàng giao";
+              if (o.deliveryMethod === "Nhân viên đi xe máy giao") {
+                const sid = document.getElementById("assignShipper").value;
+                const shipAcc = ACCOUNTS.find((a) => a.id === sid);
+                o.shipperId = sid;
+                o.shipperName = shipAcc ? shipAcc.name.split(" (")[0] : "Anh Tuấn";
+              }
+              if (!o.pickerName) o.pickerName = currentUser.name;
+              toast(`Đã xuất kho FEFO (${totalBoxes} hộp) → Đơn ${o.id} Sẵn sàng giao.`);
+              render();
+            });
+          }
+          const pickupPayBtn = document.getElementById("pickupPayBtn");
+          if (pickupPayBtn && o) {
+            pickupPayBtn.addEventListener("click", () => go("SCR-08"));
+          }
+        }
+
+        // SCR-08 Delivery & Pay
+        if (currentScreen === "SCR-08") {
+          document.querySelectorAll("[data-dtab]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              deliveryTab = btn.getAttribute("data-dtab");
+              render();
+            });
+          });
+          document.querySelectorAll(".start-ship-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              if (!isAdmin() && !hasRole("shipper")) {
+                toast("[AUTH-002] Chỉ Shipper hoặc Admin mới được chuyển đơn giao tận nơi sang Đang giao!");
+                return;
+              }
+              const o = db.orders.find((x) => x.id === btn.getAttribute("data-id"));
+              if (o) {
+                o.status = "Đang giao";
+                toast(`Đơn ${o.id} chuyển sang Đang giao.`);
+                render();
+              }
+            });
+          });
+          document.querySelectorAll(".collect-pay-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const id = btn.getAttribute("data-id");
+              const o = db.orders.find((x) => x.id === id);
+              const method = document.querySelector(`.pay-method[data-id="${id}"]`).value;
+              const amt = Number(document.querySelector(`.pay-amount[data-id="${id}"]`).value);
+              if (!method) {
+                toast("[VAL-001] Vui lòng chọn hình thức thanh toán (Tiền mặt / Chuyển khoản).");
+                return;
+              }
+              if (isNaN(amt) || amt < 0) {
+                toast("[VAL-001] Số tiền thực thu phải ≥ 0 đ.");
+                return;
+              }
+              o.paymentMethod = method;
+              o.collectedAmount = amt;
+              o.paymentStatus = "Đã thanh toán";
+              o.status = "Hoàn tất";
+              toast(`Đã thu ${fmtVND(amt)} (${method}) → Đơn ${o.id} Hoàn tất!`);
+              render();
+            });
+          });
+          document.querySelectorAll(".fail-ship-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const o = db.orders.find((x) => x.id === btn.getAttribute("data-id"));
+              if (o) {
+                o.status = "Giao thất bại";
+                toast(`Đơn ${o.id} chuyển Giao thất bại (chờ nhập hoàn tủ / xử lý).`);
+                render();
+              }
+            });
+          });
+        }
+
+        // SCR-09 Report
+        if (currentScreen === "SCR-09") {
+          document.getElementById("applyReportBtn").addEventListener("click", () => {
+            const f = document.getElementById("repFrom").value;
+            const t = document.getElementById("repTo").value;
+            if (!f || !t || f > t) {
+              reportErrorMsg = "[VAL-001] Khoảng ngày không hợp lệ (Từ ngày phải nhỏ hơn hoặc bằng Đến ngày).";
+              render();
+              return;
+            }
+            reportErrorMsg = "";
+            reportFrom = f;
+            reportTo = t;
+            render();
+          });
+          document.getElementById("exportReportBtn").addEventListener("click", () => {
+            db.exportLogs.push({ user: currentUser.name, at: new Date().toLocaleTimeString("vi-VN") });
+            toast(`Đã xuất báo cáo CSV (ghi nhận bởi ${currentUser.name}).`);
+          });
+        }
+      }
+
+      function openProductModal(prod) {
+        const isEdit = Boolean(prod);
+        openModal(`
+          <div class="modal">
+            <h3 style="margin-top:0">${isEdit ? `Sửa sản phẩm ${esc(prod.id)}` : "Thêm sản phẩm mới"}</h3>
+            <div class="form-row">
+              <label for="mProdName">Tên sản phẩm *</label>
+              <input id="mProdName" type="text" value="${esc(prod ? prod.name : "")}" />
+              <div class="field-err" id="mProdErr"></div>
+            </div>
+            <div class="grid-3" style="margin-bottom:10px">
+              <div class="form-row" style="margin-bottom:0">
+                <label for="mProdDays">Hạn dùng (ngày) *</label>
+                <input id="mProdDays" type="number" value="${prod ? prod.shelfLifeDays : 9}" min="1" />
+              </div>
+              <div class="form-row" style="margin-bottom:0">
+                <label for="mProdPrice">Giá bán lẻ (VND) *</label>
+                <input id="mProdPrice" type="number" value="${prod ? prod.retailPrice : 9000}" min="1000" />
+              </div>
+              <div class="form-row" style="margin-bottom:0">
+                <label for="mProdCost">Giá vốn (VND) *</label>
+                <input id="mProdCost" type="number" value="${prod ? prod.refCost : 4500}" min="1000" />
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end">
+              <button type="button" class="btn" id="closeModalBtn">${numTag(7)} Hủy</button>
+              <button type="button" class="btn btn-primary" id="saveProdModalBtn">${numTag(6)} Lưu cấu hình</button>
+            </div>
+          </div>`);
+        document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+        document.getElementById("saveProdModalBtn").addEventListener("click", () => {
+          const name = document.getElementById("mProdName").value.trim();
+          const days = Number(document.getElementById("mProdDays").value);
+          const price = Number(document.getElementById("mProdPrice").value);
+          const cost = Number(document.getElementById("mProdCost").value);
+          const dup = db.products.some((p) => p.name.toLowerCase() === name.toLowerCase() && (!prod || p.id !== prod.id));
+          if (!name || dup || days <= 0 || price <= 0 || cost <= 0) {
+            document.getElementById("mProdErr").textContent = "[VAL-001] Kiểm tra tên không trống/trùng và hạn, giá bán, giá vốn > 0.";
+            return;
+          }
+          if (isEdit) {
+            prod.name = name;
+            prod.shelfLifeDays = days;
+            prod.retailPrice = price;
+            prod.refCost = cost;
+          } else {
+            db.products.push({
+              id: `SP0${db.products.length + 1}`,
+              name,
+              shelfLifeDays: days,
+              retailPrice: price,
+              refCost: cost,
+              status: "Đang bán"
+            });
+          }
+          closeModal();
+          toast("Đã lưu cấu hình sản phẩm (áp dụng cho đơn/mẻ mới & ghi log nền UC-34).");
+          render();
+        });
+      }
+
+      function openComboModal(combo) {
+        const isEdit = Boolean(combo);
+        openModal(`
+          <div class="modal">
+            <h3 style="margin-top:0">${isEdit ? `Sửa ${esc(combo.name)}` : "Thêm Combo mới"}</h3>
+            <div class="form-row">
+              <label for="mComboName">Tên combo *</label>
+              <input id="mComboName" type="text" value="${esc(combo ? combo.name : "")}" />
+              <div class="field-err" id="mComboErr"></div>
+            </div>
+            <div class="grid-3" style="margin-bottom:10px">
+              <div class="form-row" style="margin-bottom:0">
+                <label for="mComboPaid">Số hộp mua *</label>
+                <input id="mComboPaid" type="number" value="${combo ? combo.paidQty : 10}" min="1" />
+              </div>
+              <div class="form-row" style="margin-bottom:0">
+                <label for="mComboPrice">Giá bán (VND) *</label>
+                <input id="mComboPrice" type="number" value="${combo ? combo.price : 90000}" min="1000" />
+              </div>
+              <div class="form-row" style="margin-bottom:0">
+                <label for="mComboGift">Hộp tặng kèm *</label>
+                <input id="mComboGift" type="number" value="${combo ? combo.giftQty : 1}" min="0" />
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end">
+              <button type="button" class="btn" id="closeModalBtn">${numTag(7)} Hủy</button>
+              <button type="button" class="btn btn-primary" id="saveComboModalBtn">${numTag(6)} Lưu cấu hình</button>
+            </div>
+          </div>`);
+        document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+        document.getElementById("saveComboModalBtn").addEventListener("click", () => {
+          const name = document.getElementById("mComboName").value.trim();
+          const paid = Number(document.getElementById("mComboPaid").value);
+          const price = Number(document.getElementById("mComboPrice").value);
+          const gift = Number(document.getElementById("mComboGift").value);
+          if (!name || paid <= 0 || price <= 0 || isNaN(gift) || gift < 0) {
+            document.getElementById("mComboErr").textContent = "[VAL-001] Tên combo bắt buộc, số hộp/giá > 0, hộp tặng ≥ 0.";
+            return;
+          }
+          if (isEdit) {
+            combo.name = name;
+            combo.paidQty = paid;
+            combo.price = price;
+            combo.giftQty = gift;
+          } else {
+            db.combos.push({ id: `CB${paid}`, productId: "SP01", name, paidQty: paid, price, giftQty: gift });
+          }
+          closeModal();
+          toast("Đã lưu cấu hình Combo & hộp tặng kèm.");
+          render();
+        });
+      }
+
+      function render() {
+        const app = document.getElementById("app");
+        let mainHtml = "";
+        if (currentScreen === "SCR-01") mainHtml = renderSCR01();
+        else if (currentScreen === "SCR-02") mainHtml = renderSCR02();
+        else if (currentScreen === "SCR-03") mainHtml = renderSCR03();
+        else if (currentScreen === "SCR-04") mainHtml = renderSCR04();
+        else if (currentScreen === "SCR-05") mainHtml = renderSCR05();
+        else if (currentScreen === "SCR-06") mainHtml = renderSCR06();
+        else if (currentScreen === "SCR-07") mainHtml = renderSCR07();
+        else if (currentScreen === "SCR-08") mainHtml = renderSCR08();
+        else if (currentScreen === "SCR-09") mainHtml = renderSCR09();
+
+        app.innerHTML = renderSidebar() + mainHtml;
+        bindEvents();
+      }
+
+      function syncToolbar() {
+        const sel = document.getElementById("roleSwitcher");
+        sel.value = currentUser.id;
+        document.querySelectorAll("#stateButtons button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-state") === uiStateMode);
+        });
+      }
+
+      // Initialize Toolbar
+      const switcher = document.getElementById("roleSwitcher");
+      switcher.innerHTML = ACCOUNTS.map(
+        (a) => `<option value="${a.id}">${esc(a.name)}</option>`
+      ).join("");
+      switcher.addEventListener("change", () => {
+        const acc = ACCOUNTS.find((a) => a.id === switcher.value);
+        if (acc) {
+          currentUser = acc;
+          uiStateMode = "success";
+          syncToolbar();
+          if (!canAccessScreen(currentScreen)) {
+            go(defaultScreenForUser(acc));
+          } else {
+            render();
+          }
+          toast(`Đã chuyển sang: ${acc.name}`);
+        }
+      });
+
+      document.querySelectorAll("#stateButtons button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          uiStateMode = btn.getAttribute("data-state");
+          syncToolbar();
+          render();
+        });
+      });
+
+      document.getElementById("toggleNumsBtn").addEventListener("click", (e) => {
+        document.body.classList.toggle("hide-nums");
+        e.target.classList.toggle("active");
+      });
+
+      document.getElementById("resetDataBtn").addEventListener("click", () => {
+        db = createInitialData();
+        uiStateMode = "success";
+        draftOrder = null;
+        editingOrderId = null;
+        orderStatusFilter = "Tất cả";
+        orderSearchText = "";
+        syncToolbar();
+        render();
+        toast("Đã khôi phục dữ liệu mẫu ban đầu.");
+      });
+
+      syncToolbar();
+      render();
+    })();
+  </script>
+</body>
+</html>

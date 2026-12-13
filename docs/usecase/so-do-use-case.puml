@@ -1,0 +1,160 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+
+title Sơ đồ Use Case Tổng thể — Hệ thống Quản trị Những Cô Gái
+
+' ===== Tác nhân chính (bên trái) — 5 chức vụ cốt lõi =====
+' Nguyên tắc: phân quyền theo 2 trục độc lập
+'   (1) Chức vụ (Role): được thao tác nghiệp vụ nào
+'   (2) Phạm vi chi nhánh (Branch Scope): được xem dữ liệu chi nhánh nào
+' Cả 5 founder đều mang chức vụ Chủ shop (Admin) ngang quyền.
+actor "Chủ shop (Admin)" as ADMIN
+actor "Sale & CSKH" as SALE
+actor "Vận hành chi nhánh\n(Bếp & Kho)" as OPS
+actor "Giao hàng\n(Shipper nội bộ)" as DRIVER
+actor "Kế toán" as ACC
+
+' Chủ shop (Admin) bao trùm toàn bộ quyền của 4 chức vụ còn lại
+ADMIN --|> SALE
+ADMIN --|> OPS
+ADMIN --|> DRIVER
+ADMIN --|> ACC
+
+note right of ADMIN
+  Cả 5 founder đều là **Chủ shop (Admin)**
+  ngang quyền, phạm vi **Toàn hệ thống**.
+  1 tài khoản hỗ trợ kiêm nhiệm nhiều
+  chức vụ (**multi-role**) + gán phạm vi
+  chi nhánh (Sài Gòn / Bảo Lộc).
+end note
+
+' ===== Ranh giới hệ thống =====
+rectangle "Hệ thống Quản trị Những Cô Gái" {
+
+  package "Xác thực & Danh mục" {
+    usecase "UC-01: Đăng nhập hệ thống" as UC01
+    usecase "UC-02: Thiết lập và cập nhật\nsản phẩm, cấu hình combo" as UC02
+    usecase "UC-03: Cập nhật thông tin và\ntrạng thái hoạt động chi nhánh" as UC03
+    usecase "UC-33: Cấp, thu hồi tài khoản\nnhân sự và phân quyền chức vụ" as UC33
+    usecase "UC-34: Xem nhật ký\nthao tác nhạy cảm" as UC34
+  }
+
+  package "Sản xuất & Tồn kho tủ lạnh" {
+    usecase "UC-04: Ghi nhận mẻ nấu\nvà nhập kho theo lô" as UC04
+    usecase "UC-06: Theo dõi tồn kho\ntủ lạnh theo lô" as UC06
+    usecase "UC-07: Ghi nhận hao hụt\nvà xuất không thu tiền" as UC07
+    usecase "UC-08: Cảnh báo lô hàng\nsắp hoặc đã quá hạn" as UC08
+  }
+
+  package "Đơn hàng & Giao hàng" {
+    usecase "UC-09: Tạo, cập nhật\nvà hủy đơn hàng" as UC09
+    usecase "UC-12: Áp dụng và duyệt giảm giá\nngoại lệ cho người quen" as UC12
+    usecase "UC-14: Soạn và giao\nđơn hàng" as UC14
+    usecase "UC-16: Thu tiền\nđơn hàng" as UC16
+    usecase "UC-18: Điều phối giao qua\nđơn vị vận chuyển ngoài" as UC18
+  }
+
+  package "Gói tháng định kỳ" {
+    usecase "UC-19: Đăng ký gói tháng\ncho khách" as UC19
+    usecase "UC-21: Tra cứu tiến độ và\nthêm hộp lẻ cho gói tháng" as UC21
+    usecase "UC-22: Dời lịch giao\nsang kỳ kế tiếp" as UC22
+    usecase "UC-23: Bảo lưu và\nkích hoạt lại gói tháng" as UC23
+    usecase "UC-24: Nhắc lịch giao và\ngia hạn gói tháng" as UC24
+  }
+
+  package "Chăm sóc khách hàng" {
+    usecase "UC-25: Nhắc gọi khách hàng\nmua lại" as UC25
+    usecase "UC-26: Cập nhật kết quả\nchăm sóc khách hàng" as UC26
+  }
+
+  package "Tài chính & Báo cáo" {
+    usecase "UC-29: Ghi nhận chi phí\nvận hành chi nhánh" as UC29
+    usecase "UC-30: Ghi nhận chi phí\nmarketing theo chi nhánh" as UC30
+    usecase "UC-31: Theo dõi thu chi\nquỹ chi nhánh" as UC31
+    usecase "UC-32: Xem báo cáo lãi lỗ\ntheo chi nhánh và tổng" as UC32
+  }
+}
+
+' ===== Tác nhân phụ / Hệ thống ngoài (bên phải) =====
+actor "Hệ thống\nThời gian" as TIME <<system>>
+actor "Đơn vị vận chuyển\nngoài" as SHIP <<external system>>
+
+' ===== Quan hệ Actor - Use Case =====
+
+' -- Chủ shop (Admin): toàn quyền, quản trị & phê duyệt ngoại lệ
+ADMIN -- UC02
+ADMIN -- UC03
+ADMIN -- UC33
+ADMIN -- UC34
+ADMIN -- UC12
+ADMIN -- UC32
+
+' -- Sale & CSKH: đơn hàng, gói tháng, CSKH
+SALE -- UC01
+SALE -- UC02
+SALE -- UC06
+SALE -- UC09
+SALE -- UC12
+SALE -- UC18
+SALE -- UC19
+SALE -- UC21
+SALE -- UC22
+SALE -- UC23
+SALE -- UC26
+UC24 -- SALE
+UC25 -- SALE
+
+' -- Vận hành chi nhánh (Bếp & Kho): 1 chi nhánh, bếp/kho/soạn đơn
+OPS -- UC01
+OPS -- UC04
+OPS -- UC06
+OPS -- UC07
+OPS -- UC09
+OPS -- UC14
+OPS -- UC16
+OPS -- UC18
+OPS -- UC29
+OPS -- UC31
+UC08 -- OPS
+UC24 -- OPS
+
+' -- Giao hàng (Shipper nội bộ): chỉ đơn được phân công
+DRIVER -- UC01
+DRIVER -- UC09
+DRIVER -- UC14
+DRIVER -- UC16
+DRIVER -- UC31
+
+' -- Kế toán: đối soát quỹ, duyệt chi phí, báo cáo
+ACC -- UC01
+ACC -- UC02
+ACC -- UC04
+ACC -- UC06
+ACC -- UC07
+ACC -- UC09
+ACC -- UC12
+ACC -- UC16
+ACC -- UC19
+ACC -- UC21
+ACC -- UC29
+ACC -- UC30
+ACC -- UC31
+ACC -- UC32
+
+' -- Tác nhân hệ thống ngoài / Thời gian
+UC08 -- TIME
+UC24 -- TIME
+UC25 -- TIME
+UC18 -- SHIP
+
+' ===== Quan hệ <<extend>> (từ UC mở rộng -> UC gốc, kèm {điều kiện}) =====
+UC12 ..> UC09 : <<extend>>\n{khách là người quen của founder}
+UC16 ..> UC14 : <<extend>>\n{đơn chưa trả trước hoặc mua thêm hộp}
+UC18 ..> UC14 : <<extend>>\n{sử dụng đơn vị vận chuyển ngoài}
+UC22 ..> UC21 : <<extend>>\n{khách yêu cầu dời tuần giao}
+UC23 ..> UC21 : <<extend>>\n{khách dừng gói giữa chừng}
+
+@enduml
