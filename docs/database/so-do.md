@@ -1,66 +1,488 @@
-# Sơ đồ dữ liệu
+# Sơ đồ dữ liệu — Những Cô Gái (BẢN ĐẦU v1.0)
 
-> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao**. Mọi thay đổi
-> cấu trúc phải được một ADR cho phép trước khi viết migration.
+> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho đúng **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`.
+> Chưa tạo file migration SQL ở bước này; mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
 
 | | |
 |---|---|
-| **Phiên bản** | 0.1 (khung) |
-| **Cập nhật lần cuối** | _YYYY-MM-DD_ |
-| **Hệ quản trị** | _chờ chốt ADR 001_ |
+| **Phiên bản** | 1.0 (Bản đầu) |
+| **Cập nhật lần cuối** | 2026-12-13 |
+| **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
+| **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
-## 1. Sơ đồ thực thể (ERD)
+---
 
-```text
-┌──────────────┐          ┌──────────────┐
-│  _bang_a_    │ 1      n │  _bang_b_    │
-│──────────────│──────────│──────────────│
-│ id (PK)      │          │ id (PK)      │
-│ ...          │          │ _bang_a_id_  │
-└──────────────┘          └──────────────┘
-```
+## 1. Danh sách bảng & quan hệ `1-n`, `n-n` (suy từ 8 UC BẢN ĐẦU)
 
-> Thay bằng ERD thật (Mermaid `erDiagram` hoặc ảnh xuất từ công cụ) khi có bảng
-> đầu tiên.
+Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiện chính và **2 bảng trung gian** `user_branch_roles`, `batch_allocations`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches` và `batch_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
 
-## 2. Danh sách bảng / collection
+| # | Tên bảng | Use Case liên quan | Vai trò | Số dòng dự kiến (v1.0) | Ghi chú |
+|---|---|---|---|---|---|
+| 1 | `branches` | `UC-01`, `UC-04`, `UC-06`, `UC-09`, `UC-32` | Danh mục chi nhánh độc lập (`SG`, `BL`) | 2 | Seed sẵn SG (`ACTIVE`) và BL (`NOT_OPENED`) |
+| 2 | `roles` | `UC-01` | 5 chức vụ chuẩn (`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `SHIPPER`, `ACCOUNTANT`) | 5 | Seed sẵn cố định |
+| 3 | `users` | `UC-01`, `UC-04`, `UC-09`, `UC-14`, `UC-16` | Tài khoản nhân sự / 5 founder | 5–20 | Mật khẩu băm, khóa tạm 15 phút nếu sai 5 lần |
+| 4 | `user_branch_roles` | `UC-01` | **Bảng trung gian `n-n`**: gán đa chức vụ (`multi-role`) × phạm vi chi nhánh | 5–40 | Thực thi phân quyền 2 trục (`GLOBAL` hoặc `BRANCH`) |
+| 5 | `user_sessions` | `UC-01` | Phiên đăng nhập cookie `HttpOnly` phía máy chủ | ~50/tháng | Thu hồi ngay khi tài khoản bị khóa |
+| 6 | `products` | `UC-02`, `UC-04`, `UC-09` | Danh mục sản phẩm (hạn chuẩn, giá bán, giá vốn tham chiếu) | 1–20 | Hỗ trợ đa sản phẩm về sau |
+| 7 | `product_combos` | `UC-02`, `UC-09` | Cấu hình combo theo sản phẩm (combo 5/10/20 & hộp tặng) | 3–30 | Tự cộng hộp tặng kèm khi lên đơn |
+| 8 | `production_batches` | `UC-04`, `UC-06`, `UC-14`, `UC-32` | Mẻ nấu & lô tồn tủ lạnh FEFO | 15–30/tháng | Chụp cứng chi phí nguyên liệu & giá vốn thực tế |
+| 9 | `customers` | `UC-09` | Hồ sơ khách hàng định danh theo SĐT | 100–2.000 | Phục vụ kiểm tra `Freeship đơn đầu` & người phụ trách |
+| 10 | `orders` | `UC-09`, `UC-14`, `UC-16`, `UC-32` | Đơn hàng chi nhánh (gồm snapshot khách, trạng thái, người soạn/giao) | 100–500/ngày (tải đỉnh) | Độc lập theo chi nhánh; chống soạn trùng |
+| 11 | `order_items` | `UC-09`, `UC-14`, `UC-32` | Chi tiết sản phẩm/combo trong đơn (tách hộp tính tiền & hộp tặng) | 1–5 dòng/đơn | Chụp cứng đơn giá bán & giá vốn tham chiếu lúc tạo |
+| 12 | `order_status_histories` | `UC-09`, `UC-14` | Lịch sử đổi trạng thái đơn tách bạch (append-only) | 3–6 dòng/đơn | Lưu vết người đổi, trạng thái cũ → mới, lý do |
+| 13 | `batch_allocations` | `UC-14`, `UC-32` | **Bảng trung gian `n-n`**: lịch sử xuất FEFO / nhập hoàn giữa `order_items` và `production_batches` | 1–3 dòng/`order_item` | Chụp cứng `unit_actual_cost_vnd` của lô tại lúc xuất |
+| 14 | `order_payments` | `UC-16`, `UC-32` | Chứng từ thực thu tiền đơn hàng (`CASH` / `BANK_TRANSFER`) | 1 dòng/đơn đã thu | Chi nhánh lấy qua `order_id → orders.branch_id`; đầu vào doanh thu `UC-32` |
+| 15 | `audit_logs` | Log nền `UC-34` (gắn `UC-01`, `UC-02`, `UC-09`, `UC-14`) | Nhật ký thao tác nhạy cảm & truy cập bị từ chối `AUTH-002` | Tăng dần (append-only) | Không có API sửa/xóa |
 
-| Tên | Vai trò | Số dòng dự kiến | Ghi chú |
+### Bảng tóm tắt các quan hệ `1-n` và `n-n`
+
+| Quan hệ | Bảng cha / Bảng liên kết | Bảng con / Bảng trung gian | Ý nghĩa nghiệp vụ |
 |---|---|---|---|
-| _..._ | _..._ | _..._ | _..._ |
+| `n-n` | `users` ↔ `roles` (× `branches`) | `user_branch_roles` | 1 tài khoản mang nhiều chức vụ với phạm vi chi nhánh khác nhau |
+| `1-n` | `users` → `user_sessions` | `user_sessions` | 1 tài khoản có nhiều phiên đăng nhập (web/iOS) |
+| `1-n` | `products` → `product_combos` | `product_combos` | 1 sản phẩm có nhiều gói combo (5 / 10 / 20 hộp) |
+| `1-n` | `branches`, `products`, `users` → `production_batches` | `production_batches` | 1 chi nhánh / sản phẩm có nhiều mẻ nấu tạo thành nhiều lô FEFO |
+| `1-n` | `branches`, `customers`, `users` → `orders` | `orders` | 1 chi nhánh / khách hàng có nhiều đơn hàng |
+| `1-n` | `orders`, `products`, `product_combos` → `order_items` | `order_items` | 1 đơn có nhiều dòng sản phẩm/combo |
+| `1-n` | `orders`, `users` → `order_status_histories` | `order_status_histories` | 1 đơn có chuỗi lịch sử chuyển trạng thái tách bạch |
+| `n-n` | `order_items` ↔ `production_batches` | `batch_allocations` | 1 dòng đơn có thể xuất từ nhiều lô FEFO; 1 lô cấp cho nhiều đơn |
+| `1-n` | `orders`, `users` → `order_payments` | `order_payments` | 1 đơn gắn bản ghi thu tiền thực thu tách bạch |
+| `1-n` | `users`, `branches` → `audit_logs` | `audit_logs` | 1 nhân sự / chi nhánh phát sinh nhiều dòng nhật ký nhạy cảm |
+
+---
+
+## 2. Quy ước chuẩn & nguyên tắc thiết kế
+
+- **Đặt tên tiếng Anh chữ thường (`snake_case`):** tên bảng số nhiều (`orders`); khóa chính luôn là `id` (`BIGSERIAL`); khóa ngoại dạng `<tên_bảng_số_ít>_id` (hoặc `<vai_trò>_user_id` khi cùng bảng trỏ tới `users`); cột boolean bắt đầu bằng `is_` hoặc `has_`; chỉ mục dạng `idx_<bảng>_<cột>`; ràng buộc duy nhất dạng `uq_<bảng>_<cột>`.
+- **4 cột kiểm toán bắt buộc trên mọi bảng:** `id`, `created_at`, `updated_at`, `deleted_at` (xóa mềm). Các bảng lịch sử bất biến (`order_status_histories`, `batch_allocations`, `audit_logs`) vẫn có đủ 4 cột và kèm ràng buộc `CHECK (deleted_at IS NULL)` để không thể xóa mềm.
+- **Thời gian & ngày:** mọi cột thời điểm dùng **`timestamptz`** (tuyệt đối không dùng `timestamp` không múi giờ); cột ngày lịch không giờ (`cooked_date`) dùng **`DATE`**.
+- **Chuỗi & trạng thái:** ưu tiên **`TEXT`** kèm `CHECK` (độ dài/rỗng/enum/regex) thay cho `VARCHAR(n)` để tránh `ALTER TABLE` khi mở rộng tên trạng thái.
+- **Tiền tệ:** giữ **`INTEGER` VND** theo đúng [ADR 001](../adr/001-chon-cong-nghe.md) (nếu sau này cần `NUMERIC(18,2)` để loại sai số chia lẻ giá vốn mẻ nấu thì phải tạo ADR mới trước khi viết migration).
+- **Khóa ngoại:** **mặc định `ON DELETE RESTRICT`** trên tất cả khóa ngoại để chống xóa dây chuyền làm hỏng sổ sách.
+- **Tách bạch lịch sử, dữ liệu chụp (snapshot) & dư có chủ đích:**
+  - Đổi giá sản phẩm/combo (`UC-02`) không làm sai lệch đơn cũ: `order_items` chụp cứng `unit_sale_price_vnd`, `unit_ref_cost_vnd`, `bonus_quantity`, `line_total_vnd`.
+  - Chi phí nguyên liệu mẻ nấu (`UC-04`) chụp cứng `unit_actual_cost_vnd` trên `production_batches` và tiếp tục chụp sang `batch_allocations.unit_actual_cost_vnd` lúc xuất FEFO (`UC-14`).
+  - Lịch sử chuyển trạng thái đơn lưu ở `order_status_histories`, tách khỏi trạng thái hiện tại trên `orders`.
+  - `production_batches.remaining_quantity` (cache tồn tủ phục vụ khóa dòng `SELECT ... FOR UPDATE`) và `orders.payment_status` (đồng bộ cùng `order_payments`) là các cột dư có chủ đích — chỉ được cập nhật trong cùng transaction với bảng sự kiện tương ứng.
+
+---
 
 ## 3. Chi tiết từng bảng
 
-### 3.1 `_ten_bang_`
+### 3.1 `branches` — Chi nhánh
 
 | Cột | Kiểu | Null | Mặc định | Mô tả |
 |---|---|---|---|---|
-| `id` | _..._ | Không | _..._ | Khóa chính |
-| _..._ | _..._ | _..._ | _..._ | _..._ |
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `code` | `TEXT` | Không | — | Mã chi nhánh (`SG`, `BL`) |
+| `name` | `TEXT` | Không | — | Tên hiển thị (`Sài Gòn`, `Bảo Lộc`) |
+| `address` | `TEXT` | Có | `NULL` | Địa chỉ chi nhánh (bắt buộc khi `ACTIVE`) |
+| `status` | `TEXT` | Không | `'NOT_OPENED'` | Trạng thái hoạt động: `NOT_OPENED` · `ACTIVE` · `PAUSED` |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** _..._
-- **Chỉ mục:** _..._
-- **Ràng buộc:** _..._
+- **Khóa ngoại:** Không có.
+- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (length(trim(code)) > 0 AND length(trim(name)) > 0)`, `CHECK (status IN ('NOT_OPENED', 'ACTIVE', 'PAUSED'))`, `CHECK (status <> 'ACTIVE' OR length(trim(COALESCE(address, ''))) > 0)`.
+- **Chỉ mục:** `uq_branches_code_active`, `uq_branches_name_active`.
 
-## 4. Quy ước đặt tên
+### 3.2 `roles` — Chức vụ
 
-| Đối tượng | Quy ước | Ví dụ |
-|---|---|---|
-| Bảng | số nhiều, snake_case | `customers` |
-| Cột | snake_case, không viết tắt mơ hồ | `created_at` |
-| Khóa ngoại | `<bang>_id` | `customer_id` |
-| Chỉ mục | `idx_<bang>_<cot>` | `idx_orders_customer_id` |
-| Khóa duy nhất | `uq_<bang>_<cot>` | `uq_users_email` |
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `code` | `TEXT` | Không | — | Mã chức vụ: `ADMIN` · `SALE_CSKH` · `BRANCH_OPS` · `SHIPPER` · `ACCOUNTANT` |
+| `name` | `TEXT` | Không | — | Tên tiếng Việt hiển thị |
+| `is_single_branch_required` | `BOOLEAN` | Không | `false` | `true` với `BRANCH_OPS` (bắt buộc đúng 1 chi nhánh) |
+| `is_global_scope_required` | `BOOLEAN` | Không | `false` | `true` với `ADMIN`, `ACCOUNTANT` |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-## 5. Nguyên tắc
+- **Khóa ngoại:** Không có.
+- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (code IN ('ADMIN', 'SALE_CSKH', 'BRANCH_OPS', 'SHIPPER', 'ACCOUNTANT'))`, `CHECK (length(trim(name)) > 0)`, `CHECK (NOT (is_single_branch_required AND is_global_scope_required))`.
+- **Chỉ mục:** `uq_roles_code_active`, `uq_roles_name_active`.
 
-- Mọi bảng có `id`, `created_at`, `updated_at`.
-- Xóa mềm (`deleted_at`) cho dữ liệu nghiệp vụ; xóa cứng chỉ với dữ liệu tạm.
-- Không lưu bí mật dạng thô (mật khẩu phải băm).
-- Migration đã chạy: **không sửa** — chỉ thêm migration mới.
+### 3.3 `users` — Nhân sự / Founder
 
-## 6. Lịch sử thay đổi
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `username` | `TEXT` | Không | — | SĐT hoặc email đăng nhập |
+| `full_name` | `TEXT` | Không | — | Họ và tên hiển thị |
+| `phone` | `TEXT` | Có | `NULL` | SĐT liên hệ chuẩn hóa (`0...`, 10 số) |
+| `password_hash` | `TEXT` | Không | — | Mật khẩu đã băm (`argon2id` hoặc `bcrypt`) |
+| `is_active` | `BOOLEAN` | Không | `true` | `false` khi tài khoản bị khóa |
+| `failed_login_attempts` | `INTEGER` | Không | `0` | Đếm số lần nhập sai mật khẩu liên tiếp (`UC-01` E3) |
+| `locked_until` | `timestamptz` | Có | `NULL` | Mốc hết tạm khóa 15 phút sau 5 lần sai |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** Không có.
+- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (length(trim(username)) > 0 AND length(trim(full_name)) > 0)`, `CHECK (phone IS NULL OR phone ~ '^0[0-9]{9}$')`, `CHECK (failed_login_attempts >= 0)`.
+- **Chỉ mục:** `uq_users_username_active`, `uq_users_phone_active`.
+
+### 3.4 `user_branch_roles` — Bảng trung gian phân quyền 2 trục (`users` × `roles` × `branches`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `user_id` | `BIGINT` | Không | — | Nhân sự được gán quyền |
+| `role_id` | `BIGINT` | Không | — | Chức vụ được gán |
+| `scope_type` | `TEXT` | Không | — | Phạm vi chi nhánh: `GLOBAL` · `BRANCH` |
+| `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh được gán (`NULL` khi `scope_type = 'GLOBAL'`) |
+| `is_active` | `BOOLEAN` | Không | `true` | Trạng thái hiệu lực phân quyền |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm gán |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `user_id → users(id) ON DELETE RESTRICT`, `role_id → roles(id) ON DELETE RESTRICT`, `branch_id → branches(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (scope_type IN ('GLOBAL', 'BRANCH'))`, `CHECK ((scope_type = 'GLOBAL' AND branch_id IS NULL) OR (scope_type = 'BRANCH' AND branch_id IS NOT NULL))`.
+- **Chỉ mục:** `idx_user_branch_roles_user_id`, `uq_user_branch_roles_assignment_active`.
+
+### 3.5 `user_sessions` — Phiên đăng nhập phía máy chủ
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `user_id` | `BIGINT` | Không | — | Chủ phiên đăng nhập |
+| `token_hash` | `TEXT` | Không | — | Hash SHA-256 của session token trong cookie `HttpOnly` |
+| `expires_at` | `timestamptz` | Không | — | Thời điểm hết hạn phiên |
+| `revoked_at` | `timestamptz` | Có | `NULL` | Thời điểm thu hồi phiên (đăng xuất hoặc khóa tài khoản) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo phiên |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm chạm phiên gần nhất |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (length(trim(token_hash)) > 0)`, `CHECK (expires_at > created_at)`, `CHECK (revoked_at IS NULL OR revoked_at >= created_at)`.
+- **Chỉ mục:** `uq_user_sessions_token_hash`, `idx_user_sessions_user_id`.
+
+### 3.6 `products` — Sản phẩm
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `name` | `TEXT` | Không | — | Tên sản phẩm (vd: `Sữa chua nếp cẩm`) |
+| `shelf_life_days` | `INTEGER` | Không | `9` | Hạn sử dụng chuẩn tính theo ngày |
+| `expiring_soon_days` | `INTEGER` | Không | `2` | Số ngày trước hạn dùng để gắn nhãn `Sắp hết hạn` (phương án 5B) |
+| `unit_sale_price_vnd` | `INTEGER` | Không | — | Giá bán lẻ niêm yết / hộp (VND) |
+| `unit_ref_cost_vnd` | `INTEGER` | Không | — | Giá vốn tham chiếu / hộp (VND) |
+| `status` | `TEXT` | Không | `'ACTIVE'` | Trạng thái bán: `ACTIVE` · `DISCONTINUED` |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** Không có.
+- **Ràng buộc:** `CHECK (length(trim(name)) > 0)`, `CHECK (shelf_life_days > 0)`, `CHECK (expiring_soon_days > 0 AND expiring_soon_days <= shelf_life_days)`, `CHECK (unit_sale_price_vnd > 0)`, `CHECK (unit_ref_cost_vnd > 0)`, `CHECK (status IN ('ACTIVE', 'DISCONTINUED'))`.
+- **Chỉ mục:** `uq_products_name_active`.
+
+### 3.7 `product_combos` — Cấu hình combo theo sản phẩm
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `product_id` | `BIGINT` | Không | — | Sản phẩm áp dụng combo |
+| `name` | `TEXT` | Không | — | Tên hiển thị (`Combo 5`, `Combo 10`, `Combo 20`) |
+| `paid_quantity` | `INTEGER` | Không | — | Số hộp tính tiền (`5`, `10`, `20`) |
+| `bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng kèm (`0`, `1`, `3`) |
+| `combo_price_vnd` | `INTEGER` | Không | — | Giá bán cả combo (VND) |
+| `is_active` | `BOOLEAN` | Không | `true` | Đang cho phép chọn khi lên đơn hay không |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `product_id → products(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (length(trim(name)) > 0)`, `CHECK (paid_quantity > 0)`, `CHECK (bonus_quantity >= 0)`, `CHECK (combo_price_vnd > 0)`.
+- **Chỉ mục:** `idx_product_combos_product_id`, `uq_product_combos_product_paid_active`, `uq_product_combos_product_name_active`.
+
+### 3.8 `production_batches` — Mẻ nấu & lô tồn tủ lạnh FEFO
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh sở hữu tủ lạnh chứa lô |
+| `product_id` | `BIGINT` | Không | — | Sản phẩm của mẻ nấu |
+| `created_by_user_id` | `BIGINT` | Không | — | Người vận hành / Admin nhập mẻ |
+| `batch_code` | `TEXT` | Không | — | Mã lô duy nhất (vd: `SG-20261213-01`) |
+| `cooked_date` | `DATE` | Không | — | Ngày nấu mẻ (ngày lịch, không giờ phút theo `UC-04`) |
+| `expires_at` | `timestamptz` | Không | — | Mốc hết hạn (`23:59:59+07` của ngày `cooked_date + shelf_life_days`) |
+| `initial_quantity` | `INTEGER` | Không | — | Số hộp thành phẩm nhập tủ |
+| `remaining_quantity` | `INTEGER` | Không | — | Số hộp còn lại trong tủ (cache có chủ đích; trừ qua `FOR UPDATE` cùng `batch_allocations`) |
+| `ingredient_cost_vnd` | `INTEGER` | Không | — | Tổng chi phí nguyên liệu của mẻ (VND) |
+| `unit_actual_cost_vnd` | `INTEGER` | Không | — | Giá vốn thực tế/hộp làm tròn VND (`ingredient_cost_vnd / initial_quantity`) |
+| `funding_source` | `TEXT` | Không | `'BRANCH_FUND'` | Nguồn chi nguyên liệu: `BRANCH_FUND` · `EXTERNAL_OUT_OF_POCKET` |
+| `purchase_note` | `TEXT` | Có | `NULL` | Ghi chú nơi mua (vd: `Bách Hóa Xanh`) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `branch_id → branches(id) ON DELETE RESTRICT`, `product_id → products(id) ON DELETE RESTRICT`, `created_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (length(trim(batch_code)) > 0)`, `CHECK (initial_quantity > 0)`, `CHECK (remaining_quantity >= 0 AND remaining_quantity <= initial_quantity)`, `CHECK (ingredient_cost_vnd > 0)`, `CHECK (unit_actual_cost_vnd > 0)`, `CHECK (expires_at > cooked_date::timestamptz)`, `CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET'))`.
+- **Chỉ mục:** `uq_production_batches_batch_code_active`, `idx_production_batches_branch_product_expires`.
+
+### 3.9 `customers` — Khách hàng
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `phone` | `TEXT` | Không | — | SĐT chuẩn hóa 10 số (`0...`, khóa định danh kiểm tra freeship đơn đầu) |
+| `full_name` | `TEXT` | Không | — | Tên khách gần nhất |
+| `default_address` | `TEXT` | Có | `NULL` | Địa chỉ giao gần nhất |
+| `care_owner_user_id` | `BIGINT` | Không | — | Người phụ trách khách (`bạn của ai thì người đó gọi`) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `care_owner_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (phone ~ '^0[0-9]{9}$')`, `CHECK (length(trim(full_name)) > 0)`.
+- **Chỉ mục:** `uq_customers_phone_active`.
+
+### 3.10 `orders` — Đơn hàng
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `order_code` | `TEXT` | Không | — | Mã đơn hiển thị (vd: `ORD-SG-20261213-001`) |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh phục vụ (kho độc lập) |
+| `customer_id` | `BIGINT` | Không | — | Liên kết hồ sơ khách (lấy `care_owner_user_id` qua bảng `customers`) |
+| `created_by_user_id` | `BIGINT` | Không | — | Người tạo đơn |
+| `assigned_picker_user_id` | `BIGINT` | Có | `NULL` | Người nhận soạn chống trùng (`UC-14` bước 1) |
+| `assigned_shipper_user_id` | `BIGINT` | Có | `NULL` | Shipper được phân công giao (`UC-14` bước 4) |
+| `customer_name_snapshot` | `TEXT` | Không | — | Tên khách chụp tại thời điểm đặt |
+| `customer_phone_snapshot` | `TEXT` | Không | — | SĐT khách chụp tại thời điểm đặt (`0...`, 10 số) |
+| `delivery_address_snapshot` | `TEXT` | Có | `NULL` | Địa chỉ giao (`NULL` nếu khách tự ghé lấy) |
+| `delivery_scheduled_at` | `timestamptz` | Không | — | Giờ giao dự kiến (hoặc ngày hẹn khi `WAITING_NEXT_BATCH`) |
+| `delivery_method` | `TEXT` | Không | `'INTERNAL_BIKE'` | Phương thức giao: `INTERNAL_BIKE` · `SELF_PICKUP` |
+| `status` | `TEXT` | Không | `'WAITING_PREP'` | Trạng thái đơn: `WAITING_PREP` · `WAITING_NEXT_BATCH` · `PREPARING` · `READY_FOR_DELIVERY` · `DELIVERING` · `COMPLETED` · `DELIVERY_FAILED` · `CANCELLED` |
+| `payment_status` | `TEXT` | Không | `'UNPAID'` | Trạng thái thu tiền (đồng bộ cùng `order_payments`): `UNPAID` · `PAID` |
+| `is_first_order_freeship` | `BOOLEAN` | Không | `false` | `true` nếu thỏa freeship đơn đầu hoặc được duyệt ghi đè |
+| `is_freeship_overridden` | `BOOLEAN` | Không | `false` | `true` nếu `ADMIN` ghi đè freeship cho khách cũ |
+| `freeship_override_reason` | `TEXT` | Có | `NULL` | Lý do bắt buộc khi `is_freeship_overridden = true` |
+| `shipping_fee_customer_vnd` | `INTEGER` | Không | `0` | Phí giao hàng thu của khách (`0` khi freeship) |
+| `shipping_fee_shop_vnd` | `INTEGER` | Không | `0` | Phí ship thực tế shop chịu (nếu có) |
+| `subtotal_vnd` | `INTEGER` | Không | — | Tổng tiền hàng (VND) |
+| `total_payable_vnd` | `INTEGER` | Không | — | Tổng tiền phải thu (`subtotal_vnd + shipping_fee_customer_vnd`) |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú đơn hàng |
+| `cancel_reason` | `TEXT` | Có | `NULL` | Lý do hủy đơn (bắt buộc khi hủy đơn đã thu tiền) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `branch_id → branches(id) ON DELETE RESTRICT`, `customer_id → customers(id) ON DELETE RESTRICT`, `created_by_user_id → users(id) ON DELETE RESTRICT`, `assigned_picker_user_id → users(id) ON DELETE RESTRICT`, `assigned_shipper_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:**
+  - `CHECK (length(trim(order_code)) > 0 AND length(trim(customer_name_snapshot)) > 0)`
+  - `CHECK (customer_phone_snapshot ~ '^0[0-9]{9}$')`
+  - `CHECK (delivery_method IN ('INTERNAL_BIKE', 'SELF_PICKUP'))`
+  - `CHECK (status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`
+  - `CHECK (payment_status IN ('UNPAID', 'PAID'))`
+  - `CHECK (shipping_fee_customer_vnd >= 0 AND shipping_fee_shop_vnd >= 0 AND subtotal_vnd > 0 AND total_payable_vnd >= 0)`
+  - `CHECK (total_payable_vnd = subtotal_vnd + shipping_fee_customer_vnd)`
+  - `CHECK (NOT is_first_order_freeship OR shipping_fee_customer_vnd = 0)`
+  - `CHECK (NOT is_freeship_overridden OR is_first_order_freeship)`
+  - `CHECK (NOT is_freeship_overridden OR length(trim(COALESCE(freeship_override_reason, ''))) > 0)`
+  - `CHECK (delivery_method = 'SELF_PICKUP' OR length(trim(COALESCE(delivery_address_snapshot, ''))) > 0)`
+  - `CHECK (status <> 'PREPARING' OR assigned_picker_user_id IS NOT NULL)`
+  - `CHECK (status <> 'DELIVERING' OR delivery_method = 'SELF_PICKUP' OR assigned_shipper_user_id IS NOT NULL)`
+  - `CHECK (status <> 'COMPLETED' OR payment_status = 'PAID')`
+  - `CHECK (NOT (status = 'CANCELLED' AND payment_status = 'PAID') OR length(trim(COALESCE(cancel_reason, ''))) > 0)`
+- **Chỉ mục:** `uq_orders_order_code_active`, `idx_orders_branch_status_created`, `idx_orders_customer_status_created`, `idx_orders_shipper_status`.
+
+### 3.11 `order_items` — Dòng sản phẩm trong đơn (chụp giá tại thời điểm đặt)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `order_id` | `BIGINT` | Không | — | Đơn hàng cha |
+| `product_id` | `BIGINT` | Không | — | Sản phẩm |
+| `product_combo_id` | `BIGINT` | Có | `NULL` | Combo áp dụng (`NULL` nếu mua lẻ không theo combo) |
+| `product_name_snapshot` | `TEXT` | Không | — | Tên sản phẩm chụp lúc tạo đơn |
+| `paid_quantity` | `INTEGER` | Không | — | Số hộp tính tiền |
+| `bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng kèm (`0` / `1` / `3`) |
+| `total_quantity` | `INTEGER` | Không | `GENERATED ALWAYS AS (paid_quantity + bonus_quantity) STORED` | Tổng hộp thực xuất (cột sinh tự động tránh lệch) |
+| `unit_sale_price_vnd` | `INTEGER` | Không | — | Đơn giá bán chụp lúc tạo đơn (VND) |
+| `unit_ref_cost_vnd` | `INTEGER` | Không | — | Giá vốn tham chiếu chụp lúc tạo đơn (VND) |
+| `line_total_vnd` | `INTEGER` | Không | — | Thành tiền dòng hàng (VND) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `order_id → orders(id) ON DELETE RESTRICT`, `product_id → products(id) ON DELETE RESTRICT`, `product_combo_id → product_combos(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (length(trim(product_name_snapshot)) > 0)`, `CHECK (paid_quantity > 0)`, `CHECK (bonus_quantity >= 0)`, `CHECK (unit_sale_price_vnd > 0 AND unit_ref_cost_vnd > 0 AND line_total_vnd > 0)`.
+- **Chỉ mục:** `idx_order_items_order_id`.
+
+### 3.12 `order_status_histories` — Lịch sử đổi trạng thái đơn (tách bạch, append-only)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `order_id` | `BIGINT` | Không | — | Đơn hàng thay đổi trạng thái |
+| `changed_by_user_id` | `BIGINT` | Không | — | Người thực hiện chuyển trạng thái |
+| `from_status` | `TEXT` | Có | `NULL` | Trạng thái trước (`NULL` khi mới tạo) |
+| `to_status` | `TEXT` | Không | — | Trạng thái sau |
+| `reason` | `TEXT` | Có | `NULL` | Lý do (bắt buộc khi hủy đơn hoặc giao thất bại) |
+| `changed_at` | `timestamptz` | Không | `NOW()` | Thời điểm chuyển trạng thái |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `order_id → orders(id) ON DELETE RESTRICT`, `changed_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (deleted_at IS NULL)`, `CHECK (from_status IS NULL OR from_status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`, `CHECK (to_status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`, `CHECK (from_status IS NULL OR from_status <> to_status)`.
+- **Chỉ mục:** `idx_order_status_histories_order_changed`.
+
+### 3.13 `batch_allocations` — Bảng trung gian xuất FEFO / nhập hoàn theo lô (`order_items` × `production_batches`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `order_item_id` | `BIGINT` | Không | — | Dòng sản phẩm của đơn hàng |
+| `production_batch_id` | `BIGINT` | Không | — | Lô tủ lạnh được xuất/nhập hoàn |
+| `allocated_by_user_id` | `BIGINT` | Không | — | Người vận hành xuất/nhập hoàn |
+| `allocation_type` | `TEXT` | Không | `'OUTBOUND'` | Loại giao dịch: `OUTBOUND` (xuất) · `RETURN_RESTOCK` (nhập hoàn khi giao thất bại còn nguyên & còn hạn) |
+| `quantity` | `INTEGER` | Không | — | Số hộp (luôn dương; chiều tính theo `allocation_type`) |
+| `unit_actual_cost_vnd` | `INTEGER` | Không | — | Giá vốn thực tế/hộp chụp từ lô tại thời điểm giao dịch |
+| `allocated_at` | `timestamptz` | Không | `NOW()` | Thời điểm xuất/hoàn kho |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `order_item_id → order_items(id) ON DELETE RESTRICT`, `production_batch_id → production_batches(id) ON DELETE RESTRICT`, `allocated_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (deleted_at IS NULL)`, `CHECK (allocation_type IN ('OUTBOUND', 'RETURN_RESTOCK'))`, `CHECK (quantity > 0)`, `CHECK (unit_actual_cost_vnd > 0)`.
+- **Chỉ mục:** `idx_batch_allocations_order_item_id`, `idx_batch_allocations_batch_id`.
+
+### 3.14 `order_payments` — Thu tiền đơn hàng
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `order_id` | `BIGINT` | Không | — | Đơn hàng được thu tiền (chi nhánh lấy qua `orders.branch_id`) |
+| `collected_by_user_id` | `BIGINT` | Không | — | Shipper hoặc Vận hành (khi khách ghé lấy) xác nhận thu |
+| `payment_method` | `TEXT` | Không | — | Hình thức: `CASH` · `BANK_TRANSFER` |
+| `amount_paid_vnd` | `INTEGER` | Không | — | Số tiền thực thu (VND) |
+| `paid_at` | `timestamptz` | Không | `NOW()` | Thời điểm xác nhận thu |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú (khi số tiền thực thu khác dự kiến) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `order_id → orders(id) ON DELETE RESTRICT`, `collected_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (payment_method IN ('CASH', 'BANK_TRANSFER'))`, `CHECK (amount_paid_vnd >= 0)`.
+- **Chỉ mục:** `uq_order_payments_order_id_active`, `idx_order_payments_paid_at`.
+
+### 3.15 `audit_logs` — Nhật ký thao tác nhạy cảm (log nền `UC-34`, append-only)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
+| `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` |
+| `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`) |
+| `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
+| `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
+| `after_value` | `JSONB` | Có | `NULL` | Giá trị sau thay đổi |
+| `reason` | `TEXT` | Có | `NULL` | Lý do / ghi chú |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm phát sinh |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `actor_user_id → users(id) ON DELETE RESTRICT`, `branch_id → branches(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `CHECK (deleted_at IS NULL)`, `CHECK (length(trim(entity_type)) > 0)`, `CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED'))`.
+- **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
+
+---
+
+## 4. Sơ đồ thực thể (Mermaid ERD)
+
+```mermaid
+erDiagram
+    branches ||--o{ user_branch_roles : has
+    roles ||--o{ user_branch_roles : assigned_in
+    users ||--o{ user_branch_roles : holds
+    users ||--o{ user_sessions : owns
+
+    products ||--o{ product_combos : defines
+    branches ||--o{ production_batches : stores
+    products ||--o{ production_batches : produces
+    users ||--o{ production_batches : creates
+
+    users ||--o{ customers : cares_for
+    branches ||--o{ orders : fulfills
+    customers ||--o{ orders : places
+    users ||--o{ orders : handles
+
+    orders ||--o{ order_items : contains
+    products ||--o{ order_items : referenced_in
+    product_combos ||--o{ order_items : applied_to
+    orders ||--o{ order_status_histories : logs
+    users ||--o{ order_status_histories : changes
+
+    order_items ||--o{ batch_allocations : allocates
+    production_batches ||--o{ batch_allocations : deducts
+    users ||--o{ batch_allocations : executes
+
+    orders ||--o{ order_payments : settled_by
+    users ||--o{ order_payments : collects
+
+    users ||--o{ audit_logs : triggers
+    branches ||--o{ audit_logs : scoped_to
+```
+
+---
+
+## 5. Danh sách Index kèm lý do gắn truy vấn thật
+
+| Tên Index | Bảng & Cột | Loại | Use Case & Truy vấn thật phục vụ |
+|---|---|---|---|
+| `uq_branches_code_active` | `branches(code) WHERE deleted_at IS NULL` | Partial Unique | `UC-01`..`UC-32`: tra cứu nhanh chi nhánh `SG` / `BL`, chống trùng mã |
+| `uq_branches_name_active` | `branches(name) WHERE deleted_at IS NULL` | Partial Unique | Chống trùng tên chi nhánh |
+| `uq_roles_code_active` | `roles(code) WHERE deleted_at IS NULL` | Partial Unique | `UC-01`: nạp vai trò nhanh khi đăng nhập |
+| `uq_roles_name_active` | `roles(LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | Chống trùng tên hiển thị chức vụ |
+| `uq_users_username_active` | `users(username) WHERE deleted_at IS NULL` | Partial Unique | `UC-01`: truy vấn đăng nhập theo `username` + đếm sai 5 lần |
+| `uq_users_phone_active` | `users(phone) WHERE phone IS NOT NULL AND deleted_at IS NULL` | Partial Unique | Chống trùng SĐT liên hệ giữa các tài khoản nhân sự |
+| `idx_user_branch_roles_user_id` | `user_branch_roles(user_id) WHERE deleted_at IS NULL AND is_active = true` | Partial Index | `UC-01` / middleware `AUTH-002`: tổng hợp bộ quyền multi-role mỗi request |
+| `uq_user_branch_roles_assignment_active` | `user_branch_roles(user_id, role_id, COALESCE(branch_id, 0)) WHERE deleted_at IS NULL` | Partial Unique | Chống gán trùng cùng 1 cặp chức vụ + chi nhánh cho 1 người |
+| `uq_user_sessions_token_hash` | `user_sessions(token_hash)` | Unique | Middleware xác thực mỗi API call bằng cookie `HttpOnly` |
+| `idx_user_sessions_user_id` | `user_sessions(user_id) WHERE revoked_at IS NULL AND deleted_at IS NULL` | Partial Index | `UC-01` / thu hồi mọi phiên khi tài khoản bị khóa |
+| `uq_products_name_active` | `products(LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-02` E1: chặn trùng tên sản phẩm không phân biệt hoa thường |
+| `idx_product_combos_product_id` | `product_combos(product_id) WHERE deleted_at IS NULL AND is_active = true` | Partial Index | `UC-02`, `UC-09`: lấy danh sách combo đang mở của sản phẩm |
+| `uq_product_combos_product_paid_active` | `product_combos(product_id, paid_quantity) WHERE deleted_at IS NULL` | Partial Unique | `UC-02`: mỗi mốc số hộp (5/10/20) chỉ có 1 cấu hình combo hoạt động cho 1 SP |
+| `uq_product_combos_product_name_active` | `product_combos(product_id, LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-02` E1: chặn trùng tên combo trên cùng 1 sản phẩm |
+| `uq_production_batches_batch_code_active` | `production_batches(batch_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-04`, `UC-06`: tra cứu nhanh mã lô, chống trùng mã lô |
+| `idx_production_batches_branch_product_expires` | `production_batches(branch_id, product_id, expires_at ASC) WHERE deleted_at IS NULL AND remaining_quantity > 0` | Partial Index | `UC-06` xem tủ lạnh FEFO; `UC-09` tính tồn khả dụng (`expires_at > NOW()`); `UC-14` khóa dòng `SELECT ... FOR UPDATE` trừ kho FEFO |
+| `uq_customers_phone_active` | `customers(phone) WHERE deleted_at IS NULL` | Partial Unique | `UC-09`: tìm khách tức thì theo SĐT chuẩn hóa khi tạo đơn |
+| `uq_orders_order_code_active` | `orders(order_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-09`, `UC-14`, `UC-16`: tra cứu nhanh mã đơn |
+| `idx_orders_branch_status_created` | `orders(branch_id, status, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: màn hình danh sách đơn `Chờ soạn` / `Chờ mẻ mới` / `Sẵn sàng giao` theo chi nhánh |
+| `idx_orders_customer_status_created` | `orders(customer_id, status, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09` bước 4 & E7: vừa kiểm tra khách đã có đơn `COMPLETED` (gắn `Freeship đơn đầu`) vừa phát hiện trùng đơn trong ngày theo `customer_id` |
+| `idx_orders_shipper_status` | `orders(assigned_shipper_user_id, status) WHERE deleted_at IS NULL` | Partial Index | `UC-14` bước 5: shipper chỉ thấy đơn được phân công cho mình |
+| `idx_order_items_order_id` | `order_items(order_id) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: tải chi tiết dòng sản phẩm của đơn |
+| `idx_order_status_histories_order_changed` | `order_status_histories(order_id, changed_at DESC)` | Index | `UC-09`, `UC-14`: hiển thị dòng thời gian chuyển trạng thái trên chi tiết đơn |
+| `idx_batch_allocations_order_item_id` | `batch_allocations(order_item_id)` | Index | `UC-14`, `UC-32`: cộng dồn giá vốn thực xuất theo từng đơn |
+| `idx_batch_allocations_batch_id` | `batch_allocations(production_batch_id, allocated_at DESC)` | Index | `UC-06`, `UC-14`: truy vết một lô đã xuất cho những đơn nào |
+| `uq_order_payments_order_id_active` | `order_payments(order_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-16` E3: chống thu trùng 2 lần cho cùng 1 đơn hàng ở tầng CSDL |
+| `idx_order_payments_paid_at` | `order_payments(paid_at) WHERE deleted_at IS NULL` | Partial Index | `UC-32`: lọc các giao dịch thu tiền theo khoảng ngày kỳ báo cáo (kết hợp `orders.branch_id` tách chi nhánh) |
+
+---
+
+## 6. Quyết định thiết kế đã chốt (2026-12-13)
+
+> Các quyết định kỹ thuật sau đã được Chủ dự án xác nhận ngày 2026-12-13 làm chuẩn viết migration SQL ở Giai đoạn 4.
+
+| # | Hạng mục | Phương án đã chốt | Trạng thái | Ghi chú áp dụng |
+|---|---|---|---|---|
+| 1 | Kiểu khóa chính (`id`) | **`BIGSERIAL`** | Đã chốt | Gọn nhẹ trên ARM64, dễ debug; URL/UI dùng mã hiển thị (`ORD-...`, `SG-...`) |
+| 2 | Cơ chế lưu phiên (`UC-01`) | **`user_sessions` + cookie `HttpOnly`** | Đã chốt | Khớp [ADR 001](../adr/001-chon-cong-nghe.md); thu hồi phiên tức thì khi khóa tài khoản |
+| 3 | Bảng `customers` (`UC-09`) | **Tách `customers` ngay từ Bản đầu** | Đã chốt | Định danh duy nhất theo SĐT chuẩn hóa (`0...`), vẫn chụp snapshot vào `orders` |
+| 4 | Số lần thu tiền / đơn (`UC-16`) | **Khóa 1 đơn = 1 bản ghi thu tiền** | Đã chốt | Giữ `uq_order_payments_order_id_active` để chống double-tap khi mạng 4G/5G yếu |
+| 5 | Trạng thái hạn dùng lô (`UC-06`) | **Tính động theo `expires_at` + ngưỡng theo sản phẩm (5B)** | Đã chốt | Dùng `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`) |
+| 6 | Công thức Báo cáo Lãi Lỗ `UC-32` (`SCR-09`) | **Hiển thị song song cả hai (6C)** | Đã chốt | **Lợi nhuận ròng** = `Doanh thu thực thu − Giá vốn lô thực xuất (batch_allocations, gồm hộp tặng)`; hiển thị thêm 2 dòng tham khảo: **Tổng chi nguyên liệu đã chi trong kỳ** (`production_batches.ingredient_cost_vnd`) và **Giá trị hàng đang tồn tủ lạnh** |
+
+---
+
+## 7. Lịch sử thay đổi
 
 | Ngày | Thay đổi | ADR liên quan |
 |---|---|---|
-| _YYYY-MM-DD_ | Tạo khung | — |
+| 2026-12-13 | Thiết kế CSDL đầy đủ 15 bảng cho 8 UC BẢN ĐẦU + log nền `UC-34` | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-13 | Chốt đủ 6 quyết định thiết kế (thêm `products.expiring_soon_days` — 5B và chốt công thức song song `6C` cho `UC-32`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-13 | Cập nhật theo kết quả rà soát: loại bỏ trùng sự thật ở `order_payments.branch_id` & `orders.care_owner_user_id`; đổi `VARCHAR` → `TEXT + CHECK`, `cooked_at` → `cooked_date (DATE)`; bổ sung `UNIQUE`/`CHECK` và tinh gọn index theo truy vấn đọc thật | [ADR 001](../adr/001-chon-cong-nghe.md) |

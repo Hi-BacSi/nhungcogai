@@ -12,12 +12,12 @@ hình phụ, có hoặc chưa có use case tương ứng.
 
 ## Điều kiện tiên quyết
 
-1. Đọc `docs/quy-uoc-giao-dien.md` — hệ màu, chữ, bố cục, trạng thái loading/empty/error.
-2. Đọc `docs/usecase/use-case.md` — tìm use case mà màn hình này phục vụ.
+1. **BẮT BUỘC đọc `@docs/quy-uoc-giao-dien.md`** — tuân thủ tên thư mục, tiền tố class CSS `ncg-`, bảng màu, cỡ chữ, khoảng cách, 4 khối chuẩn màn quản trị, vùng chạm tối thiểu `44px`, định dạng tiền tệ (`35.000 đ`, không thập phân) và 4 trạng thái UI (`Tải`, `Trống`, `Lỗi`, `Có dữ liệu`).
+2. **BẮT BUỘC đọc `@docs/bang-ma-loi.md`** — lấy đúng câu tiếng Việt theo `Mã lỗi (CHỮ_HOA)`; **không tự chế thông báo mới, cần mã mới thì thêm vào `@docs/bang-ma-loi.md` trước**.
+3. Đọc `@docs/usecase/use-case.md` và `@docs/man-hinh.md` — tìm use case và mã màn hình `SCR-*` mà màn hình này phục vụ.
    - Nếu **chưa có** use case: dừng lại, bổ sung use case theo
      `docs/templates/mau-use-case.md` trước khi code.
-3. Đọc `docs/bang-ma-loi.md` — cách hiển thị lỗi cho người dùng.
-4. Kiểm tra `docs/kien-truc.md` để biết màn hình nằm ở tầng nào, gọi API nào.
+4. Kiểm tra `@docs/kien-truc.md` để biết màn hình nằm ở tầng nào (`src/web`), gọi REST API nào (`src/api`).
 5. Xem `references/` để lấy ví dụ màn hình đã có; xem `templates/` để lấy khung
    tệp khởi tạo.
 
@@ -33,9 +33,9 @@ hình phụ, có hoặc chưa có use case tương ứng.
 ## Danh sách kiểm tra trước khi báo xong
 
 - [ ] Có use case tương ứng trong `docs/usecase/use-case.md`
-- [ ] Đủ 4 trạng thái: loading / empty / error / có dữ liệu
-- [ ] Đúng hệ màu, chữ, khoảng cách trong `docs/quy-uoc-giao-dien.md`
-- [ ] Mã lỗi hiển thị theo `docs/bang-ma-loi.md`, không lộ chi tiết kỹ thuật
+- [ ] Đủ 4 trạng thái: Tải / Trống / Lỗi / Có dữ liệu theo `@docs/quy-uoc-giao-dien.md`
+- [ ] Đúng tiền tố CSS `ncg-`, 4 khối màn quản trị, hệ màu/chữ, vùng chạm `≥ 44px` và định dạng tiền `35.000 đ` trong `@docs/quy-uoc-giao-dien.md`
+- [ ] Mã lỗi & câu hiển thị lấy nguyên văn từ `@docs/bang-ma-loi.md` (không tự chế thông báo), không lộ chi tiết kỹ thuật
 - [ ] Có test và test xanh
 - [ ] Không có bí mật trong mã; không hardcode URL/ khoá
 - [ ] Đã cập nhật `docs/usecase/use-case.md` nếu phát sinh tình huống mới
