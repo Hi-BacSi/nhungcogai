@@ -38,6 +38,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Hoàn tất chuẩn hóa `docs/bang-ma-loi.md` (v1.1 — 25 mã, 2 phần, 4 cột, khuôn JSON phẳng `{ code, message, details }`), đồng bộ 5 tệp liên quan và nâng trùng đơn cùng SĐT trong ngày (`UC-09` E7) thành lỗi chặn hẳn `BIZ-011` (`409`).
-- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh tài liệu GĐ 3, rồi triển khai Bước 3.3a (`docs/phan-quyen.md`, `docs/api.md` và điền cột API vào `docs/man-hinh.md`).
-- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); 9 tệp GĐ 3 (gồm nhật ký & `AGENTS.md`) chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; giữ `INTEGER` VND theo ADR-001, đúng 8 UC Must và khuôn lỗi phẳng `{ code, message, details }`.
+- **Đang dừng ở đâu:** Hoàn tất `docs/phan-quyen.md` (v1.0 — 30 hàng endpoint dự kiến, 8/8 UC Must, hết mục treo) và khóa rà soát dữ liệu cũ ở `docs/database/so-do.md` (quyết định #7: không có file Excel cũ, giữ ERD 15 bảng).
+- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh GĐ 3, rồi viết `docs/api.md` và điền cột API vào `docs/man-hinh.md` (Bước 3.3a).
+- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); 4 tệp GĐ 3 chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; bám chặt 30 endpoint ở `docs/phan-quyen.md`, 25 mã lỗi phẳng `bang-ma-loi.md` v1.1 và `INTEGER` VND (ADR-001).

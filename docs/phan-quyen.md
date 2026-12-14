@@ -1,0 +1,237 @@
+# Ma trận Phân quyền — Những Cô Gái (Bản đầu v1.0)
+
+> **Nguồn sự thật về "ai được làm gì, trên dữ liệu nào"** cho đúng **8 Use Case BẢN ĐẦU (Must)**
+> theo [pham-vi.md](usecase/pham-vi.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`,
+> `UC-16`, `UC-32` — kèm log nền `UC-34` (ghi `audit_logs` ở tầng service, **không** có API
+> đọc/sửa/xóa nhật ký ở v1.0).
+>
+> Tài liệu này không định nghĩa lại luật nghiệp vụ; nó **ánh xạ** luật đã chốt ở
+> [usecase/use-case.md](usecase/use-case.md) và [usecase/nghiep-vu.md](usecase/nghiep-vu.md)
+> thành ma trận kiểm tra được ở tầng `src/api`.
+
+| | |
+|---|---|
+| **Phiên bản** | 1.0 (Bản đầu) |
+| **Cập nhật lần cuối** | 2026-12-14 |
+| **Phạm vi** | 8 UC Must + log nền `UC-34` |
+| **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [ADR 001](adr/001-chon-cong-nghe.md) |
+
+---
+
+## 1. Nguyên tắc bắt buộc
+
+1. **Một nơi kiểm quyền duy nhất:** mọi kiểm tra phân quyền chạy ở `src/api` — middleware
+   **AuthN** (xác thực phiên cookie `HttpOnly` + trạng thái khóa tài khoản) rồi **AuthZ 2 trục**
+   (`Chức vụ (Role)` × `Phạm vi chi nhánh (Branch Scope)`) **trước khi** chạm tầng service.
+   `src/web` chỉ ẩn/hiện menu cho tiện dụng, **không** quyết định quyền.
+2. **Vi phạm = `AUTH-002` (`403`):** không trả dữ liệu, dùng đúng khuôn phẳng của
+   [bang-ma-loi.md](bang-ma-loi.md) v1.1:
+
+   ```json
+   {
+     "code": "AUTH-002",
+     "message": "Không đủ quyền theo chức vụ và phạm vi chi nhánh.",
+     "details": []
+   }
+   ```
+
+   Đồng thời ghi **append-only** 1 dòng `audit_logs` với `action_type = 'AUTH_DENIED'`
+   (điền `actor_user_id`, `branch_id` nếu xác định được, `entity_type`, `entity_id`).
+3. **Multi-role = OR, phạm vi = AND:** một tài khoản kiêm nhiệm nhiều chức vụ
+   ([`user_branch_roles`](database/so-do.md#34-user_branch_roles--bảng-trung-gian-phân-quyền-2-trục-users--roles--branches))
+   được hợp nhất quyền theo phép **OR** trên từng endpoint — nhưng mỗi chức vụ chỉ có hiệu lực
+   **đúng trong phạm vi chi nhánh gắn với nó**. Ví dụ founder mang `ADMIN` (`GLOBAL`) +
+   `BRANCH_OPS` (Sài Gòn) + `SHIPPER` (Sài Gòn): thao tác mẻ nấu ở Bảo Lộc vẫn bị `AUTH-002`
+   nếu không có nhánh nào cấp quyền `BRANCH_OPS` cho Bảo Lộc.
+4. **Đúng 3 giá trị trong mọi ô của ma trận** (không thêm chú thích vào trong ô):
+
+   | Giá trị | Nghĩa kỹ thuật ở `src/api` |
+   |---|---|
+   | `Được` | Qua cổng AuthZ; không lọc thêm dòng dữ liệu nào theo chủ sở hữu |
+   | `Không (trả 403)` | Bị chặn ngay ở AuthZ → `AUTH-002` + `audit_logs.AUTH_DENIED` |
+   | `Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu)` | Qua cổng AuthZ **nhưng** service bắt buộc thêm điều kiện lọc theo `branch_id` / `assigned_shipper_user_id`; bản ghi ngoài phạm vi trả `AUTH-002` và không lộ dữ liệu |
+
+   > Ô `Chỉ bản ghi của mình …` **không** đồng nghĩa "chỉ dữ liệu mình tạo": nội dung lọc cụ thể
+   > của từng vai trò nằm ở **Mục 3**.
+
+5. **Nhật ký thao tác nhạy cảm (`UC-34`)** luôn ghi nền ở tầng service cho: đổi giá bán/giá vốn/cấu
+   hình combo (`UC-02`), hủy đơn đã thu tiền (`UC-09`), ghi đè freeship (`UC-09`), xuất/nhập hoàn
+   kho FEFO (`UC-14`), truy cập bị từ chối (`AUTH-002`). Bảng `audit_logs` là **append-only**
+   (`CHECK (deleted_at IS NULL)`) — không endpoint nào ở v1.0 được đọc/sửa/xóa.
+
+---
+
+## 2. Ma trận phân quyền 2 chiều (8 UC Must × 5 chức vụ)
+
+> 5 chức vụ lấy nguyên văn từ [nghiep-vu.md Mục 1.0](usecase/nghiep-vu.md): **Chủ shop (Admin)**,
+> **Sale & CSKH**, **Vận hành chi nhánh (Bếp & Kho)**, **Giao hàng (Shipper nội bộ)**, **Kế toán**.
+> Cột **Chức năng / Endpoint dự kiến** là hợp đồng dự kiến — chi tiết payload/response sẽ chốt ở
+> `docs/api.md` (Bước 3.3a), **không** đổi quyền đã chốt tại đây.
+
+### 2.1 `UC-01` — Đăng nhập & phiên làm việc
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-01` | Đăng nhập (`POST /api/auth/login`) | Được | Được | Được | Được | Được |
+| `UC-01` | Đăng xuất (`POST /api/auth/logout`) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-01` | Xem phiên & bộ quyền hiện tại (`GET /api/auth/me`) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-01` | Lấy danh sách chi nhánh được phép (`GET /api/branches`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
+
+### 2.2 `UC-02` — Sản phẩm & Combo
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-02` | Xem danh mục sản phẩm & combo (`GET /api/products` — `SCR-02`) | Được | Được | Không (trả 403) | Không (trả 403) | Được |
+| `UC-02` | Danh sách SP rút gọn cho ô chọn (`GET /api/products/options` — chỉ `id`, `name`, `shelf_life_days`) | Được | Được | Được | Không (trả 403) | Được |
+| `UC-02` | Tạo sản phẩm (`POST /api/products`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-02` | Cập nhật sản phẩm / giá bán / giá vốn (`PATCH /api/products/:id`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-02` | Đổi trạng thái Đang bán / Ngưng bán (`PATCH /api/products/:id/status`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-02` | Tạo cấu hình combo (`POST /api/products/:id/combos`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-02` | Cập nhật cấu hình combo (`PATCH /api/combos/:id`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
+### 2.3 `UC-04` & `UC-06` — Mẻ nấu, Tồn kho tủ lạnh FEFO
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-04` | Xem lịch sử mẻ nấu (`GET /api/batches` — `SCR-03`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
+| `UC-04` | Ghi nhận mẻ nấu & nhập lô (`POST /api/batches`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
+| `UC-06` | Xem tồn kho tủ lạnh theo lô FEFO (`GET /api/inventory/batches` — `SCR-04`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
+
+### 2.4 `UC-09` — Tạo, cập nhật, hủy đơn hàng
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-09` | Xem danh sách đơn hàng (`GET /api/orders` — `SCR-05`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
+| `UC-09` | Xem chi tiết đơn hàng (`GET /api/orders/:id` — `SCR-07`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
+| `UC-09` | Tạo đơn hàng mới (`POST /api/orders` — `SCR-06`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-09` | Cập nhật đơn hàng chưa khóa (`PATCH /api/orders/:id`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-09` | Duyệt ghi đè Freeship đơn đầu (`POST /api/orders/:id/override-freeship`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-09` | Hủy đơn chưa thu tiền (`POST /api/orders/:id/cancel` khi `payment_status = 'UNPAID'`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-09` | Hủy đơn đã thu tiền (`POST /api/orders/:id/cancel` khi `payment_status = 'PAID'`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
+### 2.5 `UC-14` — Soạn & giao đơn hàng
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-14` | Nhận soạn đơn, chống soạn trùng (`POST /api/orders/:id/claim-prep`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
+| `UC-14` | Xuất kho FEFO → Sẵn sàng giao & phân công Shipper (`POST /api/orders/:id/allocate-fefo`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
+| `UC-14` | Xem danh sách đơn giao & chờ thu tiền (`GET /api/deliveries` — `SCR-08`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
+| `UC-14` | Bắt đầu giao (`POST /api/orders/:id/start-delivery`) | Được | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) |
+| `UC-14` | Báo giao thất bại (`POST /api/orders/:id/delivery-failed`) | Được | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) |
+| `UC-14` | Xác nhận nhập hoàn hàng lại tủ (`POST /api/orders/:id/restock` — `RETURN_RESTOCK`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
+
+### 2.6 `UC-16` — Thu tiền đơn hàng
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-16` | Xác nhận thu tiền & Hoàn tất đơn (`POST /api/orders/:id/payments`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) |
+
+### 2.7 `UC-32` — Báo cáo lãi lỗ
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-32` | Xem báo cáo lãi lỗ Sài Gòn / Bảo Lộc / Tổng (`GET /api/reports/pnl` — `SCR-09`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Được |
+| `UC-32` | Xuất báo cáo lãi lỗ CSV/PDF (`GET /api/reports/pnl/export`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Được |
+
+---
+
+## 3. Chi tiết kiểm phạm vi dữ liệu (row-level) & lọc trường nhạy cảm (field-level)
+
+> Mỗi ô `Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu)` ở Mục 2 được hiện thực **đúng một**
+> quy tắc dưới đây. Thiếu điều kiện lọc = lỗi bảo mật (rò rỉ chéo chi nhánh / chéo shipper).
+
+### 3.1 Chủ shop (Admin)
+
+- Phạm vi bắt buộc `scope_type = 'GLOBAL'` (`roles.is_global_scope_required = true`); mọi endpoint
+  đọc/ghi đều `Được`, gộp cả hai chi nhánh hoặc lọc tách theo `branch_id` (`SCR-04`, `SCR-09`).
+- Duy nhất được **hủy đơn đã thu tiền** (`UC-09` E9) và **duyệt ghi đè freeship** (`UC-09` E10) —
+  cả hai bắt buộc nhập lý do (`BIZ-010` khi thiếu) và ghi `audit_logs`.
+- Trên `POST /api/auth/logout`, `GET /api/auth/me`: luôn lọc `user_sessions.user_id = req.user.id`.
+
+### 3.2 Sale & CSKH
+
+- **Đơn hàng (`UC-09`)** — theo xác nhận của Chủ dự án ngày 2026-12-14: được **xem/sửa/hủy mọi đơn
+  thuộc chi nhánh được gán**, không giới hạn "đơn mình tạo". Điều kiện bắt buộc:
+  `orders.branch_id ∈ { chi nhánh mà tài khoản có chức vụ SALE_CSKH }` (hoặc mọi chi nhánh khi
+  `scope_type = 'GLOBAL'`). Tạo đơn cho chi nhánh ngoài phạm vi → `AUTH-002` (`UC-09` E12).
+- Vẫn bị chặn **hủy đơn đã thu tiền** (`UC-09` E9) và **ghi đè freeship** (`UC-09` E10) — hai thao tác
+  này chỉ `Admin`.
+- **Tồn kho (`UC-06`)** — chỉ thấy `Tồn khả dụng để bán` và số hộp; ẩn `ingredient_cost_vnd`,
+  `unit_ref_cost_vnd`, `unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`.
+- **Sản phẩm (`UC-02`)** — chỉ thấy `unit_sale_price_vnd`; **ẩn** `unit_ref_cost_vnd` ở
+  `GET /api/products` (khớp `UC-02` TC-08).
+- Trên `GET /api/branches`: chỉ trả chi nhánh thuộc phạm vi chức vụ (`AUTH-002` nếu truyền
+  `branchId` ngoài phạm vi).
+
+### 3.3 Vận hành chi nhánh (Bếp & Kho)
+
+- **Bắt buộc đúng 1 chi nhánh** (`roles.is_single_branch_required = true`, `scope_type = 'BRANCH'`).
+  Mọi endpoint `batches`, `inventory`, `orders`, `deliveries`, `payments`, `restock` phải lọc
+  `branch_id = <chi nhánh của chức vụ>`; truyền `branchId` khác → `AUTH-002`.
+  `UC-04` bỏ qua `branch_id` trong payload và **lấy từ phiên** (`UC-04` E6/TC-25).
+- **`UC-06`**: xem đầy đủ lô và giá vốn **của đúng chi nhánh mình**; không chỉnh sửa số lượng tồn
+  trực tiếp (`E3`).
+- **`UC-09` / `UC-14`**: xem đơn `Chờ soạn` / `Chờ mẻ mới` / `Sẵn sàng giao` của chi nhánh mình và
+  nhận soạn; **không** tạo/sửa/hủy đơn (`E12`).
+- **Bảo vệ dữ liệu cá nhân khách (theo [yeu-cau.md](yeu-cau.md) Q4):** ở `GET /api/orders` và
+  `GET /api/orders/:id`, **che** `customer_phone_snapshot` và `delivery_address_snapshot` — chỉ mở
+  đầy đủ khi tài khoản đó **kiêm thêm** `ADMIN`, `SALE_CSKH` hoặc `SHIPPER` (hợp nhất quyền OR, Mục
+  1 điều 3).
+- **`GET /api/deliveries` & `POST /api/orders/:id/payments`**: chỉ áp dụng đơn
+  `delivery_method = 'SELF_PICKUP'` của chi nhánh mình; đơn `INTERNAL_BIKE` → `AUTH-002`
+  (`UC-14` E9 / TC-61). Không kiêm `SHIPPER` thì **không** được chuyển `Đang giao`/`Hoàn tất`.
+- **`POST /api/orders/:id/restock`** (xác nhận ngày 2026-12-14): chỉ với đơn `DELIVERY_FAILED` thuộc
+  chi nhánh mình, sau khi kiểm hàng **còn nguyên và còn hạn**; ghi `batch_allocations` dòng
+  `allocation_type = 'RETURN_RESTOCK'` + `audit_logs.INVENTORY_RETURNED`. `SHIPPER` chỉ được báo
+  `Giao thất bại`, **không** tự cộng lại tồn.
+
+### 3.4 Giao hàng (Shipper nội bộ)
+
+- Mọi endpoint đơn/giao/thu tiền bắt buộc **hai** điều kiện:
+  `orders.assigned_shipper_user_id = req.user.id` **và** `orders.branch_id` thuộc phạm vi chức vụ.
+  Đơn người khác → `AUTH-002` và **không** trả tên/SĐT/địa chỉ khách (`UC-14` TC-58).
+- Không thấy `SCR-05` danh sách đơn chung (`GET /api/orders` → `AUTH-002`); chỉ dùng `SCR-08`
+  (`GET /api/deliveries`).
+- Được **báo giao thất bại** (`POST /api/orders/:id/delivery-failed`) nhưng **không** được cộng
+  hoàn tủ — chuyển về Bếp/Admin xác nhận (`3.3`).
+
+### 3.5 Kế toán
+
+- Phạm vi `GLOBAL`, **chỉ đọc**: mọi thao tác ghi/sửa/xóa (kể cả `Sửa số liệu báo cáo`, `UC-32` E5)
+  trả `AUTH-002` và số liệu không đổi.
+- Được xem **đầy đủ giá vốn** (`products.unit_ref_cost_vnd`, `production_batches.ingredient_cost_vnd`,
+  `production_batches.unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`) để đối soát.
+- `GET /api/orders/:id` (**chi tiết đơn**) — **đã chốt ngày 2026-12-14: `Được`**. Kế toán được xem
+  chi tiết từng đơn (kể cả `customer_phone_snapshot` / `delivery_address_snapshot`) để đối soát số
+  liệu [UC-32](usecase/use-case.md) với từng đơn thật; vẫn **chỉ đọc**, mọi thao tác ghi trả
+  `AUTH-002`.
+
+### 3.6 Bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)
+
+- Bản đầu **giữ nguyên ERD 15 bảng** của [database/so-do.md](database/so-do.md) (xác nhận
+  2026-12-14). Ba trường tùy chọn đã nêu ở [yeu-cau.md](yeu-cau.md) Q4 — `email` khách, `ngày sinh`
+  khách, `ảnh chụp chuyển khoản` — **chưa** bổ sung ở v1.0, chuyển sang **Bản sau** cùng lúc với
+  `UC-34` màn hình tra cứu và `UC-07` hao hụt.
+- Quyền xóa dữ liệu theo "Cách A" (`Khách đã ẩn danh`, giữ số tiền để không lệch báo cáo) **chưa** có
+  endpoint ở v1.0; khi thêm, phải bổ sung hàng vào ma trận này (chỉ `ADMIN`, ghi `audit_logs`).
+
+---
+
+## 4. Kiểm tra chéo
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
+| Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
+| Không rò rỉ UC Bản sau (`UC-07`, `UC-12`, `UC-18`, `UC-19..26`, `UC-29..31`, `UC-33`, `UC-34` màn hình) | Không có hàng nào |
+| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 6 dòng menu; `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
+| Khớp bảng mã lỗi v1.1 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006` |
+
+---
+
+## 5. Lịch sử thay đổi
+
+| Ngày | Thay đổi | ADR liên quan |
+|---|---|---|
+| 2026-12-14 | Ban hành v1.0: ma trận 8 UC Must × 5 chức vụ (30 hàng endpoint dự kiến), quy tắc row-level/field-level, chốt Sale xử lý mọi đơn trong phạm vi chi nhánh, chỉ Bếp/Admin được hoàn tủ, giữ ERD 15 bảng cho Bản đầu | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Chốt `Kế toán` = `Được` với `GET /api/orders/:id` (chi tiết đơn, gồm SĐT khách) để đối soát từng đơn; Mục 3.5 không còn mục treo trước khi viết `docs/api.md` | [ADR 001](adr/001-chon-cong-nghe.md) |

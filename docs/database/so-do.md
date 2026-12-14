@@ -476,6 +476,7 @@ erDiagram
 | 4 | Số lần thu tiền / đơn (`UC-16`) | **Khóa 1 đơn = 1 bản ghi thu tiền** | Đã chốt | Giữ `uq_order_payments_order_id_active` để chống double-tap khi mạng 4G/5G yếu |
 | 5 | Trạng thái hạn dùng lô (`UC-06`) | **Tính động theo `expires_at` + ngưỡng theo sản phẩm (5B)** | Đã chốt | Dùng `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`) |
 | 6 | Công thức Báo cáo Lãi Lỗ `UC-32` (`SCR-09`) | **Hiển thị song song cả hai (6C)** | Đã chốt | **Lợi nhuận ròng** = `Doanh thu thực thu − Giá vốn lô thực xuất (batch_allocations, gồm hộp tặng)`; hiển thị thêm 2 dòng tham khảo: **Tổng chi nguyên liệu đã chi trong kỳ** (`production_batches.ingredient_cost_vnd`) và **Giá trị hàng đang tồn tủ lạnh** |
+| 7 | Dữ liệu cũ & ánh xạ ERD | **Không có file Excel/sổ sách cũ → giữ nguyên 15 bảng** | Đã chốt | Chủ dự án xác nhận ngày 2026-12-14: trước đây chỉ ghi tay qua Zalo/Telegram và giấy note, **không** có bảng tính cũ để nhập liệu. Kết quả: **0 cột thiếu**, không bổ sung bảng/cột nào cho Bản đầu v1.0; 3 trường tùy chọn ở `yeu-cau.md` Q4 (`email` khách, `ngày sinh` khách, `ảnh chụp chuyển khoản`) vẫn hoãn sang Bản sau |
 
 ---
 
@@ -486,3 +487,4 @@ erDiagram
 | 2026-12-13 | Thiết kế CSDL đầy đủ 15 bảng cho 8 UC BẢN ĐẦU + log nền `UC-34` | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-13 | Chốt đủ 6 quyết định thiết kế (thêm `products.expiring_soon_days` — 5B và chốt công thức song song `6C` cho `UC-32`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-13 | Cập nhật theo kết quả rà soát: loại bỏ trùng sự thật ở `order_payments.branch_id` & `orders.care_owner_user_id`; đổi `VARCHAR` → `TEXT + CHECK`, `cooked_at` → `cooked_date (DATE)`; bổ sung `UNIQUE`/`CHECK` và tinh gọn index theo truy vấn đọc thật | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Khóa rà soát dữ liệu cũ: xác nhận không có file Excel/sổ sách cũ (chỉ ghi tay Zalo/Telegram + giấy note) → **không thêm bảng/cột**, giữ nguyên ERD 15 bảng cho Bản đầu v1.0 (xem Mục 6, quyết định #7) | [ADR 001](../adr/001-chon-cong-nghe.md) |
