@@ -340,7 +340,7 @@
   - **E4 (Tại bước 3 — Đủ hộp bán nhưng thiếu hộp tặng kèm):** Ví dụ khách mua combo 10 (cần 11 hộp gồm 1 hộp tặng) mà tủ chỉ còn 10 hộp → hệ thống trả `Không đủ hàng` và đề xuất chuyển sang `Hẹn giao ngày sau`.
   - **E5 (Tại bước 3 — Kho có đủ hộp nhưng một phần đã quá hạn 9 ngày):** Hệ thống chỉ đếm số hộp còn hạn; nếu số hộp còn hạn không đủ thì trả `Không đủ hàng`.
   - **E6 (Tại bước 5 — Bỏ trống ngày hẹn giao hoặc chọn ngày trong quá khứ):** Hệ thống chặn lưu đơn và yêu cầu chọn ngày hẹn giao từ hôm nay trở đi.
-  - **E7 (Tại bước 6 — Trùng đơn: cùng SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh):** Hệ thống hiển thị cảnh báo nghi ngờ trùng đơn và yêu cầu xác nhận trước khi lưu.
+  - **E7 (Tại bước 6 — Trùng đơn: cùng SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh):** Hệ thống chặn lưu đơn mới kèm mã `BIZ-011` (`409`), không tạo đơn trùng và hướng dẫn kiểm tra hoặc gộp vào đơn đang `Chờ soạn` hiện có.
   - **E8 (Tại bước 6 — Sửa hoặc hủy đơn đã `Hoàn tất`):** Hệ thống khóa không cho sửa/xóa thẳng đơn đã giao và thu tiền nhằm bảo toàn sổ quỹ và tồn kho; mọi điều chỉnh phải làm bằng bút toán điều chỉnh.
   - **E9 (Tại bước 6 — Hủy đơn đã thu tiền bởi chức vụ không phải `Chủ shop (Admin)`):** `Sale & CSKH` cố hủy đơn đã thanh toán → hệ thống từ chối kèm mã `AUTH-002` và hướng dẫn chuyển cho `Chủ shop (Admin)`; khi `Chủ shop (Admin)` hủy thành công, hệ thống bắt buộc nhập lý do và tự động ghi vào nhật ký thao tác nhạy cảm (`UC-34`).
   - **E10 (Tại bước 4 — Khách cũ xin ghi đè `Freeship đơn đầu`):** Hệ thống cảnh báo SĐT này đã có đơn hoàn tất trước đó; chỉ `Chủ shop (Admin)` được duyệt ghi đè, bắt buộc nhập lý do ưu đãi và mọi lần ghi đè đều ghi vào nhật ký thao tác nhạy cảm.
@@ -348,7 +348,7 @@
   - **E12 (Tại bước 1–6 — Chức vụ hoặc phạm vi không hợp lệ):** `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)` hoặc `Kế toán` cố tạo/sửa đơn → hệ thống từ chối kèm mã `AUTH-002`; `Sale & CSKH` cố tạo đơn cho chi nhánh ngoài phạm vi được gán → cùng mã `AUTH-002`.
 - **Tiêu chí chấp nhận:**
   - **TC-39:** Khi `Sale & CSKH` tạo đơn 1 combo 10 hộp tại Sài Gòn với đủ tên, SĐT, địa chỉ, giờ giao và kho còn đủ 11 hộp thì đơn được lưu ở trạng thái `Chờ soạn` với `Hộp tính tiền: 10`, `Hộp tặng kèm: 1`, `Tổng số hộp thực xuất: 11` và tổng tiền 90.000 VND.
-  - **TC-40:** Khi `Sale & CSKH` tạo đơn thứ hai cho cùng một SĐT trong cùng ngày tại Sài Gòn trong lúc đơn đầu đang `Chờ soạn` thì hệ thống hiển thị cảnh báo nghi ngờ trùng đơn và chỉ lưu khi người tạo bấm xác nhận.
+  - **TC-40:** Khi `Sale & CSKH` tạo đơn thứ hai cho cùng một SĐT trong cùng ngày tại Sài Gòn trong lúc đơn đầu đang `Chờ soạn` thì hệ thống chặn lưu đơn mới kèm mã `BIZ-011` và hướng dẫn kiểm tra hoặc gộp vào đơn hiện có.
   - **TC-41:** Khi `Sale & CSKH` cố hủy một đơn đã ở trạng thái `Đã thanh toán` thì hệ thống hiển thị thông báo không đủ quyền kèm mã `AUTH-002` và đơn giữ nguyên; khi `Chủ shop (Admin)` hủy đơn đó kèm lý do thì đơn chuyển `Đã hủy` và nhật ký có thêm 1 dòng ghi rõ người hủy, thời điểm và lý do.
   - **TC-42:** Khi tủ lạnh Sài Gòn còn 12 hộp còn hạn và Bảo Lộc còn 50 hộp, nếu tạo đơn 20 hộp tại Sài Gòn thì hệ thống báo `Không đủ hàng` kèm `còn 12 hộp` và không cộng dồn tồn kho của Bảo Lộc.
   - **TC-43:** Khi tủ lạnh Sài Gòn còn đúng 10 hộp và khách đặt combo 10 hộp (tặng 1 hộp, tổng cần 11 hộp) thì hệ thống báo `Không đủ hàng` và hiển thị tùy chọn `Hẹn giao ngày sau`.

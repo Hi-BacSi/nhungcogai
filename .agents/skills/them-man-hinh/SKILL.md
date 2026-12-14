@@ -13,7 +13,7 @@ hình phụ, có hoặc chưa có use case tương ứng.
 ## Điều kiện tiên quyết
 
 1. **BẮT BUỘC đọc `@docs/quy-uoc-giao-dien.md`** — tuân thủ tên thư mục, tiền tố class CSS `ncg-`, bảng màu, cỡ chữ, khoảng cách, 4 khối chuẩn màn quản trị, vùng chạm tối thiểu `44px`, định dạng tiền tệ (`35.000 đ`, không thập phân) và 4 trạng thái UI (`Tải`, `Trống`, `Lỗi`, `Có dữ liệu`).
-2. **BẮT BUỘC đọc `@docs/bang-ma-loi.md`** — lấy đúng câu tiếng Việt theo `Mã lỗi (CHỮ_HOA)`; **không tự chế thông báo mới, cần mã mới thì thêm vào `@docs/bang-ma-loi.md` trước**.
+2. **BẮT BUỘC đọc `@docs/bang-ma-loi.md`** — lấy đúng câu tiếng Việt theo cột `Mã lỗi`; **không tự chế thông báo mới, cần mã mới thì thêm vào `@docs/bang-ma-loi.md` trước**.
 3. Đọc `@docs/usecase/use-case.md` và `@docs/man-hinh.md` — tìm use case và mã màn hình `SCR-*` mà màn hình này phục vụ.
    - Nếu **chưa có** use case: dừng lại, bổ sung use case theo
      `docs/templates/mau-use-case.md` trước khi code.

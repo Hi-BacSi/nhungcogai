@@ -187,9 +187,11 @@ Thứ tự xử lý cố định cho **mọi** endpoint nghiệp vụ:
    dữ liệu** (khớp TC-03, TC-62, TC-67).
 4. **Validate payload:** trường bắt buộc, định dạng SĐT (`UC-09` E2), số lượng > 0
    (`UC-04` E2), tiền là **số nguyên VND** (không nhận số thực), `from <= to` cho kỳ báo
-   cáo (`UC-32` E2), ngày nấu không ở tương lai. Sai → `422 VAL-001` kèm `details[].field`.
+   cáo (`UC-32` E2), ngày nấu không ở tương lai. Sai → `422 VAL-001`..`VAL-005` (theo cột mã lỗi
+   trong [bang-ma-loi.md](bang-ma-loi.md)) kèm `details[].field`.
 5. **Chuẩn hóa lỗi:** mọi lỗi trả về đúng hình dạng trong [bang-ma-loi.md](bang-ma-loi.md)
-   — `{ error: { code, message, details, traceId } }`, không lộ SQL/stack trace.
+   — `{ code, message, details }` (dạng phẳng, không bọc lớp `error`); `traceId` chỉ ghi nhật ký
+   hệ thống và có thể gửi kèm qua header `X-Trace-Id`, không lộ SQL/stack trace.
 6. **Chuyển tiếp service:** route **không** chứa truy vấn SQL và **không** chứa luật
    nghiệp vụ; chỉ gọi service tương ứng với `req.user` đã kiểm quyền.
 

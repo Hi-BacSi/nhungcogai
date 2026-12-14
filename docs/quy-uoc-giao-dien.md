@@ -62,11 +62,8 @@
 - Font hệ thống: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`.
 - Số tiền & số lượng dùng `font-variant-numeric: tabular-nums` để thẳng cột khi đối chiếu.
 
-### Logo & Font thương hiệu
+### Font thương hiệu (tên thương hiệu cạnh logo)
 
-- **Tệp logo chuẩn:** bản Giai đoạn 3 lưu tại `docs/wireframe/logo.jpg`; khi dựng `src/web` (Giai đoạn 4) đặt tại `src/web/public/logo.jpg` và tham chiếu bằng `/logo.jpg`.
-- **Hiển thị logo:** khung tròn (`border-radius: 50%` / `rounded-full`), `object-fit: cover`, viền mảnh `1px solid var(--color-border)`, nền dự phòng `--sc-cream`. Kích thước chuẩn: **`36px–40px`** ở Header/Sidebar cạnh tên thương hiệu, **`56px–64px`** ở màn đăng nhập `SCR-01`.
-- **Bố cục:** logo nằm **bên trái** tên thương hiệu, khoảng cách `10px` (Sidebar) / `12px` (màn đăng nhập); nhóm logo + tên dùng `display: flex; align-items: center`, không để tên xuống dòng cạnh logo.
 - **Font family:** `--font-script: "Corinthia", "Corinthia Fallback", cursive`.
   - Ở Giai đoạn 4 (`src/web`), nạp bằng `next/font/google` với `subsets: ["vietnamese", "latin"]`, `weight: ["400", "700"]`, class dùng chung `font-script`.
 - **Nội dung:** viết dạng Title Case **`Những Cô Gái`** — **không** viết in hoa toàn bộ; có thể kèm dòng phụ `SỮA CHUA NẾP CẨM THỦ CÔNG` bên dưới.
@@ -114,7 +111,7 @@ Mỗi màn quản trị gồm đúng **4 thành phần**:
 | **1. Đang tải (`Loading`)** | `ncg-loading` | Khung xương (skeleton) hoặc chỉ báo đang tải có chữ mô tả ngắn, giữ ổn định bố cục (không nháy trắng), khóa nút gửi khi đang submit để tránh gửi đúp. |
 | **2. Có dữ liệu (`Success`)** | `ncg-data` | Hiển thị đúng dữ liệu thuộc phạm vi chi nhánh và chức vụ (ẩn cột giá vốn với `Sale & CSKH`, ẩn SĐT/địa chỉ đầy đủ khi bếp chưa cần, ẩn số liệu khi bị `AUTH-002`). |
 | **3. Rỗng (`Empty`)** | `ncg-empty` | Thông điệp rõ ràng (vd: `"Tủ lạnh chưa có lô nào"`) kèm tối đa 1 nút gợi ý bước tiếp theo (nếu vai trò có quyền tạo). |
-| **4. Lỗi (`Error`)** | `ncg-error` | Câu tiếng Việt lấy đúng từ [bang-ma-loi.md](bang-ma-loi.md) (kèm mã lỗi như `AUTH-002` và `traceId` nếu lỗi hệ thống) + nút `Thử lại`. **Cấm dùng `alert()` hay tự chế câu lỗi**, không lộ stack trace. Lỗi nhập form gắn ngay dưới từng ô nhập. |
+| **4. Lỗi (`Error`)** | `ncg-error` | Câu tiếng Việt lấy đúng từ [bang-ma-loi.md](bang-ma-loi.md) (kèm mã lỗi như `AUTH-002`; `traceId` chỉ ghi nhật ký hệ thống và gửi kèm qua header `X-Trace-Id`, không hiển thị trên UI) + nút `Thử lại`. **Cấm dùng `alert()` hay tự chế câu lỗi**, không lộ stack trace. Lỗi nhập form gắn ngay dưới từng ô nhập. |
 
 ---
 

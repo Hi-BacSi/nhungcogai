@@ -38,6 +38,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Hoàn thiện GĐ 3 phần giao diện & nhận diện: chuẩn hóa `docs/quy-uoc-giao-dien.md` (v1.1, đủ 5 mục), thêm `docs/wireframe/logo.jpg` và gắn logo tròn + font `Corinthia` vào `docs/wireframe/index.html` (cùng `docs/database/so-do.md` 15 bảng, `docs/bang-ma-loi.md` đã chốt trước đó).
+- **Đang dừng ở đâu:** Hoàn tất chuẩn hóa `docs/bang-ma-loi.md` (v1.1 — 25 mã, 2 phần, 4 cột, khuôn JSON phẳng `{ code, message, details }`), đồng bộ 5 tệp liên quan và nâng trùng đơn cùng SĐT trong ngày (`UC-09` E7) thành lỗi chặn hẳn `BIZ-011` (`409`).
 - **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh tài liệu GĐ 3, rồi triển khai Bước 3.3a (`docs/phan-quyen.md`, `docs/api.md` và điền cột API vào `docs/man-hinh.md`).
-- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); 3 tệp giao diện/wireframe chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; giữ `INTEGER` VND theo ADR-001 và đúng 8 UC Must.
+- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); 9 tệp GĐ 3 (gồm nhật ký & `AGENTS.md`) chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; giữ `INTEGER` VND theo ADR-001, đúng 8 UC Must và khuôn lỗi phẳng `{ code, message, details }`.

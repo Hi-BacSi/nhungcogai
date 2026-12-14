@@ -1529,7 +1529,7 @@
                   <input id="ordCare" type="text" value="${esc(draftOrder.ownerCare)}" />
                 </div>
               </div>
-              ${dupOrder ? `<div class="alert alert-warn">Cảnh báo nghi ngờ trùng đơn: SĐT này đang có đơn <strong>${esc(dupOrder.id)}</strong> ở trạng thái <code>Chờ soạn</code> hôm nay.</div>` : ""}
+              ${dupOrder ? `<div class="alert alert-danger">[BIZ-011] Số điện thoại này đã có đơn <strong>${esc(dupOrder.id)}</strong> đang chờ soạn trong hôm nay tại chi nhánh. Vui lòng kiểm tra hoặc gộp vào đơn hiện có.</div>` : ""}
             </div>
 
             <div class="card">
@@ -2024,7 +2024,7 @@
               const p = db.products.find((x) => x.id === id);
               if (hasOpen) {
                 p.status = "Ngưng bán";
-                toast("[BIZ-001] Sản phẩm đang có đơn Chờ soạn → Không thể xóa, đã chuyển Ngưng bán.");
+                toast("[BIZ-002] Sản phẩm đang có đơn Chờ soạn → Không thể xóa, đã chuyển Ngưng bán.");
                 render();
               }
             });
@@ -2079,15 +2079,15 @@
               const c = Number(cookCost.value);
               let bad = false;
               if (!d || d > TODAY) {
-                document.getElementById("cookDateErr").textContent = "[VAL-001] Ngày nấu không được trống hoặc ở tương lai.";
+                document.getElementById("cookDateErr").textContent = "[VAL-004] Ngày nấu không được trống hoặc ở tương lai.";
                 bad = true;
               }
               if (!q || q <= 0) {
-                document.getElementById("cookQtyErr").textContent = "[VAL-001] Số hộp thành phẩm phải lớn hơn 0.";
+                document.getElementById("cookQtyErr").textContent = "[VAL-003] Số hộp thành phẩm phải lớn hơn 0.";
                 bad = true;
               }
               if (!c || c <= 0) {
-                document.getElementById("cookCostErr").textContent = "[VAL-001] Bắt buộc nhập chi phí nguyên liệu (> 0 đ).";
+                document.getElementById("cookCostErr").textContent = "[VAL-003] Bắt buộc nhập chi phí nguyên liệu (> 0 đ).";
                 bad = true;
               }
               if (bad) return;
@@ -2254,7 +2254,7 @@
               bad = true;
             }
             if (!/^0\d{9}$/.test(draftOrder.phone.trim())) {
-              document.getElementById("ordPhoneErr").textContent = "[VAL-001] SĐT không đúng định dạng 10 số (bắt đầu bằng 0).";
+              document.getElementById("ordPhoneErr").textContent = "[VAL-002] SĐT không đúng định dạng 10 số (bắt đầu bằng 0).";
               bad = true;
             }
             if (draftOrder.deliveryMethod === "Nhân viên đi xe máy giao" && !draftOrder.address.trim()) {
@@ -2262,10 +2262,24 @@
               bad = true;
             }
             if (draftOrder.items.some((x) => !x.qty || x.qty <= 0)) {
-              document.getElementById("ordItemsErr").textContent = "[VAL-001] Số lượng từng dòng phải > 0.";
+              document.getElementById("ordItemsErr").textContent = "[VAL-003] Số lượng từng dòng phải > 0.";
               bad = true;
             }
             if (bad) return;
+
+            const dupSave = db.orders.find(
+              (o) =>
+                o.id !== editingOrderId &&
+                o.phone === draftOrder.phone.trim() &&
+                o.status === "Chờ soạn" &&
+                o.branchId === draftOrder.branchId
+            );
+            if (dupSave) {
+              toast(
+                `[BIZ-011] Số điện thoại này đã có đơn ${dupSave.id} đang chờ soạn trong hôm nay tại chi nhánh. Vui lòng kiểm tra hoặc gộp vào đơn hiện có.`
+              );
+              return;
+            }
 
             const builtItems = draftOrder.items.map((it) => {
               const c = db.combos.find((x) => x.id === it.comboId);
@@ -2283,11 +2297,11 @@
             const avail = getAvailableStock(draftOrder.branchId);
             const enough = totalBoxes <= avail;
             if (!enough && !draftOrder.waitNextBatch) {
-              toast(`[BIZ-001] Không đủ tồn khả dụng (${avail} hộp). Hãy chọn "Hẹn giao ngày sau".`);
+              toast(`[BIZ-004] Không đủ tồn khả dụng (${avail} hộp). Hãy chọn "Hẹn giao ngày sau".`);
               return;
             }
             if (!enough && (!draftOrder.scheduledDate || draftOrder.scheduledDate < TODAY)) {
-              if (schErr) schErr.textContent = "[VAL-001] Ngày hẹn giao phải từ hôm nay trở đi.";
+              if (schErr) schErr.textContent = "[VAL-004] Ngày hẹn giao phải từ hôm nay trở đi.";
               return;
             }
 
@@ -2363,7 +2377,7 @@
               document.getElementById("confirmCancelBtn").addEventListener("click", () => {
                 const reason = document.getElementById("cancelReason").value.trim();
                 if (!reason) {
-                  document.getElementById("cancelReasonErr").textContent = "[VAL-001] Vui lòng nhập lý do hủy.";
+                  document.getElementById("cancelReasonErr").textContent = "[BIZ-010] Vui lòng nhập lý do hủy.";
                   return;
                 }
                 o.status = "Đã hủy";
@@ -2378,7 +2392,7 @@
           if (simBtn && o) {
             simBtn.addEventListener("click", () => {
               o.pickerName = "Founder khác (đang giữ đơn)";
-              toast("[BIZ-001] Đang được người khác nhận soạn trước — nút nhận soạn đã bị khóa!");
+              toast("[BIZ-006] Đang được người khác nhận soạn trước — nút nhận soạn đã bị khóa!");
               render();
             });
           }
@@ -2386,7 +2400,7 @@
           if (claimBtn && o) {
             claimBtn.addEventListener("click", () => {
               if (o.pickerName) {
-                toast(`[BIZ-001] Đơn đang được ${o.pickerName} soạn.`);
+                toast(`[BIZ-006] Đơn đang được ${o.pickerName} soạn.`);
                 return;
               }
               o.pickerName = currentUser.name;
@@ -2400,7 +2414,7 @@
               const totalBoxes = o.items.reduce((s, it) => s + it.totalBoxes, 0);
               const fefo = suggestFEFOPlan(o.branchId, totalBoxes);
               if (fefo.missing > 0) {
-                toast("[BIZ-001] Tồn kho khả dụng vừa thay đổi, không đủ xuất FEFO!");
+                toast("[BIZ-005] Tồn kho khả dụng vừa thay đổi, không đủ xuất FEFO!");
                 return;
               }
               for (const step of fefo.plan) {
@@ -2459,7 +2473,7 @@
                 return;
               }
               if (isNaN(amt) || amt < 0) {
-                toast("[VAL-001] Số tiền thực thu phải ≥ 0 đ.");
+                toast("[VAL-003] Số tiền thực thu phải ≥ 0 đ.");
                 return;
               }
               o.paymentMethod = method;
@@ -2488,7 +2502,7 @@
             const f = document.getElementById("repFrom").value;
             const t = document.getElementById("repTo").value;
             if (!f || !t || f > t) {
-              reportErrorMsg = "[VAL-001] Khoảng ngày không hợp lệ (Từ ngày phải nhỏ hơn hoặc bằng Đến ngày).";
+              reportErrorMsg = "[VAL-005] Khoảng ngày không hợp lệ (Từ ngày phải nhỏ hơn hoặc bằng Đến ngày).";
               render();
               return;
             }
