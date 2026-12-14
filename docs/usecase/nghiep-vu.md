@@ -1,10 +1,15 @@
 # Hồ sơ nghiệp vụ: Những Cô Gái
 
 > **Nguồn duy nhất:** [bien-ban-phong-van.md](bien-ban-phong-van.md) — Buổi #01, Buổi #02,
+> phần "Chi tiết đã chốt sau buổi #02", phần "Bổ sung số liệu sau hồ sơ nghiệp vụ",
+> phần "Điều chỉnh mô hình phân quyền theo chức vụ — 2026-12-12" và phần
+> **"Bổ sung nghiệp vụ Thẻ tích điểm — 2026-12-14"** (phần phân quyền **thay thế** quy tắc
+> phân quyền cũ của Buổi #02 Câu 5; các nội dung khác giữ nguyên).
 > phần "Chi tiết đã chốt sau buổi #02", phần "Bổ sung số liệu sau hồ sơ nghiệp vụ" và
 > phần "Điều chỉnh mô hình phân quyền theo chức vụ — 2026-12-12" (phần sau cùng **thay
 > thế** quy tắc phân quyền cũ của Buổi #02 Câu 5, các nội dung khác giữ nguyên).
 > Mọi ý trong hồ sơ này đều kèm câu trích dẫn nguyên văn để đối chiếu. Chỗ nào biên bản
+> không có con số, ghi rõ `[Chưa có số liệu - cần hỏi thêm]` — **không tự suy diễn**.
 > không có con số, ghi rõ `[Chưa có số liệu - cần hỏi thêm]` — **không tự suy diễn**.
 
 ---
@@ -150,6 +155,41 @@ phạm vi việc) · **Chỉ xem** · **—** (Không truy cập)*
 | Số mẻ/tuần (SG) | **3–4 mẻ** | Bảo Lộc "chưa khai trương" |
 
 *(Trích dẫn: "giá vốn một hộp là 4500 VND, mỗi hộp giá bán 9000VND, combo 5 hộp giá bán 45000VND, combo 10 hộp giá bán 90000VND, combo 20 hộp giá bán 180000VND"; "Một mẻ 63–64 hộp tốn 250000VND"; "Chi nhánh SG nấu 3-4 mẻ/ tuần còn bảo lộc thì chưa khai trương"; "combo 5 thì không tặng, combo 10 tặng 1, combo 20 tặng 3")*
+
+### Thẻ tích điểm giữ chân khách hàng (đã chốt — 2026-12-14)
+
+> Bổ sung theo phần **"Bổ sung nghiệp vụ Thẻ tích điểm — 2026-12-14"** của
+> [bien-ban-phong-van.md](bien-ban-phong-van.md). Áp dụng ngay trong **Bản đầu v1.0**.
+
+| # | Luật | Giá trị đã chốt |
+|---|---|---|
+| 1 | Định danh khách | SĐT chuẩn hóa 10 số là khóa duy nhất của hồ sơ khách; SĐT mới → tạo hồ sơ kèm tên; SĐT cũ → hiện lịch sử mua hàng & số lần tích |
+| 2 | Ngưỡng tính điểm | Tổng `paid_quantity` (hũ khách **trả tiền**) của *Sữa chua nếp cẩm* **≥ 5 hũ** → **1 lần tích**; hũ tặng combo không tính |
+| 3 | Số lần tích mỗi đơn | Tối đa **1 lần/đơn** (đơn 10, 20 hũ vẫn 1 lần), **cộng dồn** với combo tặng hộp |
+| 4 | Thời điểm cộng điểm | Khi **thu tiền hoàn tất đơn** (`UC-16`); hủy đơn/giao thất bại **đã thu tiền** thì **trừ lại 1 lần** |
+| 5 | Đổi thưởng | Đủ **5 lần** → tặng **2 hũ** *Sữa chua nếp cẩm*, nhận **kèm trong đơn mua hàng** (không tạo đơn 0đ) |
+| 6 | Hạn dùng & phạm vi | Điểm tích **không hết hạn**, **dùng chung toàn hệ thống** (Sài Gòn + Bảo Lộc); chỉ áp dụng *Sữa chua nếp cẩm*, sản phẩm mới về sau không tự áp dụng |
+| 7 | Tồn kho & lãi lỗ | 2 hũ tặng trừ tồn **FEFO** (`UC-14`) và tính vào **giá vốn chi nhánh xuất hàng** (`UC-32`) giống hũ tặng combo (~4.500 VND/hộp) |
+
+*(Trích dẫn: "nhân viên bán hàng sẽ xin hỏi số điện thoại của khách hàng để lưu thông tin tích điểm"; "nếu số điện thoại đó chưa mua bao giờ thì tạo hồ sơ khách hàng mới (kèm tên)"; "còn nếu số đó đã đăng ký trước đó rồi thì sẽ hiện cho nhân viên lịch sử mua hàng trước đó"; "từ 5 hũ trở lên và Tính theo hũ khách trả tiền"; "Mỗi đơn đạt ngưỡng chỉ tích tối đa 1 lần VÀ có cộng dồn với khuyến mãi Combo 10 tặng 1 / Combo 20 tặng 3"; "khi tích đủ 5 lần mua thì sẽ được tặng 2 hũ"; "Cộng khi thu tiền hoàn tất đơn; Nếu hủy đơn hoặc giao thất bại thì hệ thống tự trừ lại 1 lần tích"; "Tặng kèm vào đơn mua hàng"; "Thẻ tích điểm dùng chung toàn hệ thống"; "Điểm tích không hết hạn; Khi mở thêm sản phẩm mới thì chỉ tính riêng Sữa chua nếp cẩm"; "Hũ tặng tích điểm (~4.500đ giá vốn) vẫn trừ tồn FEFO và tính vào giá vốn của chi nhánh xuất hàng giống hũ tặng combo")*
+
+### Bán hàng trực tiếp tại quầy — POS gọn `SCR-10` (đã chốt — 2026-12-14)
+
+> Bổ sung theo phần **"Bổ sung nghiệp vụ Bán trực tiếp tại quầy (POS gọn `SCR-10`) — 2026-12-14"**
+> của [bien-ban-phong-van.md](bien-ban-phong-van.md). Khách ghé trực tiếp quầy mua **thường xuyên**.
+
+| # | Luật | Giá trị đã chốt |
+|---|---|---|
+| 1 | Màn hình riêng | `SCR-10: Bán tại quầy (POS gọn)` (`/ban-tai-quay`) — khách đứng trước mặt dùng màn này, đơn đặt trước/giao ship vẫn dùng `SCR-06` |
+| 2 | Phạm vi v1.0 | POS gọn: chọn món 1 chạm (kèm tồn tủ) + tra cứu SĐT thông minh **hoặc** *Khách vãng lai* + đổi thẻ `5/5 → 2 hũ` + `Tiền mặt`/`Chuyển khoản` + 1 nút `Thu tiền & Xuất tủ ngay` |
+| 3 | Không làm ở v1.0 | **Không in hóa đơn bill nhiệt**, **không quản lý mở/đóng ca két tiền** (kể cả tính tiền thối, quét mã vạch, chiết khấu tay) |
+| 4 | Khách vãng lai | Được bán **không lưu SĐT**: đơn `SELF_PICKUP`, `customer_id = NULL`, tên ghi `Khách vãng lai`; **không tích điểm**, **không đổi thưởng**, **không ảnh hưởng Freeship** |
+| 5 | Freeship đơn đầu | Chỉ xét đơn `COMPLETED` **giao tận nơi** (`INTERNAL_BIKE`); đơn `SELF_PICKUP` (mua tại quầy hoặc ghé lấy) **không** làm mất quyền Freeship đơn giao đầu tiên |
+| 6 | Một giao dịch | `Thu tiền & Xuất tủ ngay` = tạo đơn + trừ kho FEFO + thu tiền + cộng `+1` lần tích (nếu có SĐT & ≥ 5 hũ trả tiền) trong **1 transaction**; lỗi giữa đường thì hoàn nguyên toàn bộ |
+| 7 | Quyền | `Admin` toàn quyền **hoặc** tài khoản kiêm `Sale & CSKH` + `Vận hành chi nhánh` tại đúng chi nhánh; thiếu 1 vai trò → `AUTH-002` |
+
+*(Trích dẫn: "tỷ lệ khách ghé trực tiếp quầy mua thường xuyên"; "Chọn Mức 3 (POS gọn SCR-10 ngay ở v1.0)"; "chưa làm in bill nhiệt & quản lý két ca ở v1.0, và cho phép khách vãng lai không SĐT (không tích điểm, không ảnh hưởng Freeship)"; "vẫn được freeship")*
+
 
 ### Quy trình hiện tại
 

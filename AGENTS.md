@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Hoàn tất chuẩn hóa đặt tên DB ở Mục 4 `AGENTS.md` và `docs/database/so-do.md` (15 `pk_`, 26 `fk_`, 65 `ck_`, `locked_until_at`, ngoại lệ `cooked_date` kiểu `DATE`).
-- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh đợt chuẩn hóa DB, rồi viết `docs/api.md` và điền cột API vào `docs/man-hinh.md` (Bước 3.3a).
-- **Lưu ý nóng:** `src/` còn trống; 3 tệp GĐ 3 (`AGENTS.md`, `so-do.md`, nhật ký) chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; khi viết `docs/api.md` bám chặt 30 endpoint, 25 mã lỗi phẳng, `locked_until_at`, `cooked_date` và `INTEGER` VND.
+- **Đang dừng ở đâu:** Hoàn tất thiết kế GĐ 3 cho **8 UC Must / 16 bảng / 32 endpoint / 26 mã lỗi / 10 màn hình `SCR-01..SCR-10`** (16 `pk_`, 30 `fk_`, 72 `ck_`, `locked_until_at`, `cooked_date`); đã xong tra cứu SĐT thông minh (`pg_trgm`) và **POS gọn `SCR-10`**.
+- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh 13 tệp, rồi viết `docs/api.md` (32 endpoint, 26 mã lỗi, `INTEGER` VND) và điền cột API vào `docs/man-hinh.md` (Bước 3.3a).
+- **Lưu ý nóng:** `src/` còn trống; 13 tệp GĐ 3 chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; `docs/wireframe/index.html` là bản bấm thử duy nhất, chưa nối API.

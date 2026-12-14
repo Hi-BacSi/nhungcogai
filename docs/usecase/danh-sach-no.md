@@ -58,6 +58,7 @@
 |---|---|---|---|---|
 | TD-001 | Nhật ký thao tác nhạy cảm (`UC-34`) chưa có màn hình xem ở Bản đầu | Không có chỗ đối chiếu "ai sửa gì" khi chia lợi nhuận; nếu không ghi log ngay từ Bản đầu thì dữ liệu cũ mất vĩnh viễn | Ghi log nền cho các thao tác nhạy cảm ở Bản đầu (`UC-02`, `UC-09`) + màn hình xem khi làm `UC-34` | Mở |
 | TD-002 | Báo cáo lãi lỗ (`UC-32`) Bản đầu chưa có hao hụt/chi phí vận hành/marketing | Số lãi ròng tạm tính cao hơn thực tế | Có `UC-07`, `UC-29`, `UC-30` và bỏ giá trị mặc định `0` trong công thức | Mở |
+| TD-003 | POS gọn `SCR-10` chưa có **in hóa đơn bill nhiệt** và **quản lý mở/đóng ca két tiền** (đã chốt hoãn ở v1.0 ngày 2026-12-14). Cũng chưa có quét mã vạch, chiết khấu tay, tính tiền thối | Không có chứng từ giấy cho khách; cuối ngày khó đối soát tiền mặt tại quầy với doanh thu hệ thống, dễ lệch khi có nhiều người trực quầy | Mở lại khi **lượng khách đến quầy tăng** (cần chứng từ) hoặc **thuê thu ngân ngoài** (đối soát nhiều người trực) — cập nhật `SCR-10` + [use-case.md](use-case.md) `UC-09`/`UC-16` trước khi code | Mở |
 
 ## 3. Nợ nghiệp vụ
 

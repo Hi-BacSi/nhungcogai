@@ -565,7 +565,8 @@
               shelfLifeDays: 9,
               retailPrice: 9000,
               refCost: 4500,
-              status: "Đang bán"
+              status: "Đang bán",
+              isLoyaltyEligible: true
             }
           ],
           combos: [
@@ -614,6 +615,14 @@
               note: "Bách Hóa Xanh Q.10"
             }
           ],
+          customers: [
+            { id: "KH-001", phone: "0903111222", fullName: "Chị Thảo", defaultAddress: "120 Võ Văn Tần, Q.3", loyaltyStampCount: 5 },
+            { id: "KH-002", phone: "0908555666", fullName: "Anh Nam", defaultAddress: "45 Lý Tự Trọng, Q.1", loyaltyStampCount: 3 },
+            { id: "KH-003", phone: "0912333444", fullName: "Chị Ngọc", defaultAddress: "Khách tự ghé lấy tại bếp", loyaltyStampCount: 4 },
+            { id: "KH-004", phone: "0901234567", fullName: "Chị Lan", defaultAddress: "88 Nguyễn Đình Chiểu, Q.3", loyaltyStampCount: 1 },
+            { id: "KH-005", phone: "0977888999", fullName: "Anh Khoa", defaultAddress: "12 Phan Xích Long, Phú Nhuận", loyaltyStampCount: 2 }
+          ],
+          nextCustomerNum: 6,
           orders: [
             {
               id: "DH-007",
@@ -621,6 +630,8 @@
               createdDate: "2026-12-11",
               customerName: "Chị Thảo",
               phone: "0903111222",
+              loyaltyEarned: true,
+              loyaltyRedeemed: false,
               address: "120 Võ Văn Tần, Q.3",
               deliveryTime: "10:00 11/12",
               deliveryMethod: "Nhân viên đi xe máy giao",
@@ -756,6 +767,23 @@
       let reportErrorMsg = "";
       let draftOrder = null;
 
+      // SCR-10 (POS gọn): giỏ hàng bán trực tiếp tại quầy.
+      function createEmptyPosDraft() {
+        return {
+          branchId: "sg",
+          items: [],
+          isAnonymous: false,
+          phone: "",
+          customerName: "",
+          redeemLoyalty: false,
+          paymentMethod: "Tiền mặt",
+          lastOrderId: "",
+          lastToast: "",
+          errorMsg: ""
+        };
+      }
+      let posDraft = createEmptyPosDraft();
+
       // Helpers
       const fmtVND = (n) => Number(n || 0).toLocaleString("vi-VN") + " đ";
       const esc = (s) => String(s ?? "")
@@ -822,12 +850,201 @@
         return { plan, missing: remain };
       }
 
+      // Freeship đơn đầu chỉ xét đơn giao tận nơi (INTERNAL_BIKE).
+      // Đơn SELF_PICKUP (khách tự ghé lấy / mua tại quầy) KHÔNG làm mất quyền freeship.
+      const SELF_PICKUP_METHOD = "Khách tự ghé lấy";
       function isFirstOrderFreeship(phone, excludeOrderId = null) {
         const clean = (phone || "").trim();
         if (!clean) return true;
         return !db.orders.some(
-          (o) => o.id !== excludeOrderId && o.phone === clean && o.status === "Hoàn tất"
+          (o) =>
+            o.id !== excludeOrderId &&
+            o.phone === clean &&
+            o.status === "Hoàn tất" &&
+            o.deliveryMethod !== SELF_PICKUP_METHOD
         );
+      }
+
+      function findCustomerByPhone(phone) {
+        const clean = String(phone || "").trim();
+        if (!clean) return null;
+        return db.customers.find((c) => c.phone === clean) || null;
+      }
+
+      // --- Tra cứu thông minh (nhóm 1+2+4): làm sạch SĐT, tìm không dấu, gợi ý <=5 ---
+      function stripAccents(str) {
+        return String(str || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D")
+          .toLowerCase()
+          .trim();
+      }
+
+      // Dán "090 311-1222" / "+84 903 111 222" / "84.903.111.222" -> "0903111222"
+      function normalizePhoneRaw(raw) {
+        const s = String(raw || "").trim();
+        if (!s) return "";
+        if (!/^[0-9\s.\-()+]+$/.test(s)) return s; // đang gõ tên -> giữ nguyên để tìm theo tên
+        let digits = s.replace(/[^0-9]/g, "");
+        if (digits.length === 11 && digits.indexOf("84") === 0) digits = "0" + digits.slice(2);
+        return digits;
+      }
+
+      function searchCustomersSmart(query, limit = 5) {
+        const raw = String(query || "").trim();
+        if (raw.length < 3) return []; // chốt chặn: tối thiểu 3 ký tự
+        const digits = raw.replace(/[^0-9]/g, "");
+        const phoneOnly = raw.replace(/[0-9\s.\-()+]/g, "").length === 0;
+        const nameQ = stripAccents(raw);
+        const hits = db.customers.filter((c) => {
+          if (phoneOnly && digits.length >= 3) return c.phone.indexOf(digits) !== -1;
+          if (stripAccents(c.fullName).indexOf(nameQ) !== -1) return true;
+          return digits.length >= 3 && c.phone.indexOf(digits) !== -1;
+        });
+        return hits
+          .sort((a, b) => {
+            const ap = digits.length >= 3 && a.phone.indexOf(digits) === 0 ? 0 : 1;
+            const bp = digits.length >= 3 && b.phone.indexOf(digits) === 0 ? 0 : 1;
+            if (ap !== bp) return ap - bp;
+            return String(a.fullName).localeCompare(String(b.fullName));
+          })
+          .slice(0, limit); // chốt chặn: tối đa 5 kết quả mỗi lần gọi
+      }
+
+      function renderPhoneSuggestions(rawVal) {
+        const box = document.getElementById("phoneSuggestBox");
+        if (!box) return;
+        const items = searchCustomersSmart(rawVal, 5);
+        if (!items.length) {
+          box.innerHTML = "";
+          return;
+        }
+        box.innerHTML =
+          '<div style="font-size:12px;color:#78716c;margin-bottom:4px">Gợi ý khách (' +
+          items.length +
+          "/5) — bấm để điền:</div>" +
+          items
+            .map(
+              (c) =>
+                '<button type="button" class="phone-suggest-item" data-cid="' +
+                esc(c.id) +
+                '" style="display:flex;gap:6px;align-items:center;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;margin-bottom:4px;font:inherit">' +
+                "<strong>" +
+                esc(c.fullName) +
+                "</strong> · " +
+                esc(c.phone) +
+                ' · <span class="badge ' +
+                (c.loyaltyStampCount >= 5 ? "b-ok" : "b-info") +
+                '">' +
+                c.loyaltyStampCount +
+                "/5 lần</span>" +
+                (c.loyaltyStampCount >= 5 ? ' <span class="badge b-ok">Đủ tặng 2 hũ</span>' : "") +
+                "</button>"
+            )
+            .join("");
+        Array.prototype.forEach.call(
+          box.querySelectorAll(".phone-suggest-item"),
+          (btn) => {
+            // Chặn blur: nếu #ordPhone mất focus thì sự kiện "change" sẽ gọi render()
+            // và xóa nút gợi ý TRƯỚC KHI "click" kịp chạy.
+            btn.addEventListener("mousedown", (e) => {
+              e.preventDefault();
+            });
+            btn.addEventListener("click", (e) => {
+              e.preventDefault();
+              const c = db.customers.filter(
+                (x) => x.id === btn.getAttribute("data-cid")
+              )[0];
+              if (!c) return;
+              // Giữ lại các lựa chọn KHÔNG thuộc hồ sơ khách (chi nhánh, hình thức
+              // giao, giờ giao, người phụ trách) — render() sẽ vẽ lại từ draftOrder.
+              const pick = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value : null;
+              };
+              const branch = pick("ordBranch");
+              const method = pick("ordMethod");
+              const time = pick("ordTime");
+              const care = pick("ordCare");
+              const addr = pick("ordAddr");
+
+              draftOrder.phone = c.phone;
+              draftOrder.customerName = c.fullName;
+              draftOrder.address =
+                String(draftOrder.address || "").trim() ||
+                (addr && String(addr).trim()) ||
+                c.defaultAddress ||
+                "";
+              // Đổi sang khách khác thì bỏ lựa chọn đổi thưởng của khách cũ.
+              draftOrder.redeemLoyalty = false;
+
+              if (branch) draftOrder.branchId = branch;
+              if (method) draftOrder.deliveryMethod = method;
+              if (time !== null && time !== "") draftOrder.deliveryTime = time;
+              if (care !== null) draftOrder.ownerCare = care;
+
+              render();
+            });
+          }
+        );
+      }
+
+      function ensureCustomer(phone, fullName, address) {
+        const clean = String(phone || "").trim();
+        let c = findCustomerByPhone(clean);
+        if (!c) {
+          c = {
+            id: "KH-" + String(db.nextCustomerNum++).padStart(3, "0"),
+            phone: clean,
+            fullName: String(fullName || "").trim() || "Khách mới",
+            defaultAddress: String(address || "").trim(),
+            loyaltyStampCount: 0
+          };
+          db.customers.push(c);
+        } else {
+          if (String(fullName || "").trim()) c.fullName = String(fullName).trim();
+          if (String(address || "").trim()) c.defaultAddress = String(address).trim();
+        }
+        return c;
+      }
+
+      function getCustomerOrders(phone, limit = 5) {
+        const clean = String(phone || "").trim();
+        if (!clean) return [];
+        return db.orders
+          .filter((o) => o.phone === clean)
+          .slice()
+          .sort((a, b) => String(b.createdDate).localeCompare(String(a.createdDate)))
+          .slice(0, limit);
+      }
+
+      // Một dòng giỏ có thể là combo (comboId) hoặc một hộp lẻ (productId trực tiếp).
+      function itemProduct(it) {
+        if (!it) return null;
+        if (it.comboId) {
+          const cb = db.combos.find((x) => x.id === it.comboId);
+          if (!cb) return null;
+          return db.products.find((x) => x.id === cb.productId) || null;
+        }
+        return db.products.find((x) => x.id === it.productId) || null;
+      }
+
+      function hasLoyaltyEligibleProduct(items) {
+        return (items || []).some(
+          (it) => it.qty > 0 && !!(itemProduct(it) && itemProduct(it).isLoyaltyEligible)
+        );
+      }
+
+      function isOrderLoyaltyEligible(items) {
+        const paidOk = (items || []).reduce((s, it) => {
+          const prod = itemProduct(it);
+          const paid = Number(it.paidBoxes != null ? it.paidBoxes : it.paidQty || 0);
+          if (!prod || !prod.isLoyaltyEligible) return s;
+          return s + paid;
+        }, 0);
+        return paidOk >= 5;
       }
 
       function branchName(id) {
@@ -859,6 +1076,8 @@
         if (screen === "SCR-07") return isAdmin() || hasRole("sale") || hasRole("kitchen") || hasRole("accountant") || hasRole("shipper");
         if (screen === "SCR-08") return isAdmin() || hasRole("shipper") || hasRole("kitchen") || hasRole("accountant");
         if (screen === "SCR-09") return isAdmin() || hasRole("accountant");
+        // SCR-10 (POS gọn): Admin toàn quyền, hoặc tài khoản KIÊM đồng thời Sale & CSKH + Vận hành.
+        if (screen === "SCR-10") return isAdmin() || (hasRole("sale") && hasRole("kitchen"));
         return false;
       }
 
@@ -946,6 +1165,7 @@
 
         const items = [
           { id: "SCR-05", label: "Đơn hàng", badge: pendingOrders, allow: canAccessScreen("SCR-05") },
+          { id: "SCR-10", label: "Bán tại quầy (POS)", badge: "POS", allow: canAccessScreen("SCR-10") },
           { id: "SCR-04", label: "Tồn kho tủ lạnh FEFO", badge: getAvailableStock("sg") + " hộp", allow: canAccessScreen("SCR-04") },
           { id: "SCR-03", label: "Mẻ nấu & Nhập lô", badge: db.batches.length, allow: canAccessScreen("SCR-03") },
           { id: "SCR-08", label: "Giao hàng & Thu tiền", badge: shipCount, allow: canAccessScreen("SCR-08") },
@@ -1429,6 +1649,7 @@
           const orig = db.orders.find((o) => o.id === editingOrderId);
           if (orig) {
             draftOrder = JSON.parse(JSON.stringify(orig));
+            draftOrder.redeemLoyalty = !!orig.loyaltyRedeemed;
             return;
           }
         }
@@ -1443,7 +1664,8 @@
             ownerCare: currentUser.name,
             items: [{ comboId: "CB10", qty: 1 }],
             waitNextBatch: false,
-            scheduledDate: addDays(TODAY, 1)
+            scheduledDate: addDays(TODAY, 1),
+            redeemLoyalty: false
           };
         }
       }
@@ -1465,7 +1687,13 @@
             amount += c.price * it.qty;
           }
         }
-        const totalBoxes = paidBoxes + giftBoxes;
+        const cleanPhone = String(draftOrder.phone || "").trim();
+        const validPhone = /^0\d{9}$/.test(cleanPhone);
+        const cust = validPhone ? findCustomerByPhone(cleanPhone) : null;
+        const recentOrders = validPhone ? getCustomerOrders(cleanPhone, 3) : [];
+        const canRedeemLoyalty = !!(cust && cust.loyaltyStampCount >= 5 && hasLoyaltyEligibleProduct(draftOrder.items));
+        const loyaltyBonusBoxes = draftOrder.redeemLoyalty ? 2 : 0;
+        const totalBoxes = paidBoxes + giftBoxes + loyaltyBonusBoxes;
         const enough = totalBoxes > 0 && totalBoxes <= avail;
         const freeship = isFirstOrderFreeship(draftOrder.phone, editingOrderId);
         const shipFee = draftOrder.deliveryMethod === "Khách tự ghé lấy" || freeship ? 0 : 15000;
@@ -1504,16 +1732,42 @@
                   </select>
                 </div>
                 <div class="form-row">
+                  <label for="ordPhone">Số điện thoại * — gõ 3 số bất kỳ hoặc tên để gợi ý khách</label>
+                  <input id="ordPhone" type="tel" inputmode="tel" autocomplete="off" value="${esc(draftOrder.phone)}" placeholder="VD: 0903111222 · 4 số cuối 1222 · hoặc 'chi thao'" />
+                  <div class="field-err" id="ordPhoneErr"></div>
+                  <div id="phoneSuggestBox" style="margin-top:6px"></div>
+                </div>
+                <div class="form-row">
                   <label for="ordName">Tên khách hàng *</label>
                   <input id="ordName" type="text" value="${esc(draftOrder.customerName)}" placeholder="Ví dụ: Chị Hương" />
                   <div class="field-err" id="ordNameErr"></div>
                 </div>
-                <div class="form-row">
-                  <label for="ordPhone">Số điện thoại * (Thử 0903111222 là khách cũ)</label>
-                  <input id="ordPhone" type="text" value="${esc(draftOrder.phone)}" placeholder="10 chữ số, VD: 0909123456" />
-                  <div class="field-err" id="ordPhoneErr"></div>
-                </div>
               </div>
+              ${
+                validPhone
+                  ? `
+              <div class="card" style="background:var(--bg-soft, #fdf6fb); border:1px solid var(--border-strong); box-shadow:none; margin-bottom:12px">
+                <div class="card-title">Thẻ tích điểm (dùng chung toàn hệ thống · không hết hạn)</div>
+                ${
+                  !cust
+                    ? `<div><span class="badge b-warn">Khách mới · 0/5 lần</span> — nhập tên để tạo hồ sơ tích điểm và bắt đầu cộng lần.</div>`
+                    : `<div style="display:flex; flex-direction:column; gap:6px">
+                        <div><strong>${esc(cust.fullName)}</strong> · ${esc(cust.phone)} · <span class="badge ${cust.loyaltyStampCount >= 5 ? "b-ok" : "b-info"}">${cust.loyaltyStampCount}/5 lần tích</span></div>
+                        <div><strong>Lịch sử mua gần nhất:</strong> ${
+                          recentOrders.length
+                            ? recentOrders.map((ro) => `${esc(ro.id)} (${ro.items.reduce((s, it) => s + it.totalBoxes, 0)} hộp · ${esc(ro.status)})`).join(" · ")
+                            : "Chưa có đơn nào"
+                        }</div>
+                        <label style="display:flex; align-items:center; gap:8px; margin-top:4px; cursor:${canRedeemLoyalty ? "pointer" : "not-allowed"}">
+                          <input type="checkbox" id="redeemLoyaltyChk" ${draftOrder.redeemLoyalty ? "checked" : ""} ${canRedeemLoyalty ? "" : "disabled"} />
+                          <span><span class="btn-num">[5]</span> Đổi 5 lần tích → Tặng 2 hũ Sữa chua nếp cẩm</span>
+                        </label>
+                        ${canRedeemLoyalty ? "" : `<div class="field-err">Chỉ bật được khi khách đủ 5 lần tích và đơn có Sữa chua nếp cẩm (BIZ-012).</div>`}
+                      </div>`
+                }
+              </div>`
+                  : ""
+              }
               <div class="form-row">
                 <label for="ordAddr">Địa chỉ giao ${draftOrder.deliveryMethod === "Nhân viên đi xe máy giao" ? "*" : "(không bắt buộc khi ghé lấy)"}</label>
                 <input id="ordAddr" type="text" value="${esc(draftOrder.address)}" placeholder="Số nhà, đường, quận..." />
@@ -1576,7 +1830,7 @@
                   }
                 </div>
                 <div>
-                  Hộp tính tiền: <strong>${paidBoxes}</strong> · Hộp tặng kèm (0đ): <strong>${giftBoxes}</strong> · <strong>Tổng hộp thực xuất: ${totalBoxes} hộp</strong>
+                  Hộp tính tiền: <strong>${paidBoxes}</strong> · Tặng combo (0đ): <strong>${giftBoxes}</strong> · Tặng tích điểm (0đ): <strong>${loyaltyBonusBoxes}</strong> · <strong>Tổng hộp thực xuất: ${totalBoxes} hộp</strong>
                 </div>
                 <div style="font-size:16px">
                   <strong>Tổng tiền hàng: ${fmtVND(amount)}</strong> + Phí ship thu khách: <strong>${fmtVND(shipFee)}</strong> = <strong style="color:var(--primary)">${fmtVND(amount + shipFee)}</strong>
@@ -1631,7 +1885,7 @@
           <main class="main">
             <div class="page-header">
               <div>
-                <h1 class="page-title">Đơn hàng #${esc(o.id)} ${statusBadge(o.status)} ${o.freeshipFirstOrder ? `<span class="badge b-ok">Freeship đơn đầu</span>` : ""}</h1>
+                <h1 class="page-title">Đơn hàng #${esc(o.id)} ${statusBadge(o.status)} ${o.freeshipFirstOrder ? `<span class="badge b-ok">Freeship đơn đầu</span>` : ""} ${o.loyaltyRedeemed ? `<span class="badge b-info">Đổi thẻ: +2 hũ</span>` : ""} ${o.loyaltyEarned ? `<span class="badge b-ok">Đã tích 1 lần</span>` : ""}</h1>
                 <div class="page-meta">SCR-07 · UC-09, UC-14, UC-16 · Chi nhánh ${esc(branchName(o.branchId))}</div>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap">
@@ -1650,7 +1904,7 @@
                   <p><strong>Phương thức giao:</strong> ${esc(o.deliveryMethod)} (${esc(o.deliveryTime)})</p>
                 </div>
                 <div>
-                  <p><strong>Chi tiết hộp:</strong> ${o.items.map((it) => `${esc(it.label)}: ${it.paidBoxes} mua + ${it.giftBoxes} tặng = ${it.totalBoxes} hộp`).join("; ")}</p>
+                  <p><strong>Chi tiết hộp:</strong> ${o.items.map((it) => `${esc(it.label)}: ${it.paidBoxes} mua + ${it.giftBoxes} tặng combo${it.loyaltyBonusBoxes ? ` + ${it.loyaltyBonusBoxes} tặng thẻ` : ""} = ${it.totalBoxes} hộp`).join("; ")}</p>
                   <p><strong>Cần thu:</strong> ${fmtVND(o.totalAmount + o.shipFeeCustomer)} (Ship thu khách: ${fmtVND(o.shipFeeCustomer)})</p>
                   <p><strong>Thanh toán:</strong> <span class="badge ${o.paymentStatus === "Đã thanh toán" ? "b-ok" : "b-warn"}">${esc(o.paymentStatus)}</span> ${o.paymentMethod ? `(${esc(o.paymentMethod)})` : ""}</p>
                 </div>
@@ -2005,6 +2259,294 @@
           });
         }
 
+        // SCR-10 Ban tai quay (POS gon)
+        if (currentScreen === "SCR-10") {
+          const posBranch = document.getElementById("posBranch");
+          if (posBranch) {
+            posBranch.addEventListener("change", () => {
+              posDraft.branchId = posBranch.value;
+              posDraft.errorMsg = "";
+              render();
+            });
+          }
+
+          // Them mon / combo bang 1 cham
+          document.querySelectorAll("[data-pos-add]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const pr = posPreset(btn.getAttribute("data-pos-add"));
+              if (!pr) return;
+              const exist = posDraft.items.filter((x) => x.key === pr.key)[0];
+              if (exist) {
+                exist.qty += 1;
+              } else {
+                posDraft.items.push({
+                  key: pr.key,
+                  comboId: pr.comboId,
+                  productId: pr.productId,
+                  label: pr.label,
+                  qty: 1,
+                  unitPaidBoxes: pr.paid,
+                  unitGiftBoxes: pr.gift,
+                  unitPrice: pr.price
+                });
+              }
+              posDraft.errorMsg = "";
+              render();
+            });
+          });
+
+          document.querySelectorAll("[data-pos-inc]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const it = posDraft.items.filter((x) => x.key === btn.getAttribute("data-pos-inc"))[0];
+              if (!it) return;
+              it.qty += 1;
+              posDraft.errorMsg = "";
+              render();
+            });
+          });
+
+          document.querySelectorAll("[data-pos-dec]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const key = btn.getAttribute("data-pos-dec");
+              const it = posDraft.items.filter((x) => x.key === key)[0];
+              if (!it) return;
+              it.qty -= 1;
+              if (it.qty <= 0) posDraft.items = posDraft.items.filter((x) => x.key !== key);
+              posDraft.errorMsg = "";
+              render();
+            });
+          });
+
+          document.querySelectorAll("[data-pos-del]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const key = btn.getAttribute("data-pos-del");
+              posDraft.items = posDraft.items.filter((x) => x.key !== key);
+              posDraft.errorMsg = "";
+              render();
+            });
+          });
+
+          // Khach vang lai
+          const anonChk = document.getElementById("posAnonChk");
+          if (anonChk) {
+            anonChk.addEventListener("change", () => {
+              posDraft.isAnonymous = anonChk.checked;
+              if (posDraft.isAnonymous) {
+                posDraft.phone = "";
+                posDraft.customerName = "Khach vang lai";
+                posDraft.redeemLoyalty = false;
+              } else if (posDraft.customerName === "Khach vang lai") {
+                posDraft.customerName = "";
+              }
+              posDraft.errorMsg = "";
+              render();
+            });
+          }
+
+          // Tra cuu SĐT thong minh (goi y toi da 5 khach)
+          const posPhone = document.getElementById("posPhone");
+          if (posPhone) {
+            const onType = () => {
+              const norm = normalizePhoneRaw(posPhone.value);
+              posDraft.phone = norm;
+              if (!posDraft.isAnonymous && posDraft.customerName === "Khach vang lai") {
+                posDraft.customerName = "";
+              }
+              renderPosPhoneSuggestions(posPhone.value);
+            };
+            posPhone.addEventListener("input", onType);
+            posPhone.addEventListener("paste", () => setTimeout(onType, 0));
+            posPhone.addEventListener("change", () => {
+              posDraft.phone = normalizePhoneRaw(posPhone.value);
+              posDraft.errorMsg = "";
+              render();
+            });
+            // Mo lai goi y khi focus vao o da co san 3+ ky tu
+            posPhone.addEventListener("focus", () => renderPosPhoneSuggestions(posPhone.value));
+          }
+
+          const posName = document.getElementById("posName");
+          if (posName) {
+            posName.addEventListener("change", () => {
+              posDraft.customerName = String(posName.value || "").trim();
+              posDraft.errorMsg = "";
+              render();
+            });
+          }
+
+          const redeemChk = document.getElementById("posRedeemChk");
+          if (redeemChk) {
+            redeemChk.addEventListener("change", () => {
+              posDraft.redeemLoyalty = redeemChk.checked;
+              posDraft.errorMsg = "";
+              render();
+            });
+          }
+
+          document.querySelectorAll('input[name="posPayMethod"]').forEach((r) => {
+            r.addEventListener("change", () => {
+              posDraft.paymentMethod = r.value;
+              posDraft.errorMsg = "";
+              render();
+            });
+          });
+
+          const posViewBtn = document.getElementById("posViewOrderBtn");
+          if (posViewBtn) {
+            posViewBtn.addEventListener("click", () => {
+              go("SCR-07", { orderId: posViewBtn.getAttribute("data-order-id") });
+            });
+          }
+
+          const submitBtn = document.getElementById("posSubmitBtn");
+          if (submitBtn) {
+            submitBtn.addEventListener("click", () => {
+              const d = posDraft;
+              const tot = posTotals(d);
+
+              // --- VAL-003: gio trong / so luong <= 0 ---
+              if (!d.items.length || tot.totalBoxes <= 0 || tot.paid <= 0) {
+                d.errorMsg = "[VAL-003] Gi\u1ecf h\u00e0ng tr\u1ed1ng ho\u1eb7c s\u1ed1 l\u01b0\u1ee3ng \u2264 0. Vui l\u00f2ng ch\u1ecdn m\u00f3n.";
+                render();
+                return;
+              }
+
+              let cust = null;
+              const cleanPhone = String(d.phone || "").trim();
+              if (!d.isAnonymous) {
+                // --- VAL-002: SĐT khong hop le ---
+                if (!/^0\d{9}$/.test(cleanPhone)) {
+                  d.errorMsg = "[VAL-002] S\u1ed1 \u0111i\u1ec7n tho\u1ea1i ph\u1ea3i g\u1ed3m 10 ch\u1eef s\u1ed1 v\u00e0 b\u1eaft \u0111\u1ea7u b\u1eb1ng 0.";
+                  render();
+                  return;
+                }
+                // --- VAL-001: thieu ten khach ---
+                if (!String(d.customerName || "").trim()) {
+                  d.errorMsg = "[VAL-001] Vui l\u00f2ng nh\u1eadp t\u00ean kh\u00e1ch.";
+                  render();
+                  return;
+                }
+                cust = findCustomerByPhone(cleanPhone);
+                // --- BIZ-012: doi thuong khi chua du 5/5 hoac gio khong co SP tich diem ---
+                if (d.redeemLoyalty) {
+                  const okRedeem =
+                    !!cust && Number(cust.loyaltyStampCount || 0) >= 5 && hasLoyaltyEligibleProduct(d.items);
+                  if (!okRedeem) {
+                    d.errorMsg =
+                      "[BIZ-012] Kh\u00e1ch ch\u01b0a \u0111\u1ee7 5/5 l\u1ea7n ho\u1eb7c \u0111\u01a1n kh\u00f4ng c\u00f3 S\u1eefa chua n\u1ebfp c\u1ea9m \u2014 kh\u00f4ng th\u1ec3 \u0111\u1ed5i 2 h\u0169.";
+                    render();
+                    return;
+                  }
+                }
+              }
+
+              // --- BIZ-004: kiem tra ton kha dung truoc khi tru kho ---
+              const fefo = suggestFEFOPlan(d.branchId, tot.totalBoxes);
+              if (fefo.missing > 0) {
+                d.errorMsg =
+                  "[BIZ-004] T\u1ee7 l\u1ea1nh kh\u00f4ng \u0111\u1ee7 h\u1ed9p kh\u1ea3 d\u1ee5ng (c\u1ea7n " +
+                  tot.totalBoxes +
+                  ", thi\u1ebfu " +
+                  fefo.missing +
+                  "). Ch\u01b0a th\u1ec3 xu\u1ea5t t\u1ee7.";
+                render();
+                return;
+              }
+
+              // ===== 1 GIAO DICH: tru kho FEFO + thu tien + tich diem =====
+              const batchExports = [];
+              fefo.plan.forEach((pp) => {
+                const b = db.batches.filter((x) => x.id === pp.batchId)[0];
+                if (!b) return;
+                b.remainQty = Math.max(0, Number(b.remainQty || 0) - pp.take);
+                batchExports.push({ batchId: pp.batchId, qty: pp.take, unitCost: pp.unitCost });
+              });
+
+              // Chuan hoa gio POS thanh dong don (paidBoxes) TRUOC khi xet tich diem.
+              const orderItems = d.items.map((it) => ({
+                comboId: it.comboId,
+                productId: it.productId,
+                label: it.label,
+                qty: it.qty,
+                paidBoxes: it.unitPaidBoxes * it.qty,
+                giftBoxes: it.unitGiftBoxes * it.qty,
+                totalBoxes: (it.unitPaidBoxes + it.unitGiftBoxes) * it.qty,
+                amount: it.unitPrice * it.qty
+              }));
+
+              let customerId = null;
+              let customerName = "Kh\u00e1ch v\u00e3ng lai";
+              let phone = "";
+              let loyaltyRedeemed = false;
+              let loyaltyEarned = false;
+
+              if (!d.isAnonymous) {
+                cust = ensureCustomer(cleanPhone, String(d.customerName).trim(), "");
+                cust.loyaltyStampCount = Number(cust.loyaltyStampCount || 0);
+                if (d.redeemLoyalty && cust.loyaltyStampCount >= 5) {
+                  cust.loyaltyStampCount -= 5;
+                  loyaltyRedeemed = true;
+                }
+                if (isOrderLoyaltyEligible(orderItems)) {
+                  cust.loyaltyStampCount += 1;
+                  loyaltyEarned = true;
+                }
+                customerId = cust.id;
+                customerName = cust.fullName;
+                phone = cust.phone;
+              }
+
+              const orderId = "DH-" + String(db.nextOrderNum++).padStart(3, "0");
+              db.orders.push({
+                id: orderId,
+                branchId: d.branchId,
+                createdDate: TODAY,
+                customerId: customerId,
+                customerName: customerName,
+                phone: phone,
+                address: "",
+                deliveryTime: "T\u1ea1i qu\u1ea7y",
+                deliveryMethod: SELF_PICKUP_METHOD,
+                ownerCare: currentUser.name,
+                items: orderItems,
+                totalAmount: tot.amount,
+                shipFeeCustomer: 0,
+                freeshipFirstOrder: false,
+                status: "Ho\u00e0n t\u1ea5t",
+                paymentStatus: "\u0110\u00e3 thanh to\u00e1n",
+                paymentMethod: d.paymentMethod,
+                collectedAmount: tot.amount,
+                pickerName: currentUser.name,
+                shipperId: "",
+                shipperName: "",
+                batchExports: batchExports,
+                loyaltyRedeemed: loyaltyRedeemed,
+                loyaltyEarned: loyaltyEarned,
+                source: "POS"
+              });
+
+              const toastMsg =
+                orderId +
+                " \u00b7 \u0110\u00e3 thu " +
+                fmtVND(tot.amount) +
+                " \u00b7 Xu\u1ea5t t\u1ee7 " +
+                tot.totalBoxes +
+                " h\u1ed9p" +
+                (loyaltyEarned ? " \u00b7 +1 l\u1ea7n t\u00edch" : "") +
+                (loyaltyRedeemed ? " \u00b7 \u0111\u00e3 \u0111\u1ed5i 2 h\u0169" : "");
+
+              const keepBranch = d.branchId;
+              posDraft = createEmptyPosDraft();
+              posDraft.branchId = keepBranch;
+              posDraft.lastOrderId = orderId;
+              posDraft.lastToast = toastMsg;
+
+              toast(toastMsg);
+              render();
+            });
+          }
+        }
+
         // SCR-02 Products & Combos
         if (currentScreen === "SCR-02") {
           const addProdBtn = document.getElementById("addProductBtn");
@@ -2189,6 +2731,8 @@
             draftOrder.address = document.getElementById("ordAddr").value;
             draftOrder.deliveryTime = document.getElementById("ordTime").value;
             draftOrder.ownerCare = document.getElementById("ordCare").value;
+            const rdm = document.getElementById("redeemLoyaltyChk");
+            if (rdm) draftOrder.redeemLoyalty = rdm.checked;
             const chk = document.getElementById("waitNextBatchChk");
             if (chk) draftOrder.waitNextBatch = chk.checked;
             const sd = document.getElementById("ordScheduleDate");
@@ -2201,10 +2745,57 @@
               render();
             });
           });
-          document.getElementById("ordPhone").addEventListener("change", () => {
+          const ordPhoneEl = document.getElementById("ordPhone");
+          const applyCleanPhone = (rawVal) => {
+            const clean = normalizePhoneRaw(rawVal);
+            if (/^0[0-9]{9}$/.test(clean)) {
+              draftOrder.phone = clean;
+              const found = findCustomerByPhone(clean);
+              if (found) {
+                if (!String(draftOrder.customerName || "").trim()) draftOrder.customerName = found.fullName;
+                if (!String(draftOrder.address || "").trim()) draftOrder.address = found.defaultAddress;
+              }
+              return true;
+            }
+            draftOrder.phone = rawVal;
+            return false;
+          };
+          // Gõ tới đâu gợi ý tới đó — chỉ vẽ lại hộp gợi ý, KHÔNG gọi render() để không mất focus.
+          ordPhoneEl.addEventListener("input", () => {
+            if (applyCleanPhone(ordPhoneEl.value)) {
+              render();
+              return;
+            }
+            renderPhoneSuggestions(ordPhoneEl.value);
+          });
+          // Dán SĐT (có khoảng trắng/dấu chấm/+84) -> làm sạch rồi tự điền hồ sơ.
+          ordPhoneEl.addEventListener("paste", () => {
+            setTimeout(() => {
+              if (applyCleanPhone(ordPhoneEl.value)) {
+                render();
+                return;
+              }
+              renderPhoneSuggestions(ordPhoneEl.value);
+            }, 0);
+          });
+          ordPhoneEl.addEventListener("change", () => {
             syncDraftInputs();
+            const clean = normalizePhoneRaw(draftOrder.phone);
+            if (/^0[0-9]{9}$/.test(clean)) draftOrder.phone = clean;
+            const found = findCustomerByPhone(draftOrder.phone);
+            if (found) {
+              if (!String(draftOrder.customerName || "").trim()) draftOrder.customerName = found.fullName;
+              if (!String(draftOrder.address || "").trim()) draftOrder.address = found.defaultAddress;
+            }
             render();
           });
+          const rdmChk = document.getElementById("redeemLoyaltyChk");
+          if (rdmChk) {
+            rdmChk.addEventListener("change", () => {
+              syncDraftInputs();
+              render();
+            });
+          }
           const chk = document.getElementById("waitNextBatchChk");
           if (chk) {
             chk.addEventListener("change", () => {
@@ -2281,15 +2872,31 @@
               return;
             }
 
+            const redeemCust = findCustomerByPhone(draftOrder.phone);
+            if (draftOrder.redeemLoyalty) {
+              const okRedeem = redeemCust && redeemCust.loyaltyStampCount >= 5 && hasLoyaltyEligibleProduct(draftOrder.items);
+              if (!okRedeem) {
+                toast("[BIZ-012] Khách chưa đủ 5 lần tích điểm hoặc đơn chưa có Sữa chua nếp cẩm để áp dụng tặng 2 hũ.");
+                return;
+              }
+            }
+            let loyaltyGiven = false;
             const builtItems = draftOrder.items.map((it) => {
               const c = db.combos.find((x) => x.id === it.comboId);
+              const prod = db.products.find((x) => x.id === c.productId);
+              let lb = 0;
+              if (draftOrder.redeemLoyalty && !loyaltyGiven && prod && prod.isLoyaltyEligible) {
+                lb = 2;
+                loyaltyGiven = true;
+              }
               return {
                 comboId: c.id,
                 label: c.name,
                 qty: it.qty,
                 paidBoxes: c.paidQty * it.qty,
                 giftBoxes: c.giftQty * it.qty,
-                totalBoxes: (c.paidQty + c.giftQty) * it.qty,
+                loyaltyBonusBoxes: lb,
+                totalBoxes: (c.paidQty + c.giftQty) * it.qty + lb,
                 amount: c.price * it.qty
               };
             });
@@ -2309,6 +2916,11 @@
             const shipFee = draftOrder.deliveryMethod === "Khách tự ghé lấy" || freeship ? 0 : 15000;
             const totalAmount = builtItems.reduce((s, x) => s + x.amount, 0);
             const newId = editingOrderId || `DH-${String(db.nextOrderNum++).padStart(3, "0")}`;
+            const prevOrder = editingOrderId ? db.orders.find((x) => x.id === editingOrderId) : null;
+            const savedCust = ensureCustomer(draftOrder.phone, draftOrder.customerName, draftOrder.address);
+            if (draftOrder.redeemLoyalty && !(prevOrder && prevOrder.loyaltyRedeemed)) {
+              savedCust.loyaltyStampCount = Math.max(0, savedCust.loyaltyStampCount - 5);
+            }
             const orderObj = {
               id: newId,
               branchId: draftOrder.branchId,
@@ -2331,6 +2943,10 @@
               pickerName: "",
               shipperId: "",
               shipperName: "",
+              loyaltyRedeemed: !!draftOrder.redeemLoyalty,
+              loyaltyRedeemReverted: false,
+              loyaltyEarned: prevOrder ? !!prevOrder.loyaltyEarned : false,
+              loyaltyEarnReverted: prevOrder ? !!prevOrder.loyaltyEarnReverted : false,
               batchExports: []
             };
             if (editingOrderId) {
@@ -2380,10 +2996,22 @@
                   document.getElementById("cancelReasonErr").textContent = "[BIZ-010] Vui lòng nhập lý do hủy.";
                   return;
                 }
+                const cancelCust = findCustomerByPhone(o.phone);
+                let loyaltyNote = "";
+                if (o.loyaltyRedeemed && !o.loyaltyRedeemReverted && cancelCust) {
+                  cancelCust.loyaltyStampCount += 5;
+                  o.loyaltyRedeemReverted = true;
+                  loyaltyNote += " · hoàn lại 5 lần tích (REDEEM_REVERT)";
+                }
+                if (o.paymentStatus === "Đã thanh toán" && o.loyaltyEarned && !o.loyaltyEarnReverted && cancelCust) {
+                  cancelCust.loyaltyStampCount = Math.max(0, cancelCust.loyaltyStampCount - 1);
+                  o.loyaltyEarnReverted = true;
+                  loyaltyNote += " · thu hồi 1 lần tích (EARN_REVERT)";
+                }
                 o.status = "Đã hủy";
                 o.cancelReason = reason;
                 closeModal();
-                toast(`Đã hủy đơn ${o.id} (đã ghi nhật ký nền).`);
+                toast(`Đã hủy đơn ${o.id} (đã ghi nhật ký nền)${loyaltyNote}.`);
                 render();
               });
             });
@@ -2430,7 +3058,7 @@
                 o.shipperName = shipAcc ? shipAcc.name.split(" (")[0] : "Anh Tuấn";
               }
               if (!o.pickerName) o.pickerName = currentUser.name;
-              toast(`Đã xuất kho FEFO (${totalBoxes} hộp) → Đơn ${o.id} Sẵn sàng giao.`);
+              toast(`Đã xuất kho FEFO (${totalBoxes} hộp, gồm hộp tặng combo & tặng tích điểm) → Đơn ${o.id} Sẵn sàng giao.`);
               render();
             });
           }
@@ -2480,7 +3108,14 @@
               o.collectedAmount = amt;
               o.paymentStatus = "Đã thanh toán";
               o.status = "Hoàn tất";
-              toast(`Đã thu ${fmtVND(amt)} (${method}) → Đơn ${o.id} Hoàn tất!`);
+              let earnNote = "";
+              if (!o.loyaltyEarned && isOrderLoyaltyEligible(o.items)) {
+                const earnCust = ensureCustomer(o.phone, o.customerName, o.address);
+                earnCust.loyaltyStampCount += 1;
+                o.loyaltyEarned = true;
+                earnNote = ` · cộng 1 lần tích → thẻ ${earnCust.loyaltyStampCount}/5 lần`;
+              }
+              toast(`Đã thu ${fmtVND(amt)} (${method}) → Đơn ${o.id} Hoàn tất!${earnNote}`);
               render();
             });
           });
@@ -2488,8 +3123,20 @@
             btn.addEventListener("click", () => {
               const o = db.orders.find((x) => x.id === btn.getAttribute("data-id"));
               if (o) {
+                let failNote = "";
+                const fc = findCustomerByPhone(o.phone);
+                if (o.loyaltyRedeemed && !o.loyaltyRedeemReverted && fc) {
+                  fc.loyaltyStampCount += 5;
+                  o.loyaltyRedeemReverted = true;
+                  failNote += " · hoàn lại 5 lần tích";
+                }
+                if (o.paymentStatus === "Đã thanh toán" && o.loyaltyEarned && !o.loyaltyEarnReverted && fc) {
+                  fc.loyaltyStampCount = Math.max(0, fc.loyaltyStampCount - 1);
+                  o.loyaltyEarnReverted = true;
+                  failNote += " · thu hồi 1 lần tích";
+                }
                 o.status = "Giao thất bại";
-                toast(`Đơn ${o.id} chuyển Giao thất bại (chờ nhập hoàn tủ / xử lý).`);
+                toast(`Đơn ${o.id} chuyển Giao thất bại (chờ nhập hoàn tủ / xử lý)${failNote}.`);
                 render();
               }
             });
@@ -2632,6 +3279,296 @@
         });
       }
 
+      // ===== SCR-10: BAN TAI QUAY (POS GON) =====
+      const POS_PRESETS = [
+        { key: "LE", label: "1 h\u0169 l\u1ebb", comboId: null, productId: "SP01", paid: 1, gift: 0, price: 9000 },
+        { key: "CB05", label: "Combo 5", comboId: "CB05", productId: "SP01", paid: 5, gift: 0, price: 45000 },
+        { key: "CB10", label: "Combo 10 (+1)", comboId: "CB10", productId: "SP01", paid: 10, gift: 1, price: 90000 },
+        { key: "CB20", label: "Combo 20 (+3)", comboId: "CB20", productId: "SP01", paid: 20, gift: 3, price: 180000 }
+      ];
+
+      function posPreset(key) {
+        for (let i = 0; i < POS_PRESETS.length; i++) {
+          if (POS_PRESETS[i].key === key) return POS_PRESETS[i];
+        }
+        return null;
+      }
+
+      function posTotals(draft) {
+        let paid = 0, giftCombo = 0, amount = 0;
+        (draft.items || []).forEach((it) => {
+          paid += Number(it.unitPaidBoxes || 0) * Number(it.qty || 0);
+          giftCombo += Number(it.unitGiftBoxes || 0) * Number(it.qty || 0);
+          amount += Number(it.unitPrice || 0) * Number(it.qty || 0);
+        });
+        const cust = draft.isAnonymous ? null : findCustomerByPhone(draft.phone);
+        const stamps = cust ? Number(cust.loyaltyStampCount || 0) : 0;
+        let giftCard = 0;
+        if (!draft.isAnonymous && draft.redeemLoyalty && stamps >= 5 && hasLoyaltyEligibleProduct(draft.items)) {
+          giftCard = 2;
+        }
+        return {
+          paid: paid,
+          giftCombo: giftCombo,
+          giftCard: giftCard,
+          totalBoxes: paid + giftCombo + giftCard,
+          amount: amount,
+          customer: cust,
+          stamps: stamps
+        };
+      }
+
+      function renderPosPhoneSuggestions(rawVal) {
+        const box = document.getElementById("posSuggestBox");
+        if (!box) return;
+        const items = searchCustomersSmart(rawVal, 5);
+        if (!items.length) {
+          box.innerHTML = "";
+          return;
+        }
+        box.innerHTML =
+          '<div style="font-size:12px;color:#78716c;margin-bottom:4px">Goi y khach (' +
+          items.length +
+          '/5) \u2014 b\u1ea5m \u0111\u1ec3 \u0111i\u1ec1n:</div>' +
+          items
+            .map(
+              (c) =>
+                '<button type="button" class="pos-suggest-item" data-cid="' +
+                esc(c.id) +
+                '" style="display:flex;gap:6px;align-items:center;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;margin-bottom:4px;font:inherit">' +
+                "<strong>" +
+                esc(c.fullName) +
+                "</strong> \u00b7 " +
+                esc(c.phone) +
+                ' \u00b7 <span class="badge ' +
+                (c.loyaltyStampCount >= 5 ? "b-ok" : "b-info") +
+                '">' +
+                c.loyaltyStampCount +
+                "/5 l\u1ea7n</span>" +
+                (c.loyaltyStampCount >= 5 ? ' <span class="badge b-ok">\u0110\u1ee7 t\u1eb7ng 2 h\u0169</span>' : "") +
+                "</button>"
+            )
+            .join("");
+        Array.prototype.forEach.call(
+          box.querySelectorAll(".pos-suggest-item"),
+          (btn) => {
+            // Giu focus: "blur"/"change" cua #posPhone ban TRUOC "click" va se render() xoa nut.
+            btn.addEventListener("mousedown", (e) => {
+              e.preventDefault();
+            });
+            btn.addEventListener("click", (e) => {
+              e.preventDefault();
+              const c = db.customers.filter((x) => x.id === btn.getAttribute("data-cid"))[0];
+              if (!c) return;
+              posDraft.phone = c.phone;
+              posDraft.customerName = c.fullName;
+              posDraft.redeemLoyalty = false;
+              posDraft.isAnonymous = false;
+              posDraft.errorMsg = "";
+              render();
+            });
+          }
+        );
+      }
+
+      function renderSCR10() {
+        const ov = renderStateOverride("SCR-10: B\u00e1n t\u1ea1i qu\u1ea7y (POS g\u1ecdn)");
+        if (ov) return '<main class="main">' + ov + "</main>";
+
+        const d = posDraft;
+        const tot = posTotals(d);
+        const avail = getAvailableStock(d.branchId);
+        const stockOk = avail >= tot.totalBoxes;
+
+        const branchOpts = db.branches
+          .map((b) => {
+            const dis = b.status !== "\u0110ang ho\u1ea1t \u0111\u1ed9ng";
+            return (
+              '<option value="' +
+              esc(b.id) +
+              '" ' +
+              (b.id === d.branchId ? "selected" : "") +
+              (dis ? " disabled" : "") +
+              ">" +
+              esc(b.name) +
+              (dis ? " (ch\u01b0a khai tr\u01b0\u01a1ng)" : "") +
+              "</option>"
+            );
+          })
+          .join("");
+
+        const presetBtns = POS_PRESETS.map((pr, idx) => {
+          const giftTxt = pr.gift > 0 ? " (+" + pr.gift + " h\u0169)" : "";
+          const need = pr.paid + pr.gift;
+          const disabled = avail < need;
+          return (
+            '<button type="button" class="btn pos-add-btn" data-pos-add="' +
+            esc(pr.key) +
+            '" ' +
+            (disabled ? "disabled" : "") +
+            ' style="display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:6px">' +
+            "<span>" +
+            numTag(idx + 2) +
+            " " +
+            esc(pr.label) +
+            giftTxt +
+            "</span><span>" +
+            fmtVND(pr.price) +
+            "</span></button>"
+          );
+        }).join("");
+
+        let cartRows = "";
+        if (d.items.length) {
+          cartRows = d.items
+            .map(
+              (it) =>
+                '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--border)">' +
+                '<div style="flex:1">' +
+                esc(it.label) +
+                '<div style="font-size:12px;color:var(--text-muted)">' +
+                it.unitPaidBoxes +
+                " h\u1ed9p t\u00ednh ti\u1ec1n" +
+                (it.unitGiftBoxes > 0 ? " + " + it.unitGiftBoxes + " t\u1eb7ng" : "") +
+                " \u00b7 x" +
+                it.qty +
+                "</div></div>" +
+                '<button type="button" class="btn btn-sm" data-pos-dec="' +
+                esc(it.key) +
+                '">\u2212</button>' +
+                '<button type="button" class="btn btn-sm" data-pos-inc="' +
+                esc(it.key) +
+                '">+</button>' +
+                '<button type="button" class="btn btn-sm" data-pos-del="' +
+                esc(it.key) +
+                '">\u00d7</button></div>'
+            )
+            .join("");
+        } else {
+          cartRows =
+            '<div class="empty-state" style="padding:14px">' +
+            "<p><strong>Gi\u1ecf h\u00e0ng tr\u1ed1ng</strong></p>" +
+            '<p class="page-meta">B\u1ea5m m\u1ed9t n\u00fat ch\u1ecdn m\u00f3n \u1edf tr\u00ean \u0111\u1ec3 th\u00eam v\u00e0o gi\u1ecf.</p></div>';
+        }
+
+        const custBlock = d.isAnonymous
+          ? '<div class="page-meta" style="padding:8px 0">Kh\u00e1ch v\u00e3ng lai: kh\u00f4ng l\u01b0u S\u0110T, kh\u00f4ng t\u00edch \u0111i\u1ec3m, kh\u00f4ng \u1ea3nh h\u01b0\u1edfng <em>Freeship \u0111\u01a1n \u0111\u1ea7u</em>.</div>'
+          : '<div class="form-row"><label for="posPhone">S\u0110T kh\u00e1ch *</label>' +
+            '<input id="posPhone" type="tel" inputmode="tel" placeholder="0903111222" value="' +
+            esc(d.phone) +
+            '" /></div>' +
+            '<div id="posSuggestBox" style="margin-bottom:12px"></div>' +
+            '<div class="form-row"><label for="posName">T\u00ean kh\u00e1ch *</label>' +
+            '<input id="posName" placeholder="Ch\u1ecb Th\u1ea3o" value="' +
+            esc(d.customerName) +
+            '" /></div>';
+
+        const stampBadge = d.isAnonymous
+          ? ""
+          : '<div style="margin-bottom:10px"><span class="badge ' +
+            (tot.stamps >= 5 ? "b-ok" : "b-info") +
+            '">Th\u1ebb t\u00edch \u0111i\u1ec3m: ' +
+            tot.stamps +
+            "/5 l\u1ea7n</span></div>";
+
+        const redeemAllowed = !d.isAnonymous && tot.stamps >= 5 && hasLoyaltyEligibleProduct(d.items);
+        const redeemBlock = d.isAnonymous
+          ? ""
+          : '<label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:13px">' +
+            '<input type="checkbox" id="posRedeemChk" ' +
+            (d.redeemLoyalty ? "checked" : "") +
+            " " +
+            (redeemAllowed ? "" : "disabled") +
+            " /> \u0110\u1ed5i 5 l\u1ea7n \u2192 T\u1eb7ng 2 h\u0169" +
+            (redeemAllowed
+              ? ""
+              : ' <span class="page-meta">(c\u1ea7n \u0111\u1ee7 5/5 v\u00e0 gi\u1ecf c\u00f3 S\u1eefa chua n\u1ebfp c\u1ea9m)</span>') +
+            "</label>";
+
+        const payChecked = (v) => (d.paymentMethod === v ? "checked" : "");
+        const errHtml = d.errorMsg
+          ? '<div class="alert alert-err" style="margin-bottom:12px">' + esc(d.errorMsg) + "</div>"
+          : "";
+        const banner = d.lastOrderId
+          ? '<div class="alert alert-ok" style="margin-bottom:12px">' +
+            esc(d.lastToast) +
+            '<div style="margin-top:8px"><button type="button" class="btn btn-sm" id="posViewOrderBtn" data-order-id="' +
+            esc(d.lastOrderId) +
+            '">' +
+            numTag(7) +
+            " Xem chi ti\u1ebft \u0111\u01a1n v\u1eeba b\u00e1n</button></div></div>"
+          : "";
+
+        return `
+          <main class="main">
+            <div class="page-header">
+              <div>
+                <h1 class="page-title">B\u00e1n t\u1ea1i qu\u1ea7y (POS g\u1ecdn)</h1>
+                <div class="page-meta">SCR-10 \u00b7 UC-09, UC-14, UC-16 \u00b7 1 giao d\u1ecbch: t\u1ea1o \u0111\u01a1n + tr\u1eeb kho FEFO + thu ti\u1ec1n</div>
+              </div>
+              <button type="button" class="btn" data-nav="SCR-05">${numTag(1)} \u0110\u01a1n h\u00f4m nay</button>
+            </div>
+            ${errHtml}
+            ${banner}
+            <div class="card">
+              <div class="card-title">Chi nh\u00e1nh &amp; T\u1ed3n t\u1ee7</div>
+              <div class="grid-2">
+                <div class="form-row">
+                  <label for="posBranch">Chi nh\u00e1nh *</label>
+                  <select id="posBranch">${branchOpts}</select>
+                </div>
+                <div class="form-row">
+                  <label>T\u1ed3n kh\u1ea3 d\u1ee5ng t\u1ee7 l\u1ea1nh</label>
+                  <div style="padding-top:6px">
+                    <span class="badge ${stockOk ? "b-ok" : "b-err"}">${avail} h\u1ed9p</span>
+                    <span class="page-meta">\u00b7 c\u1ea7n xu\u1ea5t ${tot.totalBoxes} h\u1ed9p</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title">Ch\u1ecdn m\u00f3n (1 ch\u1ea1m)</div>
+                ${presetBtns}
+                <div class="nav-divider">Gi\u1ecf \u0111ang ch\u1ecdn</div>
+                ${cartRows}
+              </div>
+              <div class="card">
+                <div class="card-title">Kh\u00e1ch h\u00e0ng</div>
+                <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:13px">
+                  <input type="checkbox" id="posAnonChk" ${d.isAnonymous ? "checked" : ""} />
+                  Kh\u00e1ch v\u00e3ng lai (kh\u00f4ng S\u0110T \u00b7 kh\u00f4ng t\u00edch \u0111i\u1ec3m)
+                </label>
+                ${custBlock}
+                ${stampBadge}
+                ${redeemBlock}
+                <div class="nav-divider">T\u00ednh ti\u1ec1n</div>
+                <div class="table-wrap">
+                  <table>
+                    <tbody>
+                      <tr><td>H\u1ed9p t\u00ednh ti\u1ec1n</td><td style="text-align:right">${tot.paid}</td></tr>
+                      <tr><td>H\u1ed9p t\u1eb7ng combo (0\u0111)</td><td style="text-align:right">${tot.giftCombo}</td></tr>
+                      <tr><td>H\u1ed9p t\u1eb7ng th\u1ebb (0\u0111)</td><td style="text-align:right">${tot.giftCard}</td></tr>
+                      <tr><td><strong>T\u1ed5ng xu\u1ea5t t\u1ee7</strong></td><td style="text-align:right"><strong>${tot.totalBoxes}</strong></td></tr>
+                      <tr><td><strong>T\u1ed4NG THU</strong></td><td style="text-align:right"><strong>${fmtVND(tot.amount)}</strong></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div style="display:flex;gap:16px;margin:12px 0;font-size:13px">
+                  <label><input type="radio" name="posPayMethod" value="Ti\u1ec1n m\u1eb7t" ${payChecked("Ti\u1ec1n m\u1eb7t")} /> Ti\u1ec1n m\u1eb7t</label>
+                  <label><input type="radio" name="posPayMethod" value="Chuy\u1ec3n kho\u1ea3n" ${payChecked("Chuy\u1ec3n kho\u1ea3n")} /> Chuy\u1ec3n kho\u1ea3n</label>
+                </div>
+                <button type="button" class="btn btn-primary" id="posSubmitBtn" style="width:100%">
+                  ${numTag(6)} Thu ti\u1ec1n &amp; Xu\u1ea5t t\u1ee7 ngay
+                </button>
+                <div class="page-meta" style="margin-top:8px">
+                  v1.0 POS g\u1ecdn: ch\u01b0a in bill nhi\u1ec7t, ch\u01b0a qu\u1ea3n l\u00fd m\u1edf/\u0111\u00f3ng k\u00e9t ca.
+                </div>
+              </div>
+            </div>
+          </main>`;
+      }
+
       function render() {
         const app = document.getElementById("app");
         let mainHtml = "";
@@ -2644,6 +3581,7 @@
         else if (currentScreen === "SCR-07") mainHtml = renderSCR07();
         else if (currentScreen === "SCR-08") mainHtml = renderSCR08();
         else if (currentScreen === "SCR-09") mainHtml = renderSCR09();
+        else if (currentScreen === "SCR-10") mainHtml = renderSCR10();
 
         app.innerHTML = renderSidebar() + mainHtml;
         bindEvents();
@@ -2694,6 +3632,7 @@
         db = createInitialData();
         uiStateMode = "success";
         draftOrder = null;
+        posDraft = createEmptyPosDraft();
         editingOrderId = null;
         orderStatusFilter = "Tất cả";
         orderSearchText = "";

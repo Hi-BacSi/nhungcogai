@@ -14,7 +14,7 @@
 
 ## 1. Danh sách bảng & quan hệ `1-n`, `n-n` (suy từ 8 UC BẢN ĐẦU)
 
-Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiện chính và **2 bảng trung gian** `user_branch_roles`, `batch_allocations`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches` và `batch_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
+Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiện chính và **2 bảng trung gian** `user_branch_roles`, `batch_allocations`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches` và `batch_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
 
 | # | Tên bảng | Use Case liên quan | Vai trò | Số dòng dự kiến (v1.0) | Ghi chú |
 |---|---|---|---|---|---|
@@ -26,13 +26,14 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | 6 | `products` | `UC-02`, `UC-04`, `UC-09` | Danh mục sản phẩm (hạn chuẩn, giá bán, giá vốn tham chiếu) | 1–20 | Hỗ trợ đa sản phẩm về sau |
 | 7 | `product_combos` | `UC-02`, `UC-09` | Cấu hình combo theo sản phẩm (combo 5/10/20 & hộp tặng) | 3–30 | Tự cộng hộp tặng kèm khi lên đơn |
 | 8 | `production_batches` | `UC-04`, `UC-06`, `UC-14`, `UC-32` | Mẻ nấu & lô tồn tủ lạnh FEFO | 15–30/tháng | Chụp cứng chi phí nguyên liệu & giá vốn thực tế |
-| 9 | `customers` | `UC-09` | Hồ sơ khách hàng định danh theo SĐT | 100–2.000 | Phục vụ kiểm tra `Freeship đơn đầu` & người phụ trách |
+| 9 | `customers` | `UC-09`, `UC-16` | Hồ sơ khách hàng định danh theo SĐT + **số dư Thẻ tích điểm** | 100–2.000 | Phục vụ tra cứu lịch sử mua (Thẻ tích điểm), `Freeship đơn đầu` & người phụ trách |
 | 10 | `orders` | `UC-09`, `UC-14`, `UC-16`, `UC-32` | Đơn hàng chi nhánh (gồm snapshot khách, trạng thái, người soạn/giao) | 100–500/ngày (tải đỉnh) | Độc lập theo chi nhánh; chống soạn trùng |
 | 11 | `order_items` | `UC-09`, `UC-14`, `UC-32` | Chi tiết sản phẩm/combo trong đơn (tách hộp tính tiền & hộp tặng) | 1–5 dòng/đơn | Chụp cứng đơn giá bán & giá vốn tham chiếu lúc tạo |
 | 12 | `order_status_histories` | `UC-09`, `UC-14` | Lịch sử đổi trạng thái đơn tách bạch (append-only) | 3–6 dòng/đơn | Lưu vết người đổi, trạng thái cũ → mới, lý do |
 | 13 | `batch_allocations` | `UC-14`, `UC-32` | **Bảng trung gian `n-n`**: lịch sử xuất FEFO / nhập hoàn giữa `order_items` và `production_batches` | 1–3 dòng/`order_item` | Chụp cứng `unit_actual_cost_vnd` của lô tại lúc xuất |
 | 14 | `order_payments` | `UC-16`, `UC-32` | Chứng từ thực thu tiền đơn hàng (`CASH` / `BANK_TRANSFER`) | 1 dòng/đơn đã thu | Chi nhánh lấy qua `order_id → orders.branch_id`; đầu vào doanh thu `UC-32` |
-| 15 | `audit_logs` | Log nền `UC-34` (gắn `UC-01`, `UC-02`, `UC-09`, `UC-14`) | Nhật ký thao tác nhạy cảm & truy cập bị từ chối `AUTH-002` | Tăng dần (append-only) | Không có API sửa/xóa |
+| 15 | `audit_logs` | Log nền `UC-34` (gắn `UC-01`, `UC-02`, `UC-09`, `UC-14`, `UC-16`) | Nhật ký thao tác nhạy cảm & truy cập bị từ chối `AUTH-002` | Tăng dần (append-only) | Không có API sửa/xóa |
+| 16 | `customer_loyalty_ledgers` | `UC-09`, `UC-16` | **Sổ cái Thẻ tích điểm** (append-only): cộng/trừ/hoàn lần tích theo từng đơn | 1–2 dòng/đơn đủ điều kiện | `customers.loyalty_stamp_count` là cache đồng bộ cùng transaction |
 
 ### Bảng tóm tắt các quan hệ `1-n` và `n-n`
 
@@ -48,6 +49,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `n-n` | `order_items` ↔ `production_batches` | `batch_allocations` | 1 dòng đơn có thể xuất từ nhiều lô FEFO; 1 lô cấp cho nhiều đơn |
 | `1-n` | `orders`, `users` → `order_payments` | `order_payments` | 1 đơn gắn bản ghi thu tiền thực thu tách bạch |
 | `1-n` | `users`, `branches` → `audit_logs` | `audit_logs` | 1 nhân sự / chi nhánh phát sinh nhiều dòng nhật ký nhạy cảm |
+| `1-n` | `customers`, `orders`, `branches`, `users` → `customer_loyalty_ledgers` | `customer_loyalty_ledgers` | 1 khách / đơn / chi nhánh / nhân sự phát sinh nhiều dòng sổ cái tích điểm |
 
 ---
 
@@ -72,7 +74,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
   - Đổi giá sản phẩm/combo (`UC-02`) không làm sai lệch đơn cũ: `order_items` chụp cứng `unit_sale_price_vnd`, `unit_ref_cost_vnd`, `bonus_quantity`, `line_total_vnd`.
   - Chi phí nguyên liệu mẻ nấu (`UC-04`) chụp cứng `unit_actual_cost_vnd` trên `production_batches` và tiếp tục chụp sang `batch_allocations.unit_actual_cost_vnd` lúc xuất FEFO (`UC-14`).
   - Lịch sử chuyển trạng thái đơn lưu ở `order_status_histories`, tách khỏi trạng thái hiện tại trên `orders`.
-  - `production_batches.remaining_quantity` (cache tồn tủ phục vụ khóa dòng `SELECT ... FOR UPDATE`) và `orders.payment_status` (đồng bộ cùng `order_payments`) là các cột dư có chủ đích — chỉ được cập nhật trong cùng transaction với bảng sự kiện tương ứng.
+  - `production_batches.remaining_quantity` (cache tồn tủ phục vụ khóa dòng `SELECT ... FOR UPDATE`), `orders.payment_status` (đồng bộ cùng `order_payments`) và `customers.loyalty_stamp_count` (cache số dư Thẻ tích điểm, luôn cập nhật trong cùng transaction với `customer_loyalty_ledgers` qua `SELECT ... FOR UPDATE`) là các cột dư có chủ đích — chỉ được cập nhật trong cùng transaction với bảng sự kiện tương ứng.
 
 ---
 
@@ -180,6 +182,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `unit_sale_price_vnd` | `INTEGER` | Không | — | Giá bán lẻ niêm yết / hộp (VND) |
 | `unit_ref_cost_vnd` | `INTEGER` | Không | — | Giá vốn tham chiếu / hộp (VND) |
 | `status` | `TEXT` | Không | `'ACTIVE'` | Trạng thái bán: `ACTIVE` · `DISCONTINUED` |
+| `is_loyalty_eligible` | `BOOLEAN` | Không | `false` | Sản phẩm có tính lần tích Thẻ tích điểm hay không (seed `true` cho *Sữa chua nếp cẩm*) |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
@@ -243,14 +246,21 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `full_name` | `TEXT` | Không | — | Tên khách gần nhất |
 | `default_address` | `TEXT` | Có | `NULL` | Địa chỉ giao gần nhất |
 | `care_owner_user_id` | `BIGINT` | Không | — | Người phụ trách khách (`bạn của ai thì người đó gọi`) |
+| `loyalty_stamp_count` | `INTEGER` | Không | `0` | Số dư Thẻ tích điểm hiện tại (dùng chung toàn hệ thống, không hết hạn; cache — luôn cập nhật cùng `customer_loyalty_ledgers`) |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** `fk_customers_care_owner_user_id: care_owner_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK (phone ~ '^0[0-9]{9}$')`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`.
+- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK (phone ~ '^0[0-9]{9}$')`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`, `ck_customers_loyalty_stamp_count_non_negative: CHECK (loyalty_stamp_count >= 0)`.
 
-- **Chỉ mục:** `uq_customers_phone_active`.
+- **Chỉ mục:** `uq_customers_phone_active`, `idx_customers_phone_trgm`, `idx_customers_full_name_trgm`.
+
+> **Ghi chú `pg_trgm`:** extension `pg_trgm` có sẵn trong image `postgres:16-alpine` (hỗ trợ
+> `linux/arm64`), bật bằng `CREATE EXTENSION IF NOT EXISTS pg_trgm;` trong migration GĐ 4.
+> Hai chỉ mục GIN trên phục vụ gợi ý khách hàng tức thì tại `SCR-06` (khớp tiền tố SĐT,
+> 4 số cuối, hoặc tên có/không dấu) — vẫn giới hạn tối đa 5 kết quả mỗi lần gọi để bảo vệ
+> dữ liệu cá nhân theo NĐ 13/2023/NĐ-CP.
 
 ### 3.10 `orders` — Đơn hàng
 
@@ -259,12 +269,12 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `order_code` | `TEXT` | Không | — | Mã đơn hiển thị (vd: `ORD-SG-20261213-001`) |
 | `branch_id` | `BIGINT` | Không | — | Chi nhánh phục vụ (kho độc lập) |
-| `customer_id` | `BIGINT` | Không | — | Liên kết hồ sơ khách (lấy `care_owner_user_id` qua bảng `customers`) |
+| `customer_id` | `BIGINT` | Có | `NULL` | Liên kết hồ sơ khách (lấy `care_owner_user_id` qua bảng `customers`). `NULL` **chỉ** khi khách vãng lai mua trực tiếp tại quầy (`SELF_PICKUP`, `SCR-10`): không lưu SĐT, không tích điểm |
 | `created_by_user_id` | `BIGINT` | Không | — | Người tạo đơn |
 | `assigned_picker_user_id` | `BIGINT` | Có | `NULL` | Người nhận soạn chống trùng (`UC-14` bước 1) |
 | `assigned_shipper_user_id` | `BIGINT` | Có | `NULL` | Shipper được phân công giao (`UC-14` bước 4) |
-| `customer_name_snapshot` | `TEXT` | Không | — | Tên khách chụp tại thời điểm đặt |
-| `customer_phone_snapshot` | `TEXT` | Không | — | SĐT khách chụp tại thời điểm đặt (`0...`, 10 số) |
+| `customer_name_snapshot` | `TEXT` | Không | — | Tên khách chụp tại thời điểm đặt (khách vãng lai tại quầy lưu chuỗi `'Khách vãng lai'`) |
+| `customer_phone_snapshot` | `TEXT` | Có | `NULL` | SĐT khách chụp tại thời điểm đặt (`0...`, 10 số). `NULL` khi khách vãng lai tại quầy không lưu SĐT |
 | `delivery_address_snapshot` | `TEXT` | Có | `NULL` | Địa chỉ giao (`NULL` nếu khách tự ghé lấy) |
 | `delivery_scheduled_at` | `timestamptz` | Không | — | Giờ giao dự kiến (hoặc ngày hẹn khi `WAITING_NEXT_BATCH`) |
 | `delivery_method` | `TEXT` | Không | `'INTERNAL_BIKE'` | Phương thức giao: `INTERNAL_BIKE` · `SELF_PICKUP` |
@@ -283,11 +293,11 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `fk_orders_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_orders_customer_id: customer_id → customers(id) ON DELETE RESTRICT`, `fk_orders_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`, `fk_orders_assigned_picker_user_id: assigned_picker_user_id → users(id) ON DELETE RESTRICT`, `fk_orders_assigned_shipper_user_id: assigned_shipper_user_id → users(id) ON DELETE RESTRICT`.
+- **Khóa ngoại:** `fk_orders_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_orders_customer_id: customer_id → customers(id) ON DELETE RESTRICT` *(cột cho phép `NULL` — không áp dụng khi khách vãng lai mua tại quầy)*, `fk_orders_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`, `fk_orders_assigned_picker_user_id: assigned_picker_user_id → users(id) ON DELETE RESTRICT`, `fk_orders_assigned_shipper_user_id: assigned_shipper_user_id → users(id) ON DELETE RESTRICT`.
 - **Ràng buộc:**
   - `pk_orders: PRIMARY KEY (id)`
   - `ck_orders_order_code_customer_name_not_blank: CHECK (length(trim(order_code)) > 0 AND length(trim(customer_name_snapshot)) > 0)`
-  - `ck_orders_customer_phone_format: CHECK (customer_phone_snapshot ~ '^0[0-9]{9}$')`
+  - `ck_orders_customer_phone_format: CHECK (customer_phone_snapshot IS NULL OR customer_phone_snapshot ~ '^0[0-9]{9}$')`
   - `ck_orders_delivery_method: CHECK (delivery_method IN ('INTERNAL_BIKE', 'SELF_PICKUP'))`
   - `ck_orders_status: CHECK (status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`
   - `ck_orders_payment_status: CHECK (payment_status IN ('UNPAID', 'PAID'))`
@@ -297,6 +307,8 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
   - `ck_orders_override_implies_freeship: CHECK (NOT is_freeship_overridden OR is_first_order_freeship)`
   - `ck_orders_override_requires_reason: CHECK (NOT is_freeship_overridden OR length(trim(COALESCE(freeship_override_reason, ''))) > 0)`
   - `ck_orders_delivery_requires_address: CHECK (delivery_method = 'SELF_PICKUP' OR length(trim(COALESCE(delivery_address_snapshot, ''))) > 0)`
+  - `ck_orders_delivery_requires_customer: CHECK (delivery_method = 'SELF_PICKUP' OR (customer_id IS NOT NULL AND customer_phone_snapshot IS NOT NULL))`
+  - `ck_orders_customer_phone_consistency: CHECK ((customer_id IS NULL) = (customer_phone_snapshot IS NULL))`
   - `ck_orders_preparing_requires_picker: CHECK (status <> 'PREPARING' OR assigned_picker_user_id IS NOT NULL)`
   - `ck_orders_delivering_requires_shipper: CHECK (status <> 'DELIVERING' OR delivery_method = 'SELF_PICKUP' OR assigned_shipper_user_id IS NOT NULL)`
   - `ck_orders_completed_requires_paid: CHECK (status <> 'COMPLETED' OR payment_status = 'PAID')`
@@ -313,8 +325,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `product_combo_id` | `BIGINT` | Có | `NULL` | Combo áp dụng (`NULL` nếu mua lẻ không theo combo) |
 | `product_name_snapshot` | `TEXT` | Không | — | Tên sản phẩm chụp lúc tạo đơn |
 | `paid_quantity` | `INTEGER` | Không | — | Số hộp tính tiền |
-| `bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng kèm (`0` / `1` / `3`) |
-| `total_quantity` | `INTEGER` | Không | `GENERATED ALWAYS AS (paid_quantity + bonus_quantity) STORED` | Tổng hộp thực xuất (cột sinh tự động tránh lệch) |
+| `bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng kèm combo (`0` / `1` / `3`) |
+| `loyalty_bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng Thẻ tích điểm (`0` hoặc `2` khi khách đổi đủ 5 lần tích) |
+| `total_quantity` | `INTEGER` | Không | `GENERATED ALWAYS AS (paid_quantity + bonus_quantity + loyalty_bonus_quantity) STORED` | Tổng hộp thực xuất (hộp tính tiền + hộp tặng combo + hộp tặng tích điểm; cột sinh tự động tránh lệch) |
 | `unit_sale_price_vnd` | `INTEGER` | Không | — | Đơn giá bán chụp lúc tạo đơn (VND) |
 | `unit_ref_cost_vnd` | `INTEGER` | Không | — | Giá vốn tham chiếu chụp lúc tạo đơn (VND) |
 | `line_total_vnd` | `INTEGER` | Không | — | Thành tiền dòng hàng (VND) |
@@ -323,7 +336,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** `fk_order_items_order_id: order_id → orders(id) ON DELETE RESTRICT`, `fk_order_items_product_id: product_id → products(id) ON DELETE RESTRICT`, `fk_order_items_product_combo_id: product_combo_id → product_combos(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_order_items: PRIMARY KEY (id)`, `ck_order_items_product_name_not_blank: CHECK (length(trim(product_name_snapshot)) > 0)`, `ck_order_items_paid_quantity_positive: CHECK (paid_quantity > 0)`, `ck_order_items_bonus_quantity_non_negative: CHECK (bonus_quantity >= 0)`, `ck_order_items_amounts_positive: CHECK (unit_sale_price_vnd > 0 AND unit_ref_cost_vnd > 0 AND line_total_vnd > 0)`.
+- **Ràng buộc:** `pk_order_items: PRIMARY KEY (id)`, `ck_order_items_product_name_not_blank: CHECK (length(trim(product_name_snapshot)) > 0)`, `ck_order_items_paid_quantity_positive: CHECK (paid_quantity > 0)`, `ck_order_items_bonus_quantity_non_negative: CHECK (bonus_quantity >= 0)`, `ck_order_items_loyalty_bonus_quantity_non_negative: CHECK (loyalty_bonus_quantity >= 0)`, `ck_order_items_amounts_positive: CHECK (unit_sale_price_vnd > 0 AND unit_ref_cost_vnd > 0 AND line_total_vnd > 0)`.
 
 - **Chỉ mục:** `idx_order_items_order_id`.
 
@@ -395,7 +408,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
 | `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
-| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` |
 | `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`) |
 | `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
 | `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
@@ -406,9 +419,30 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
+
+### 3.16 `customer_loyalty_ledgers` — Sổ cái Thẻ tích điểm khách hàng (append-only)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `customer_id` | `BIGINT` | Không | — | Khách sở hữu Thẻ tích điểm |
+| `order_id` | `BIGINT` | Không | — | Đơn phát sinh cộng/trừ/hoàn lần tích |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh phát sinh giao dịch (để đối chiếu `UC-32`) |
+| `created_by_user_id` | `BIGINT` | Không | — | Nhân sự xác nhận thu tiền hoặc hủy đơn |
+| `event_type` | `TEXT` | Không | — | Loại bút toán: `EARN` (cộng 1 lần khi thu tiền) · `REDEEM` (đổi 5 lần lấy 2 hũ) · `EARN_REVERT` (thu hồi khi hủy/giao thất bại đơn đã tích) · `REDEEM_REVERT` (hoàn lại khi hủy đơn có đổi thưởng) |
+| `delta_stamps` | `INTEGER` | Không | — | Số lần tích thay đổi: `+1` · `-5` · `-1` · `+5` |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú / lý do (bắt buộc khi số dư đã chạm 0 phải kẹp) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi sổ |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `fk_customer_loyalty_ledgers_customer_id: customer_id → customers(id) ON DELETE RESTRICT`, `fk_customer_loyalty_ledgers_order_id: order_id → orders(id) ON DELETE RESTRICT`, `fk_customer_loyalty_ledgers_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_customer_loyalty_ledgers_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_customer_loyalty_ledgers: PRIMARY KEY (id)`, `ck_customer_loyalty_ledgers_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_customer_loyalty_ledgers_event_type: CHECK (event_type IN ('EARN', 'REDEEM', 'EARN_REVERT', 'REDEEM_REVERT'))`, `ck_customer_loyalty_ledgers_delta_consistency: CHECK ((event_type = 'EARN' AND delta_stamps = 1) OR (event_type = 'REDEEM' AND delta_stamps = -5) OR (event_type = 'EARN_REVERT' AND delta_stamps = -1) OR (event_type = 'REDEEM_REVERT' AND delta_stamps = 5))`.
+
+- **Chỉ mục:** `idx_customer_loyalty_ledgers_customer_created`, `uq_customer_loyalty_ledgers_order_earn`, `uq_customer_loyalty_ledgers_order_redeem`.
 
 ---
 
@@ -446,6 +480,11 @@ erDiagram
 
     users ||--o{ audit_logs : triggers
     branches ||--o{ audit_logs : scoped_to
+
+    customers ||--o{ customer_loyalty_ledgers : owns
+    orders ||--o{ customer_loyalty_ledgers : triggers
+    branches ||--o{ customer_loyalty_ledgers : scoped_to
+    users ||--o{ customer_loyalty_ledgers : writes
 ```
 
 ---
@@ -471,9 +510,11 @@ erDiagram
 | `uq_production_batches_batch_code_active` | `production_batches(batch_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-04`, `UC-06`: tra cứu nhanh mã lô, chống trùng mã lô |
 | `idx_production_batches_branch_product_expires` | `production_batches(branch_id, product_id, expires_at ASC) WHERE deleted_at IS NULL AND remaining_quantity > 0` | Partial Index | `UC-06` xem tủ lạnh FEFO; `UC-09` tính tồn khả dụng (`expires_at > NOW()`); `UC-14` khóa dòng `SELECT ... FOR UPDATE` trừ kho FEFO |
 | `uq_customers_phone_active` | `customers(phone) WHERE deleted_at IS NULL` | Partial Unique | `UC-09`: tìm khách tức thì theo SĐT chuẩn hóa khi tạo đơn |
+| `idx_customers_phone_trgm` | `customers USING gin (phone gin_trgm_ops) WHERE deleted_at IS NULL` | GIN (`pg_trgm`) | `UC-09`: tìm nhanh khách theo đầu số hoặc 4 số cuối (tối thiểu 3 ký tự) tại `SCR-06` |
+| `idx_customers_full_name_trgm` | `customers USING gin (LOWER(full_name) gin_trgm_ops) WHERE deleted_at IS NULL` | GIN (`pg_trgm`) | `UC-09`: tìm nhanh khách theo tên, hỗ trợ gõ không dấu (tối thiểu 3 ký tự) tại `SCR-06` |
 | `uq_orders_order_code_active` | `orders(order_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-09`, `UC-14`, `UC-16`: tra cứu nhanh mã đơn |
 | `idx_orders_branch_status_created` | `orders(branch_id, status, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: màn hình danh sách đơn `Chờ soạn` / `Chờ mẻ mới` / `Sẵn sàng giao` theo chi nhánh |
-| `idx_orders_customer_status_created` | `orders(customer_id, status, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09` bước 4 & E7: vừa kiểm tra khách đã có đơn `COMPLETED` (gắn `Freeship đơn đầu`) vừa phát hiện trùng đơn trong ngày theo `customer_id` |
+| `idx_orders_customer_status_created` | `orders(customer_id, status, created_at DESC) WHERE deleted_at IS NULL AND customer_id IS NOT NULL` | Partial Index | `UC-09` bước 4 & E7: kiểm tra khách đã có đơn `COMPLETED` **giao tận nơi** (`delivery_method = 'INTERNAL_BIKE'`) để gắn `Freeship đơn đầu` — đơn `SELF_PICKUP` (mua tại quầy/ghé lấy) **không** làm mất quyền freeship; đồng thời phát hiện trùng đơn trong ngày theo `customer_id` |
 | `idx_orders_shipper_status` | `orders(assigned_shipper_user_id, status) WHERE deleted_at IS NULL` | Partial Index | `UC-14` bước 5: shipper chỉ thấy đơn được phân công cho mình |
 | `idx_order_items_order_id` | `order_items(order_id) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: tải chi tiết dòng sản phẩm của đơn |
 | `idx_order_status_histories_order_changed` | `order_status_histories(order_id, changed_at DESC)` | Index | `UC-09`, `UC-14`: hiển thị dòng thời gian chuyển trạng thái trên chi tiết đơn |
@@ -481,10 +522,13 @@ erDiagram
 | `idx_batch_allocations_batch_id` | `batch_allocations(production_batch_id, allocated_at DESC)` | Index | `UC-06`, `UC-14`: truy vết một lô đã xuất cho những đơn nào |
 | `uq_order_payments_order_id_active` | `order_payments(order_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-16` E3: chống thu trùng 2 lần cho cùng 1 đơn hàng ở tầng CSDL |
 | `idx_order_payments_paid_at` | `order_payments(paid_at) WHERE deleted_at IS NULL` | Partial Index | `UC-32`: lọc các giao dịch thu tiền theo khoảng ngày kỳ báo cáo (kết hợp `orders.branch_id` tách chi nhánh) |
+| `idx_customer_loyalty_ledgers_customer_created` | `customer_loyalty_ledgers(customer_id, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`: tra cứu tiến độ `x/5 lần` và lịch sử tích điểm của khách ngay khi nhập SĐT tại `SCR-06` |
+| `uq_customer_loyalty_ledgers_order_earn` | `customer_loyalty_ledgers(order_id) WHERE event_type = 'EARN'` | Partial Unique | `UC-16`: chống cộng trùng lần tích cho cùng 1 đơn (double-tap khi mạng 4G/5G yếu) |
+| `uq_customer_loyalty_ledgers_order_redeem` | `customer_loyalty_ledgers(order_id) WHERE event_type = 'REDEEM'` | Partial Unique | `UC-09`: mỗi đơn chỉ được đổi thưởng 1 lần (không trừ 2 lần 5 lần tích) |
 
 ---
 
-## 6. Quyết định thiết kế đã chốt (2026-12-13)
+## 6. Quyết định thiết kế đã chốt (2026-12-13, bổ sung 2026-12-14)
 
 > Các quyết định kỹ thuật sau đã được Chủ dự án xác nhận ngày 2026-12-13 làm chuẩn viết migration SQL ở Giai đoạn 4.
 
@@ -496,7 +540,9 @@ erDiagram
 | 4 | Số lần thu tiền / đơn (`UC-16`) | **Khóa 1 đơn = 1 bản ghi thu tiền** | Đã chốt | Giữ `uq_order_payments_order_id_active` để chống double-tap khi mạng 4G/5G yếu |
 | 5 | Trạng thái hạn dùng lô (`UC-06`) | **Tính động theo `expires_at` + ngưỡng theo sản phẩm (5B)** | Đã chốt | Dùng `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`) |
 | 6 | Công thức Báo cáo Lãi Lỗ `UC-32` (`SCR-09`) | **Hiển thị song song cả hai (6C)** | Đã chốt | **Lợi nhuận ròng** = `Doanh thu thực thu − Giá vốn lô thực xuất (batch_allocations, gồm hộp tặng)`; hiển thị thêm 2 dòng tham khảo: **Tổng chi nguyên liệu đã chi trong kỳ** (`production_batches.ingredient_cost_vnd`) và **Giá trị hàng đang tồn tủ lạnh** |
-| 7 | Dữ liệu cũ & ánh xạ ERD | **Không có file Excel/sổ sách cũ → giữ nguyên 15 bảng** | Đã chốt | Chủ dự án xác nhận ngày 2026-12-14: trước đây chỉ ghi tay qua Zalo/Telegram và giấy note, **không** có bảng tính cũ để nhập liệu. Kết quả: **0 cột thiếu**, không bổ sung bảng/cột nào cho Bản đầu v1.0; 3 trường tùy chọn ở `yeu-cau.md` Q4 (`email` khách, `ngày sinh` khách, `ảnh chụp chuyển khoản`) vẫn hoãn sang Bản sau |
+| 7 | Dữ liệu cũ & ánh xạ ERD | **Không có file Excel/sổ sách cũ → không phát sinh bảng/cột từ dữ liệu cũ** | Đã chốt | Chủ dự án xác nhận ngày 2026-12-14: trước đây chỉ ghi tay qua Zalo/Telegram và giấy note, **không** có bảng tính cũ để nhập liệu. Kết quả: **0 cột thiếu**, không bổ sung bảng/cột nào cho Bản đầu v1.0; 3 trường tùy chọn ở `yeu-cau.md` Q4 (`email` khách, `ngày sinh` khách, `ảnh chụp chuyển khoản`) vẫn hoãn sang Bản sau |
+| 8 | Thẻ tích điểm (`UC-09`, `UC-16`) | **Bảng `customer_loyalty_ledgers` + cache `customers.loyalty_stamp_count`** | Đã chốt | Chủ dự án xác nhận 2026-12-14: tích 1 lần/đơn khi ≥ 5 hũ **trả tiền** của *Sữa chua nếp cẩm*, tối đa 1 lần/đơn, cộng dồn combo, không hết hạn, dùng chung toàn hệ thống; đủ **5 lần → tặng 2 hũ** kèm đơn; cộng khi `UC-16` hoàn tất, thu hồi khi hủy/giao thất bại đã thu tiền. Nâng ERD lên **16 bảng** |
+| 9 | Bán trực tiếp tại quầy — POS gọn `SCR-10` (khách vãng lai) | **Nới `orders.customer_id` + `orders.customer_phone_snapshot` thành `NULL` được, kèm 2 `CHECK` chống lạm dụng** | Đã chốt | Chủ dự án xác nhận 2026-12-14: khách ghé quầy mua **thường xuyên** nên làm **Mức 3 — POS gọn** ngay ở v1.0 (chưa in bill nhiệt, chưa quản lý két ca). Cho phép **khách vãng lai không SĐT** chỉ với `SELF_PICKUP`: `customer_id = NULL`, `customer_phone_snapshot = NULL`, `customer_name_snapshot = 'Khách vãng lai'` — không tạo `customers`, không ghi `customer_loyalty_ledgers`. Bù lại siết 3 điểm: `ck_orders_delivery_requires_customer` (đơn giao tận nơi **bắt buộc** có `customer_id` + SĐT), `ck_orders_customer_phone_consistency` (2 cột phải cùng NULL hoặc cùng có giá trị), `ck_orders_customer_phone_format` chỉ kiểm khi khác `NULL`. **`Freeship đơn đầu` chỉ xét đơn `COMPLETED` có `delivery_method = 'INTERNAL_BIKE'`** → khách từng mua tại quầy vẫn được freeship đơn giao đầu tiên. **Vẫn 16 bảng**, chỉ tăng từ 70 lên **72 `ck_`** |
 
 ---
 
@@ -509,3 +555,5 @@ erDiagram
 | 2026-12-13 | Cập nhật theo kết quả rà soát: loại bỏ trùng sự thật ở `order_payments.branch_id` & `orders.care_owner_user_id`; đổi `VARCHAR` → `TEXT + CHECK`, `cooked_at` → `cooked_date (DATE)`; bổ sung `UNIQUE`/`CHECK` và tinh gọn index theo truy vấn đọc thật | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Khóa rà soát dữ liệu cũ: xác nhận không có file Excel/sổ sách cũ (chỉ ghi tay Zalo/Telegram + giấy note) → **không thêm bảng/cột**, giữ nguyên ERD 15 bảng cho Bản đầu v1.0 (xem Mục 6, quyết định #7) | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Chuẩn hóa quy ước đặt tên DB (Mục 2): bổ sung đầy đủ quy tắc `snake_case`/không trùng từ khóa SQL/không bắt đầu bằng số, ngoại lệ `*_date` cho cột `DATE`; đổi `users.locked_until` → `locked_until_at`; đặt tên tường minh 15 `pk_`, 26 `fk_`, 65 `ck_` và nêu rõ `uq_user_sessions_token_hash` là `UNIQUE CONSTRAINT` | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Bổ sung **Thẻ tích điểm** vào Bản đầu: thêm bảng `customer_loyalty_ledgers` (16 bảng), cột `customers.loyalty_stamp_count`, `products.is_loyalty_eligible`, `order_items.loyalty_bonus_quantity` (cập nhật cột sinh `total_quantity`), 4 mã `audit_logs.action_type` về tích điểm — xem Mục 6, quyết định #8 | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Bổ sung **Bán trực tiếp tại quầy (POS gọn `SCR-10`)**: nới `orders.customer_id` + `orders.customer_phone_snapshot` cho phép `NULL` (khách vãng lai không SĐT, chỉ `SELF_PICKUP`), thêm `ck_orders_delivery_requires_customer` + `ck_orders_customer_phone_consistency` (70 → **72 `ck_`**), sửa `ck_orders_customer_phone_format` và `idx_orders_customer_status_created`; `Freeship đơn đầu` chỉ xét đơn `COMPLETED` `INTERNAL_BIKE` — xem Mục 6, quyết định #9 | [ADR 001](../adr/001-chon-cong-nghe.md) |

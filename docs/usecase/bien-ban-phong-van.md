@@ -525,3 +525,165 @@ Ba điểm còn để mở đã được Chủ dự án trả lời trực tiế
       case quản lý tài khoản & phân quyền.
 - [ ] Bổ sung mục "Phân quyền" vào `docs/pham-vi.md` và mục "Người dùng mục tiêu" của
       `docs/PRD.md`.
+
+---
+
+## Bổ sung nghiệp vụ Thẻ tích điểm — 2026-12-14
+
+> **Bối cảnh:** Ngày 2026-12-14, Chủ dự án thống nhất với team founder bổ sung chức năng
+> **Thẻ tích điểm giữ chân khách hàng** khi mua sữa chua nếp cẩm. Mục này **bổ sung mới**
+> cho hai biên bản Buổi #01/#02 và phần "Điều chỉnh mô hình phân quyền theo chức vụ" —
+> nội dung cũ **giữ nguyên giá trị lịch sử**.
+
+### Nguyên văn trao đổi
+
+> - "tôi mới thống nhất với team founder đó là có chức năng Thẻ tích điểm giữ chân khách khi mua sữa chua nếp cẩm. Khi có khách hàng tới nhân viên bán hàng sẽ xin hỏi số điện thoại của khách hàng để lưu thông tin tích điểm, nếu số điện thoại đó chưa mua bao giờ thì tạo hồ sơ khách hàng mới (kèm tên) để bắt đầu tích điểm, còn nếu số đó đã đăng ký trước đó rồi thì sẽ hiện cho nhân viên lịch sử mua hàng trước đó. Nếu mỗi lần trên 5 hũ trở lên thì sẽ được tích 1 lần, đủ 5 lần thì tặng 1 hủ."
+> - "Tôi thay đổi một xíu đó là khi tích đủ 5 lần mua thì sẽ được tặng **2 hũ** thay vì 1 hũ trước đó"
+> - "từ 5 hũ trở lên và Tính theo hũ khách trả tiền"
+> - "đơn mua nhiều 10,20 hũ vẫn tích 1 lần; Mỗi đơn đạt ngưỡng chỉ tích tối đa 1 lần VÀ có cộng dồn với khuyến mãi Combo 10 tặng 1 / Combo 20 tặng 3"
+> - "Cộng khi thu tiền hoàn tất đơn; Nếu hủy đơn hoặc giao thất bại thì hệ thống tự trừ lại 1 lần tích (vẫn trong trường hợp đã thu tiền hết rồi)"
+> - "Tặng kèm vào đơn mua hàng"
+> - "Thẻ tích điểm dùng chung toàn hệ thống (Sài Gòn + Bảo Lộc sau này)"
+> - "Điểm tích không hết hạn; Khi mở thêm sản phẩm mới thì chỉ tính riêng Sữa chua nếp cẩm"
+> - "Hũ tặng tích điểm (~4.500đ giá vốn) vẫn trừ tồn FEFO và tính vào giá vốn của chi nhánh xuất hàng giống hũ tặng combo"
+
+### Quyết định đã chốt
+
+1. **Phạm vi: đưa vào BẢN ĐẦU v1.0 (Must)** — tích hợp trực tiếp vào vòng 8 UC Bản đầu
+   (`UC-09`, `UC-14`, `UC-16`, `UC-32`) và 9 màn hình hiện có (`SCR-01`..`SCR-09`).
+   **Không** phát sinh Use Case thứ 9, **không** thêm màn hình mới, **không** vi phạm
+   guardrail #1 của [ADR 001](../adr/001-chon-cong-nghe.md).
+
+2. **Định danh khách & tra cứu tại quầy (`UC-09`, `SCR-06`):** nhân viên hỏi SĐT khách.
+   - SĐT **chưa từng mua** → hiện nhãn *khách mới*, bắt nhập tên để tạo hồ sơ `customers`
+     mới và bắt đầu tích điểm.
+   - SĐT **đã đăng ký** → hiện **lịch sử mua hàng trước đó** (các đơn gần nhất) và
+     **tiến độ thẻ tích điểm `x/5 lần`**.
+
+3. **Ngưỡng tích điểm:** một đơn được tính **1 lần tích** khi tổng `paid_quantity`
+   (hũ **khách trả tiền**, **không** tính hũ tặng combo) của sản phẩm đủ điều kiện
+   **≥ 5 hũ**. Chỉ áp dụng cho **Sữa chua nếp cẩm**; sản phẩm mới thêm về sau **không**
+   tự động áp dụng.
+
+4. **Mỗi đơn tối đa 1 lần tích:** đơn 10 hũ, 20 hũ… vẫn chỉ cộng 1 lần, **không** chia bội.
+   Thẻ tích điểm **cộng dồn** với khuyến mãi combo (Combo 10 tặng 1, Combo 20 tặng 3).
+
+5. **Thời điểm cộng điểm:** cộng `+1` lần tích khi **thu tiền hoàn tất đơn (`UC-16`)**.
+   **Thu hồi `-1` lần tích** khi hủy đơn hoặc giao thất bại **trong trường hợp đã thu tiền**
+   (tức đã từng cộng điểm).
+
+6. **Đổi thưởng:** tích đủ **5 lần** → tặng **2 hũ** Sữa chua nếp cẩm, nhận dưới hình thức
+   **tặng kèm vào đơn mua hàng** (không tạo đơn 0 đồng). Điểm tích **không hết hạn** và
+   **dùng chung toàn hệ thống** (Sài Gòn + Bảo Lộc sau này).
+
+7. **Tồn kho & lãi lỗ:** 2 hũ tặng thẻ tích điểm vẫn là hàng thật rời tủ → **trừ tồn kho
+   FEFO (`UC-14`)** và **tính vào giá vốn của chi nhánh xuất hàng (`UC-32`)** giống hũ
+   tặng kèm combo (**~4.500 VND/hộp**).
+
+> ❗ Ba điểm làm thay đổi bức tranh nghiệp vụ: (1) bảng `customers` từ chỗ chỉ phục vụ
+> kiểm tra `Freeship đơn đầu` nay trở thành **thẻ tích điểm** có số dư; (2) số điểm cộng
+> phụ thuộc **thời điểm thu tiền**, không phụ thuộc lúc lên đơn → hủy đơn đã thu tiền phải
+> **thu hồi điểm**; (3) tổng hộp thực xuất của một dòng đơn có **3 thành phần** (hộp tính
+> tiền + hộp tặng combo + hộp tặng tích điểm), ảnh hưởng trực tiếp `UC-14` và `UC-32`.
+
+### Việc cần làm sau quyết định này
+
+- [ ] Bổ sung mục quy tắc Thẻ tích điểm vào [nghiep-vu.md](nghiep-vu.md).
+- [ ] Cập nhật luồng chính / ngoại lệ / tiêu chí chấp nhận của `UC-09`, `UC-14`, `UC-16`,
+      `UC-32` trong [use-case.md](use-case.md).
+- [ ] Đồng bộ mô tả phạm vi Bản đầu ở [pham-vi.md](pham-vi.md) và `docs/PRD.md`
+      (giữ nguyên 8 UC Must / 9 màn hình).
+- [ ] Thiết kế dữ liệu: bảng sổ cái tích điểm, cột số dư trên `customers`, cột hũ tặng
+      tích điểm trên `order_items`, cờ sản phẩm đủ điều kiện — trong
+      [database/so-do.md](../database/so-do.md).
+- [ ] Bổ sung endpoint tra cứu khách vào [phan-quyen.md](../phan-quyen.md) và mã lỗi
+      `BIZ-012` vào [bang-ma-loi.md](../bang-ma-loi.md).
+- [ ] Cập nhật [man-hinh.md](../man-hinh.md) và [wireframe/index.html](../wireframe/index.html)
+      cho `SCR-06` / `SCR-07` / `SCR-08`.
+
+---
+
+## Bổ sung nghiệp vụ Bán trực tiếp tại quầy (POS gọn `SCR-10`) — 2026-12-14
+
+### Nguyên văn trao đổi
+
+> "trong trường hợp khách hàng tự đến trực tiếp quầy của tôi mua thì sao? có cần thay đổi gì không?"
+
+> "tỷ lệ khách ghé trực tiếp quầy mua thường xuyên"
+
+> "Với Freeship đơn đầu: khách từng ghé quầy mua rồi, sau đó đặt ship lần đầu thì có hay
+> không được Freeship? vẫn được freeship"
+
+> "Chọn Mức 3 (POS gọn SCR-10 ngay ở v1.0)"
+
+> "xác nhận chưa làm in bill nhiệt & quản lý két ca ở v1.0, và cho phép khách vãng lai
+> không SĐT (không tích điểm, không ảnh hưởng Freeship)"
+
+### Bối cảnh & vấn đề phát hiện
+
+Luồng cũ chỉ có `Khách tự ghé lấy` (`SELF_PICKUP`) dành cho khách **đặt trước rồi ghé lấy**,
+phải đi qua 5–6 bước ở 2 màn hình (`SCR-06` → `SCR-07` → `Nhận soạn` → `Xuất kho FEFO` →
+`Sẵn sàng giao` → `Thu tiền tại quầy`). Với khách **bước thẳng vào quầy mua ngay** (10–15 giây
+một lượt) thì luồng này quá dài, đồng thời vướng 3 điểm:
+
+1. **Lệch quyền 1 người đứng quầy:** `Sale & CSKH` được tạo đơn nhưng không được xuất kho/thu
+   tiền; `Vận hành chi nhánh` được xuất kho/thu tiền nhưng không được tạo đơn.
+2. **Khách mua lẻ 1–2 hũ ngại đọc SĐT:** trước đây mọi đơn đều bắt buộc `customer_id` có SĐT
+   10 số, dễ sinh SĐT giả và dồn điểm tích sai vào một số giả.
+3. **`Freeship đơn đầu` bị mất oan:** khách từng ghé quầy mua 1 lần (vốn không mất ship), hôm
+   sau đặt giao tận nơi lần đầu lại bị tính là khách cũ.
+
+### Quyết định đã chốt
+
+| # | Nội dung | Giá trị đã chốt |
+|---|---|---|
+| 1 | Mức áp dụng | **Mức 3** — thêm màn hình riêng **`SCR-10: Bán tại quầy (POS gọn)`** (`/ban-tai-quay`) **ngay ở Bản đầu v1.0**, không nhồi nút tắt vào `SCR-06` |
+| 2 | Phạm vi v1.0 của POS | Chỉ **POS gọn**: chọn món/combo 1 chạm (kèm tồn tủ lạnh) + tra cứu SĐT thông minh **hoặc** gạt *Khách vãng lai* + đổi thẻ `5/5 → 2 hũ` + chọn `Tiền mặt`/`Chuyển khoản` + 1 nút `Thu tiền & Xuất tủ ngay` |
+| 3 | **Không làm ở v1.0** | **Không in hóa đơn bill nhiệt**; **không quản lý mở/đóng ca két tiền**; không quét mã vạch, không chiết khấu tay, không tính tiền thối |
+| 4 | Khách vãng lai | Được phép **không lưu SĐT** khi bán tại quầy: `orders.customer_id = NULL`, `customer_phone_snapshot = NULL`, `customer_name_snapshot = 'Khách vãng lai'`; **không tích điểm**, **không đổi thưởng**, **không ảnh hưởng Freeship**. Chỉ hợp lệ với `SELF_PICKUP` |
+| 5 | `Freeship đơn đầu` | Chỉ xét các đơn `COMPLETED` có **giao tận nơi** (`INTERNAL_BIKE`). Đơn `SELF_PICKUP` (kể cả mua tại quầy) **không** làm mất quyền Freeship đơn giao đầu tiên |
+| 6 | Một giao dịch | `Thu tiền & Xuất tủ ngay` chạy trọn gói trong **1 giao dịch DB**: tạo đơn (`UC-09`) + trừ kho FEFO (`UC-14`) + thu tiền & cộng `+1` lần tích nếu có SĐT và ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền (`UC-16`) |
+| 7 | Quyền gọi POS | `Chủ shop (Admin)` toàn quyền **hoặc** tài khoản kiêm đồng thời `Sale & CSKH` + `Vận hành chi nhánh` tại đúng chi nhánh; thiếu 1 trong 2 vai trò → `AUTH-002` |
+
+### Ảnh hưởng tới hồ sơ thiết kế
+
+- **Số bảng CSDL vẫn là 16** — không thêm bảng; chỉ nới `orders.customer_id` và
+  `orders.customer_phone_snapshot` cho phép `NULL` (kèm 2 ràng buộc chống lạm dụng).
+- **Số màn hình 9 → 10** (`SCR-01`..`SCR-10`); **số Use Case Must vẫn là 8**
+  (`SCR-10` nằm trong `UC-09` + `UC-14` + `UC-16`, không phát sinh UC mới).
+- **Endpoint mới 1 cái:** `POST /api/orders/counter-sale` (31 → 32 endpoint).
+- **Không thêm mã lỗi mới** — dùng lại `VAL-001`, `VAL-002`, `VAL-003`, `BIZ-004`, `BIZ-012`,
+  `AUTH-002`.
+
+### Việc cần làm sau quyết định này
+
+- [x] Bổ sung mục quy tắc Bán tại quầy vào [nghiep-vu.md](nghiep-vu.md).
+- [x] Cập nhật luồng chính / ngoại lệ / tiêu chí chấp nhận của `UC-09`, `UC-14`, `UC-16`.
+- [x] Đồng bộ phạm vi ở [pham-vi.md](pham-vi.md) và `docs/PRD.md` (10 màn hình).
+- [x] Nới ràng buộc `orders` + thêm 2 `CHECK` trong
+      [database/so-do.md](../database/so-do.md).
+- [x] Thêm endpoint `POST /api/orders/counter-sale` vào [phan-quyen.md](../phan-quyen.md).
+- [x] Đặc tả `SCR-10` trong [man-hinh.md](../man-hinh.md) và
+      [wireframe/index.html](../wireframe/index.html).
+
+---
+
+## Bổ sung nghiệp vụ Tra cứu SĐT thông minh (`SCR-06`, `SCR-10`) — 2026-12-14
+
+**Bối cảnh:** Nhân viên phải nhớ hoặc gõ đúng đủ 10 số mới thấy hồ sơ khách → chậm,
+dễ tạo trùng hồ sơ khi khách đọc số lộn xộn. Đã chốt **nhóm 1 + 2 + 4** (gõ tắt thông minh).
+
+**Quyết định đã chốt:**
+
+1. **Chuẩn hóa SĐT trước khi so khớp:** bỏ khoảng trắng, dấu chấm, gạch ngang;
+   `+84` → `0` (ví dụ `+84 903 111 222` → `0903111222`).
+2. **Tìm theo 3 kiểu cùng lúc:** đầu số (khớp từ đầu, ưu tiên hạng 1) · **4 số cuối**
+   (khớp giữa chuỗi) · **tên không dấu** (bỏ dấu tiếng Việt bằng `stripAccents`).
+3. **Chốt chặn hiệu năng:** chỉ tìm khi gõ **≥ 3 ký tự**; trả tối đa **5 kết quả** mỗi lần.
+4. **Kỹ thuật:** bật `pg_trgm` + `idx_customers_phone_trgm`, `idx_customers_full_name_trgm`;
+   endpoint đổi từ `lookup?phone=` sang **`lookup?q=`** (nhận cả số lẫn tên).
+5. **Giao diện:** ô **SĐT đứng trước** ô Tên khách; dưới ô hiện khối **`GỢI Ý KHÁCH`**
+   (tên · SĐT · tiến độ thẻ · nhãn đủ điều kiện tặng). Bấm 1 dòng là điền hết hồ sơ.
+
+**Ảnh hưởng hồ sơ:** đã áp dụng cho `SCR-06` (tạo đơn) và `SCR-10` (bán tại quầy).
+Không phát sinh Use Case mới; vẫn thuộc `UC-09` (tìm/tạo hồ sơ khách khi lập đơn).

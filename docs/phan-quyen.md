@@ -101,9 +101,11 @@
 
 | Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
 |---|---|---|---|---|---|---|
+| `UC-09` | Tra cứu khách theo SĐT, lịch sử mua hàng & thẻ tích điểm (`GET /api/customers/lookup` — `SCR-06`) | Được | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-09` | Xem danh sách đơn hàng (`GET /api/orders` — `SCR-05`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
 | `UC-09` | Xem chi tiết đơn hàng (`GET /api/orders/:id` — `SCR-07`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
 | `UC-09` | Tạo đơn hàng mới (`POST /api/orders` — `SCR-06`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-09` | Bán nhanh tại quầy — tạo đơn `SELF_PICKUP`, xuất kho FEFO và thu tiền trong **1 giao dịch** (`POST /api/orders/counter-sale` — `SCR-10`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
 | `UC-09` | Cập nhật đơn hàng chưa khóa (`PATCH /api/orders/:id`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-09` | Duyệt ghi đè Freeship đơn đầu (`POST /api/orders/:id/override-freeship`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-09` | Hủy đơn chưa thu tiền (`POST /api/orders/:id/cancel` khi `payment_status = 'UNPAID'`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
@@ -160,6 +162,22 @@
   `unit_ref_cost_vnd`, `unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`.
 - **Sản phẩm (`UC-02`)** — chỉ thấy `unit_sale_price_vnd`; **ẩn** `unit_ref_cost_vnd` ở
   `GET /api/products` (khớp `UC-02` TC-08).
+- **Bán tại quầy (`POST /api/orders/counter-sale` — `SCR-10`)** — endpoint này cần **đồng thời** 2 vai trò `Sale & CSKH` + `Vận hành chi nhánh` trên cùng tài khoản (multi-role) trong đúng phạm vi chi nhánh đang thao tác; tài khoản chỉ có `Sale & CSKH` đơn lẻ → `AUTH-002`. Với khách **vãng lai không SĐT** (`customer_id = NULL`) thì không gọi `/api/customers/lookup` và không ghi sổ cái tích điểm.
+- **Thẻ tích điểm (`UC-09`)** — được gọi `GET /api/customers/lookup?q=...` khi nhân viên nhập
+  SĐT **hoặc tên khách** tại `SCR-06`.
+  - **Chuẩn hóa tự động (`q`)** trước khi truy vấn: bỏ khoảng trắng, dấu chấm, gạch nối, ngoặc;
+    `+84xxxxxxxxx` / `84xxxxxxxxx` → `0xxxxxxxxx`; so khớp tên bằng `LOWER()` + bỏ dấu tiếng Việt
+    (`đ` → `d`) để gõ `chi thao` vẫn ra `Chị Thảo`.
+  - **Ba kiểu khớp:** đúng 10 số SĐT (khách cũ, trả kèm lịch sử đơn), **tiền tố SĐT**, **4 số cuối**,
+    hoặc **tên gần đúng** (dùng chỉ mục GIN `pg_trgm` ở `so-do.md` Mục 5).
+  - Response chỉ trả: hồ sơ khách (`full_name`, `phone` chuẩn hóa), `loyalty_stamp_count`
+    (dùng chung toàn hệ thống, không hết hạn) và **các đơn gần nhất của chính SĐT đó** (`order_code`,
+    `created_at`, `paid_quantity`, `status`).
+  - **Chốt chặn bảo mật (NĐ 13/2023/NĐ-CP, chống dò quét SĐT):** `q` **tối thiểu 3 ký tự** (ngắn hơn →
+    `VAL-002`), **tối đa 5 kết quả** mỗi lần gọi, không trả tổng số khách khớp và không hỗ trợ phân
+    trang — mỗi lần gõ lại là một lần gọi mới, có giới hạn tần suất ở tầng API.
+  - `Vận hành chi nhánh`, `Giao hàng`, `Kế toán` được gọi endpoint này → `AUTH-002`; vai trò khác bị
+    chặn hoàn toàn.
 - Trên `GET /api/branches`: chỉ trả chi nhánh thuộc phạm vi chức vụ (`AUTH-002` nếu truyền
   `branchId` ngoài phạm vi).
 
@@ -185,6 +203,8 @@
   `allocation_type = 'RETURN_RESTOCK'` + `audit_logs.INVENTORY_RETURNED`. `SHIPPER` chỉ được báo
   `Giao thất bại`, **không** tự cộng lại tồn.
 
+- **Bán tại quầy (`SCR-10`)** — `Vận hành chi nhánh` chỉ gọi được `POST /api/orders/counter-sale` khi tài khoản **kiêm thêm** `Sale & CSKH`; chỉ có `Vận hành` đơn lẻ → `AUTH-002` (vì bán tại quầy vừa tạo đơn vừa xuất kho vừa thu tiền).
+
 ### 3.4 Giao hàng (Shipper nội bộ)
 
 - Mọi endpoint đơn/giao/thu tiền bắt buộc **hai** điều kiện:
@@ -208,7 +228,8 @@
 
 ### 3.6 Bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)
 
-- Bản đầu **giữ nguyên ERD 15 bảng** của [database/so-do.md](database/so-do.md) (xác nhận
+- Bản đầu dùng **16 bảng** của [database/so-do.md](database/so-do.md) — 15 bảng gốc cộng
+  `customer_loyalty_ledgers` phục vụ Thẻ tích điểm (xác nhận
   2026-12-14). Ba trường tùy chọn đã nêu ở [yeu-cau.md](yeu-cau.md) Q4 — `email` khách, `ngày sinh`
   khách, `ảnh chụp chuyển khoản` — **chưa** bổ sung ở v1.0, chuyển sang **Bản sau** cùng lúc với
   `UC-34` màn hình tra cứu và `UC-07` hao hụt.
@@ -224,7 +245,7 @@
 | Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
 | Không rò rỉ UC Bản sau (`UC-07`, `UC-12`, `UC-18`, `UC-19..26`, `UC-29..31`, `UC-33`, `UC-34` màn hình) | Không có hàng nào |
-| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 6 dòng menu; `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
+| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 7 dòng menu (thêm `SCR-10` Bán tại quầy POS); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
 | Khớp bảng mã lỗi v1.1 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006` |
 
 ---
@@ -235,3 +256,5 @@
 |---|---|---|
 | 2026-12-14 | Ban hành v1.0: ma trận 8 UC Must × 5 chức vụ (30 hàng endpoint dự kiến), quy tắc row-level/field-level, chốt Sale xử lý mọi đơn trong phạm vi chi nhánh, chỉ Bếp/Admin được hoàn tủ, giữ ERD 15 bảng cho Bản đầu | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Chốt `Kế toán` = `Được` với `GET /api/orders/:id` (chi tiết đơn, gồm SĐT khách) để đối soát từng đơn; Mục 3.5 không còn mục treo trước khi viết `docs/api.md` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Bổ sung **Thẻ tích điểm**: thêm 1 hàng endpoint `GET /api/customers/lookup` (30 → 31 hàng) chỉ cho `Admin` & `Sale & CSKH`; cập nhật Mục 3.6 lên 16 bảng | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Bổ sung **Bán tại quầy — POS gọn `SCR-10`**: thêm endpoint `POST /api/orders/counter-sale` (31 → **32 endpoint**), quy định tài khoản phải kiêm đồng thời `Sale & CSKH` + `Vận hành chi nhánh`, cho phép khách vãng lai `customer_id = NULL` (không tích điểm, không ảnh hưởng `Freeship đơn đầu`) |

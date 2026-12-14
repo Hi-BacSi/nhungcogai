@@ -78,6 +78,7 @@
 | `BIZ-009` | `409` | Giao hàng nội bộ khi chi nhánh chưa có tài khoản Shipper hoặc vận hành không kiêm Shipper tự chốt giao tận nơi (`UC-14` E5/E9) | Chưa có nhân sự Giao hàng hợp lệ cho đơn giao tận nơi tại chi nhánh này. |
 | `BIZ-010` | `422` | Thiếu lý do bắt buộc khi hủy đơn đã thu tiền hoặc duyệt ghi đè freeship (`UC-09` E9/E10) | Vui lòng nhập lý do để lưu vào nhật ký đối chiếu. |
 | `BIZ-011` | `409` | Tạo đơn mới cho SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh (`UC-09` E7) | Số điện thoại này đã có đơn đang chờ soạn trong hôm nay tại chi nhánh. Vui lòng kiểm tra hoặc gộp vào đơn hiện có. |
+| `BIZ-012` | `409` | Đổi thưởng Thẻ tích điểm khi khách chưa đủ 5 lần tích, đơn không có sản phẩm đủ điều kiện (Sữa chua nếp cẩm), hoặc cố đổi nhiều hơn 1 lần trong cùng đơn (`UC-09` E13) | Khách chưa đủ 5 lần tích điểm hoặc đơn chưa có Sữa chua nếp cẩm để áp dụng tặng 2 hũ. |
 
 > **Quy ước bổ sung mã mới ở Giai đoạn 5:** đặt mã theo nhóm `<NHÓM>-<SỐ>` (`AUTH` · `VAL` · `BIZ` · `APP` · `DB`) và tăng số tiếp theo trong nhóm; ghi rõ mã HTTP (`400` khi thiếu/sai dữ liệu, `404` khi không tìm thấy bản ghi, `409` khi xung đột trạng thái/nghiệp vụ, `422` khi dữ liệu đúng kiểu nhưng vi phạm quy tắc); câu tiếng Việt phải ngắn, nói được người dùng cần làm gì tiếp.
 
@@ -88,4 +89,5 @@
 | Ngày | Thay đổi |
 | --- | --- |
 | 2026-12-13 | Ban hành bảng mã lỗi v1.0 phủ trọn 8 UC BẢN ĐẦU (`AUTH`, `VAL`, `BIZ`, `APP`, `DB`) |
+| 2026-12-14 | Bổ sung **`BIZ-012`** (`409`) chặn đổi thưởng Thẻ tích điểm khi chưa đủ 5 lần tích hoặc đơn không có *Sữa chua nếp cẩm* (`UC-09` E13) — tổng **26 mã** |
 | 2026-12-14 | Tái cấu trúc v1.1: thêm mục **Quy tắc chung**; tách **Phần 1 (mã lỗi nền tảng)** và **Phần 2 (mã lỗi nghiệp vụ)**; bảng chuyển sang **4 cột** (tách riêng cột `HTTP`); chuyển khuôn JSON sang dạng phẳng `{ code, message, details }` (bỏ lớp `error`, `traceId` chuyển sang header `X-Trace-Id`); giữ nguyên toàn bộ 24 mã cũ; bổ sung **`BIZ-011`** (`409`) chặn tạo đơn trùng cùng SĐT trong ngày (`UC-09` E7) — tổng **25 mã** |

@@ -2,10 +2,12 @@
 
 > **Phạm vi tài liệu:** Chỉ đặc tả **8 Use Case thuộc nhóm BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) và [use-case.md](usecase/use-case.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`.
 >
-> **3 ràng buộc cắt gọn đã áp dụng (theo `pham-vi.md`):**
+> **5 ràng buộc cắt gọn đã áp dụng (theo `pham-vi.md`):**
 > 1. **Seed sẵn (`UC-01`):** 5 tài khoản founder/vai trò và 2 chi nhánh (`Sài Gòn — Đang hoạt động`, `Bảo Lộc — Chưa khai trương`) được khởi tạo sẵn — **không** tạo màn hình quản trị tài khoản (`UC-33`) hay bật/tắt chi nhánh (`UC-03`).
 > 2. **Phương thức giao (`UC-14`):** Bản đầu chỉ hỗ trợ `Nhân viên đi xe máy giao` và `Khách tự ghé lấy` — **không** có màn hình/luồng đơn vị vận chuyển ngoài (`UC-18`).
 > 3. **Công thức lãi lỗ (`UC-32`):** Tính `Doanh thu thực thu (UC-16) − Giá vốn & nguyên liệu (UC-04, UC-09, UC-14)`; các khoản hao hụt (`UC-07`), vận hành (`UC-29`), marketing (`UC-30`) và gói tháng (`UC-19`) mặc định bằng `0` kèm cảnh báo thiếu chi phí (`E4`).
+> 4. **Bán trực tiếp tại quầy (`SCR-10`) — POS gọn:** chọn món 1 chạm + tra cứu SĐT/khách vãng lai + đổi thẻ `5/5 → 2 hũ` + `Tiền mặt`/`Chuyển khoản` + 1 nút `Thu tiền & Xuất tủ ngay`; **chưa** in bill nhiệt, **chưa** quản lý két ca; khách vãng lai không SĐT được phép mua (không tích điểm).
+> 5. **`Freeship đơn đầu`:** chỉ xét đơn `Hoàn tất` giao tận nơi (`INTERNAL_BIKE`); đơn `SELF_PICKUP` (mua tại quầy / ghé lấy) **không** làm mất quyền freeship.
 >
 > **Lưu ý kiến trúc:** Chưa nối API/DB ở bước này. Mọi kiểm tra quyền `AUTH-002` và giao dịch FEFO ở Giai đoạn 4 sẽ đặt ở `src/api` + PostgreSQL; UI chỉ trình bày, ẩn menu theo vai trò và xử lý 4 trạng thái chuẩn theo [quy-uoc-giao-dien.md](quy-uoc-giao-dien.md) và [bang-ma-loi.md](bang-ma-loi.md).
 
@@ -20,10 +22,11 @@
 | `UC-04` | **SCR-03: Ghi nhận Mẻ nấu & Nhập lô** (`/me-nau`) | `Vận hành chi nhánh (Bếp & Kho)`: tạo & xem mẻ tại đúng 1 chi nhánh được gán (khóa cứng chi nhánh).<br>`Chủ shop (Admin)`: toàn quyền mọi chi nhánh đang hoạt động.<br>`Kế toán`: chỉ xem/đối soát giá vốn mẻ.<br>`Sale & CSKH`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton danh sách mẻ gần đây + khóa nút `Lưu mẻ nấu` khi đang gửi.<br>**Empty:** `"Chưa có mẻ nấu nào trong kỳ"` + gợi ý nhập mẻ đầu tiên (nếu có quyền tạo).<br>**Error:** `VAL-001` khi thiếu SP/ngày nấu; `VAL-003` khi số hộp ≤ 0 hoặc bỏ trống/nhập `0` chi phí nguyên liệu; `VAL-004` khi ngày nấu ở tương lai; cảnh báo xác nhận khi chi phí bất thường so với định mức 4.500đ/hộp; `AUTH-002` khi sai chức vụ/khác chi nhánh.<br>**Success:** Tự tính `Ngày hết hạn = ngày nấu + hạn SP` (+9 ngày), `Giá vốn/hộp = chi phí ÷ số hộp`, tạo mã lô mới và cộng tồn vào `SCR-04`. | |
 | `UC-06` | **SCR-04: Tồn kho Tủ lạnh (FEFO)** (`/ton-kho`) | `Vận hành chi nhánh`: xem & thao tác trong 1 chi nhánh được gán.<br>`Chủ shop (Admin)`: xem gộp và lọc tách Sài Gòn / Bảo Lộc.<br>`Sale & CSKH`: chỉ xem `Tồn khả dụng để bán` (ẩn giá vốn lô).<br>`Kế toán`: chỉ xem/đối soát tồn & giá vốn.<br>`Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton 3 thẻ tóm tắt + bảng lô FEFO.<br>**Empty:** `"Tủ lạnh chưa có lô nào"` và `Tồn khả dụng để bán = 0 hộp` + nút `Ghi nhận mẻ nấu` (ẩn với Sale/Kế toán).<br>**Error:** `AUTH-002` nếu xem chi nhánh ngoài phạm vi hoặc cố chỉnh sửa khi không có quyền; `APP-000`/`DB-001` kèm nút `Tải lại`.<br>**Success:** Sắp xếp lô theo hạn dùng gần nhất trước (FEFO); gắn nhãn `Còn hạn` / `Sắp hết hạn` (≤ 2 ngày) / `Đã quá hạn` (> 9 ngày) và **tự loại lô quá hạn khỏi `Tồn khả dụng để bán`**. | |
 | `UC-09`, `UC-14` | **SCR-05: Danh sách Đơn hàng** (`/don-hang`) | `Sale & CSKH`: xem, lọc, tạo/sửa/hủy đơn trong phạm vi chi nhánh.<br>`Chủ shop (Admin)`: toàn quyền (kể cả hủy đơn đã thu tiền).<br>`Vận hành chi nhánh`: xem đơn `Chờ soạn`, `Chờ mẻ mới`, `Sẵn sàng giao` tại chi nhánh để nhận soạn.<br>`Kế toán`: chỉ xem.<br>`Giao hàng`: bị chặn ở danh sách chung (dùng `SCR-08`). | **Loading:** Skeleton bộ lọc chip trạng thái + bảng đơn hàng.<br>**Empty:** `"Chưa có đơn hàng phù hợp bộ lọc"` + nút `Tạo đơn mới` (hiện với Sale/Admin) hoặc `Xóa bộ lọc`.<br>**Error:** `AUTH-002` khi xem chi nhánh ngoài phạm vi hoặc Shipper mở danh sách chung; `APP-000` + `Thử lại`.<br>**Success:** Danh sách đơn rõ mã đơn, khách, sản phẩm/combo, tổng hộp thực xuất (gồm hộp tặng), nhãn `Freeship đơn đầu`, chi nhánh, người đang soạn, trạng thái (`Chờ mẻ mới` / `Chờ soạn` / `Sẵn sàng giao` / `Đang giao` / `Hoàn tất` / `Đã hủy`). | |
-| `UC-09` | **SCR-06: Tạo / Sửa Đơn hàng** (`/don-hang/tao`, `/don-hang/:id/sua`) | `Sale & CSKH` (trong phạm vi chi nhánh) và `Chủ shop (Admin)` (toàn quyền).<br>`Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002`. | **Loading:** Khóa nút `Lưu đơn hàng` + spinner khi kiểm tra tồn & lưu.<br>**Empty:** Form mặc định chi nhánh đang hoạt động (vô hiệu hóa `Bảo Lộc — Chưa khai trương`), 1 dòng sản phẩm trống.<br>**Error:** `VAL-001` khi thiếu tên/địa chỉ giao tận nơi/ngày hẹn giao; `VAL-002` khi sai định dạng SĐT; `VAL-003` khi SL ≤ 0; `VAL-004` khi ngày hẹn quá khứ; `BIZ-011` khi SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh (chặn lưu); `BIZ-004` khi không đủ tồn khả dụng (kể cả thiếu hộp tặng kèm/hàng quá hạn); `BIZ-007` khi sửa đơn `Hoàn tất`; `AUTH-002` khi thao tác ngoài chi nhánh.<br>**Success:** Tự cộng hộp tặng kèm combo (hiện tách `Hộp tính tiền` / `Hộp tặng 0đ` / `Tổng thực xuất`), tự gắn `Freeship đơn đầu` nếu SĐT chưa có đơn `Hoàn tất`, lưu đơn sang `Chờ soạn` (đủ hàng) hoặc `Chờ mẻ mới` (hẹn ngày sau). | |
-| `UC-09`, `UC-14`, `UC-16` | **SCR-07: Chi tiết & Soạn / Giao đơn hàng** (`/don-hang/:id`) | `Chủ shop (Admin)`: toàn quyền.<br>`Vận hành chi nhánh`: nhận soạn, xuất kho FEFO, chuyển `Sẵn sàng giao`, phân công Shipper, thu tiền nếu `Khách tự ghé lấy`.<br>`Sale & CSKH`: xem, sửa/hủy khi chưa thu tiền.<br>`Kế toán`: chỉ xem.<br>`Giao hàng`: chỉ xem đơn được phân công cho mình. | **Loading:** Skeleton khối thông tin đơn, bảng đề xuất lô FEFO & lịch sử xuất.<br>**Empty:** Khối `Lịch sử xuất lô` hiển thị `"Chưa xuất kho — bấm Nhận soạn để giữ đơn"` khi đơn ở `Chờ soạn`/`Chờ mẻ mới`.<br>**Error:** `BIZ-006` khi người khác đã bấm `Nhận soạn` trước (hiện tên người đang soạn); `BIZ-004`/`BIZ-005` khi tồn khả dụng vừa thay đổi hoặc lô vừa quá hạn không đủ xuất FEFO; `BIZ-007` khi cố sửa/hủy đơn `Hoàn tất`; `AUTH-002` khi Sale hủy đơn đã thu tiền hoặc Shipper mở đơn không được giao.<br>**Success:** Khóa soạn đơn chống trùng; tự trừ tồn nhiều lô theo FEFO (bỏ qua lô quá hạn, trừ đủ cả hộp tặng); chọn `Nhân viên đi xe máy giao` hoặc `Khách tự ghé lấy`; chuyển `Sẵn sàng giao` / thu tiền ghé lấy / hủy đơn có lý do. | |
-| `UC-14`, `UC-16` | **SCR-08: Đơn giao & Thu tiền (Shipper / Ghé lấy)** (`/giao-hang`) | `Giao hàng (Shipper nội bộ)`: chỉ thấy và thao tác đơn được phân công tại chi nhánh mình.<br>`Vận hành chi nhánh`: chỉ thấy & thu tiền đơn `Khách tự ghé lấy` tại chi nhánh mình.<br>`Chủ shop (Admin)`: xem & thao tác toàn bộ.<br>`Sale & CSKH`, `Kế toán`: chặn thu tiền (`AUTH-002`, Kế toán chỉ xem đối soát). | **Loading:** Skeleton danh sách thẻ đơn cần giao/thu tiền (mobile-first).<br>**Empty:** `"Không có đơn nào cần giao hoặc chờ thu tiền"` + nút chuyển sang `SCR-05` (nếu có quyền).<br>**Error:** `VAL-001` khi chưa chọn `Tiền mặt` / `Chuyển khoản`; `VAL-003` khi số tiền thực thu trống hoặc < 0; `BIZ-008` khi xác nhận thu đơn đã `Đã thanh toán`; `BIZ-007` khi chuyển ngược đơn `Hoàn tất`; `AUTH-002` khi Shipper mở/thu đơn của người khác hoặc Bếp bấm `Đang giao` cho đơn ship tận nơi.<br>**Success:** Chuyển `Sẵn sàng giao` → `Đang giao` → xác nhận thực thu (`Tiền mặt`/`Chuyển khoản`) → chốt `Đã thanh toán` & `Hoàn tất` (hoặc `Giao thất bại` + xử lý hoàn tủ/hủy); cập nhật ngay doanh thu sang `SCR-09`. | |
+| `UC-09` | **SCR-06: Tạo / Sửa Đơn hàng** (`/don-hang/tao`, `/don-hang/:id/sua`) | `Sale & CSKH` (trong phạm vi chi nhánh) và `Chủ shop (Admin)` (toàn quyền).<br>`Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002`. | **Loading:** Khóa nút `Lưu đơn hàng` + spinner khi kiểm tra tồn & lưu.<br>**Empty:** Form mặc định chi nhánh đang hoạt động (vô hiệu hóa `Bảo Lộc — Chưa khai trương`), 1 dòng sản phẩm trống.<br>**Error:** `VAL-001` khi thiếu tên/địa chỉ giao tận nơi/ngày hẹn giao; `VAL-002` khi sai định dạng SĐT; `VAL-003` khi SL ≤ 0; `VAL-004` khi ngày hẹn quá khứ; `BIZ-012` khi đổi 5 lần tích → 2 hũ mà khách chưa đủ 5 lần hoặc đơn không có *Sữa chua nếp cẩm*; `BIZ-011` khi SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh (chặn lưu); `BIZ-004` khi không đủ tồn khả dụng (kể cả thiếu hộp tặng kèm/hàng quá hạn); `BIZ-007` khi sửa đơn `Hoàn tất`; `AUTH-002` khi thao tác ngoài chi nhánh.<br>**Success:** Ô **Số điện thoại\*** đứng **trước** ô **Tên khách hàng\*** và dùng `inputmode="tel"` để bàn phím số tự bật; SĐT dán vào được **tự làm sạch** (bỏ khoảng trắng/dấu chấm/gạch nối, `+84`/`84` → `0`) và điền ngay khi đủ 10 số. Khi gõ **≥ 3 ký tự** (đầu số, 4 số cuối hoặc tên có/không dấu) hiện **hộp gợi ý tối đa 5 khách** ngay dưới ô SĐT, mỗi dòng `Tên · SĐT · x/5 lần` (kèm badge `Đủ tặng 2 hũ` khi `5/5`); bấm 1 dòng là điền trọn tên + SĐT + địa chỉ + thẻ tích điểm. Tự tra cứu Thẻ tích điểm theo SĐT (khách mới → badge `Khách mới (0/5 lần)` + bắt nhập tên; khách cũ → hiện tên, **lịch sử mua hàng gần nhất** và tiến độ `x/5 lần`), cho bật `Đổi 5 lần tích → Tặng 2 hũ` khi đủ `5/5`; tự cộng hộp tặng kèm combo và hộp tặng tích điểm (hiện tách `Hộp tính tiền` / `Hộp tặng combo 0đ` / `Hộp tặng tích điểm 0đ` / `Tổng thực xuất`), tự gắn `Freeship đơn đầu` nếu SĐT chưa có đơn `Hoàn tất` **giao tận nơi** (`INTERNAL_BIKE`; đơn `SELF_PICKUP`/mua tại quầy không làm mất quyền freeship), lưu đơn sang `Chờ soạn` (đủ hàng) hoặc `Chờ mẻ mới` (hẹn ngày sau); nếu bật đổi thưởng thì trừ ngay `-5` lần tích của khách. | |
+| `UC-09`, `UC-14`, `UC-16` | **SCR-07: Chi tiết & Soạn / Giao đơn hàng** (`/don-hang/:id`) | `Chủ shop (Admin)`: toàn quyền.<br>`Vận hành chi nhánh`: nhận soạn, xuất kho FEFO, chuyển `Sẵn sàng giao`, phân công Shipper, thu tiền nếu `Khách tự ghé lấy`.<br>`Sale & CSKH`: xem, sửa/hủy khi chưa thu tiền.<br>`Kế toán`: chỉ xem.<br>`Giao hàng`: chỉ xem đơn được phân công cho mình. | **Loading:** Skeleton khối thông tin đơn, bảng đề xuất lô FEFO & lịch sử xuất.<br>**Empty:** Khối `Lịch sử xuất lô` hiển thị `"Chưa xuất kho — bấm Nhận soạn để giữ đơn"` khi đơn ở `Chờ soạn`/`Chờ mẻ mới`.<br>**Error:** `BIZ-006` khi người khác đã bấm `Nhận soạn` trước (hiện tên người đang soạn); `BIZ-004`/`BIZ-005` khi tồn khả dụng vừa thay đổi hoặc lô vừa quá hạn không đủ xuất FEFO; `BIZ-007` khi cố sửa/hủy đơn `Hoàn tất`; `AUTH-002` khi Sale hủy đơn đã thu tiền hoặc Shipper mở đơn không được giao.<br>**Success:** Khóa soạn đơn chống trùng; tự trừ tồn nhiều lô theo FEFO (bỏ qua lô quá hạn, trừ đủ cả hộp tặng combo và **2 hộp tặng tích điểm**); chọn `Nhân viên đi xe máy giao` hoặc `Khách tự ghé lấy`; chuyển `Sẵn sàng giao` / thu tiền ghé lấy / hủy đơn có lý do (hủy đơn đã thu tiền sẽ tự thu hồi `-1` lần tích và hoàn `+5` nếu đơn có đổi thưởng). | |
+| `UC-14`, `UC-16` | **SCR-08: Đơn giao & Thu tiền (Shipper / Ghé lấy)** (`/giao-hang`) | `Giao hàng (Shipper nội bộ)`: chỉ thấy và thao tác đơn được phân công tại chi nhánh mình.<br>`Vận hành chi nhánh`: chỉ thấy & thu tiền đơn `Khách tự ghé lấy` tại chi nhánh mình.<br>`Chủ shop (Admin)`: xem & thao tác toàn bộ.<br>`Sale & CSKH`, `Kế toán`: chặn thu tiền (`AUTH-002`, Kế toán chỉ xem đối soát). | **Loading:** Skeleton danh sách thẻ đơn cần giao/thu tiền (mobile-first).<br>**Empty:** `"Không có đơn nào cần giao hoặc chờ thu tiền"` + nút chuyển sang `SCR-05` (nếu có quyền).<br>**Error:** `VAL-001` khi chưa chọn `Tiền mặt` / `Chuyển khoản`; `VAL-003` khi số tiền thực thu trống hoặc < 0; `BIZ-008` khi xác nhận thu đơn đã `Đã thanh toán`; `BIZ-007` khi chuyển ngược đơn `Hoàn tất`; `AUTH-002` khi Shipper mở/thu đơn của người khác hoặc Bếp bấm `Đang giao` cho đơn ship tận nơi.<br>**Success:** Chuyển `Sẵn sàng giao` → `Đang giao` → xác nhận thực thu (`Tiền mặt`/`Chuyển khoản`) → chốt `Đã thanh toán` & `Hoàn tất` (hoặc `Giao thất bại` + xử lý hoàn tủ/hủy); cập nhật ngay doanh thu sang `SCR-09`; **tự cộng `+1` lần tích Thẻ tích điểm** khi đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền (tối đa 1 lần/đơn) và hiện toast tiến độ `x/5 lần`. | |
 | `UC-32` | **SCR-09: Báo cáo Lãi lỗ** (`/bao-cao`) | `Chủ shop (Admin)`: xem & xuất báo cáo 3 phần (`Sài Gòn`, `Bảo Lộc`, `Tổng hợp`).<br>`Kế toán`: chỉ xem & xuất báo cáo (chặn mọi sửa số liệu).<br>`Sale & CSKH`, `Vận hành`, `Giao hàng`: chặn hoàn toàn `AUTH-002`, ẩn menu. | **Loading:** Skeleton 3 thẻ chi nhánh + bảng bóc tách cấu phần lãi lỗ.<br>**Empty:** Kỳ báo cáo không có giao dịch → hiển thị các chỉ tiêu bằng `0 VND` kèm thông báo `"Kỳ báo cáo chưa có giao dịch"`.<br>**Error:** `VAL-005` khi `Từ ngày > Đến ngày`; `AUTH-002` khi vai trò không được phép truy cập hoặc cố sửa số liệu; `APP-000` khi xuất tệp lỗi (giữ nguyên số liệu đang xem).<br>**Success:** Hiển thị 3 khối tách biệt `Sài Gòn`, `Bảo Lộc`, `Tổng hợp` (`Doanh thu thực thu − Giá vốn & nguyên liệu gồm hộp tặng`, chi phí Bản sau = `0`), kèm banner cảnh báo ngoại lệ `E4` (`"Có dữ liệu chi phí Bản sau chưa ghi nhận hoặc mẻ nấu thiếu chi phí"`) và nút Xuất báo cáo. | |
+| `UC-09`, `UC-14`, `UC-16` | **SCR-10: Bán tại quầy (POS gọn)** (`/ban-tai-quay`) | `Chủ shop (Admin)`: toàn quyền.<br>Tài khoản **kiêm đồng thời** `Sale & CSKH` + `Vận hành chi nhánh` tại đúng chi nhánh: được bán.<br>`Sale & CSKH` hoặc `Vận hành` **đơn lẻ**, `Giao hàng`, `Kế toán`: chặn `AUTH-002` (ẩn menu). | **Loading:** Khóa nút `Thu tiền & Xuất tủ ngay` + spinner trong lúc trừ kho FEFO và chốt thu tiền (1 giao dịch).<br>**Empty:** `Giỏ hàng trống` + nút chọn món 1 chạm kèm số hộp còn khả dụng của tủ lạnh; chi nhánh `Bảo Lộc` bị vô hiệu hóa khi chưa khai trương.<br>**Error:** `VAL-002` khi ô SĐT không phải 10 số (bắt đầu bằng `0`); `VAL-001` khi khách mới chưa nhập tên; `VAL-003` khi giỏ trống hoặc số lượng ≤ 0; `BIZ-012` khi bật `Đổi 5 lần → Tặng 2 hũ` mà khách chưa đủ `5/5` hoặc đơn không có *Sữa chua nếp cẩm*; `BIZ-004` khi tồn khả dụng không đủ (kể cả thiếu hộp tặng); `AUTH-002` khi thiếu 1 trong 2 vai trò hoặc khác chi nhánh.<br>**Success:** Chọn món/combo 1 chạm (tồn tủ hiện ngay trên nút) → gạt `Khách vãng lai (không SĐT · không tích điểm)` **hoặc** nhập SĐT (gợi ý tối đa 5 khách theo đầu số / 4 số cuối / tên không dấu, tối thiểu 3 ký tự) → hiện tên + tiến độ `x/5 lần`, bật được `Đổi 5 lần → Tặng 2 hũ` khi đủ `5/5` → chọn `Tiền mặt` / `Chuyển khoản` → bấm **`Thu tiền & Xuất tủ ngay`**: trong **1 giao dịch** tạo đơn `SELF_PICKUP`, trừ kho FEFO (gồm hộp tặng combo + 2 hũ tặng thẻ), chốt `Đã thanh toán` & `Hoàn tất`, cộng `+1` lần tích nếu có SĐT và ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền; sau đó hiện banner mã đơn + tiến độ `x/5` và link sang `SCR-07`, tự xóa trắng giỏ để đón khách kế tiếp. Khách vãng lai lưu `customer_id = NULL`, `'Khách vãng lai'`, **không** tích điểm và **không** ảnh hưởng `Freeship đơn đầu`. *v1.0 chưa in hóa đơn bill nhiệt, chưa quản lý mở/đóng két ca.* | |
 
 ---
 
@@ -45,6 +48,7 @@ flowchart TD
     SCR08["SCR-08: Đơn giao & Thu tiền (/giao-hang)"]
     SCR02["SCR-02: Sản phẩm & Combo (/san-pham)"]
     SCR09["SCR-09: Báo cáo Lãi lỗ (/bao-cao)"]
+    SCR10["SCR-10: Bán tại quầy POS (/ban-tai-quay)"]
 
     SCR01 -->|"Xác thực thành công"| MENU
 
@@ -54,6 +58,8 @@ flowchart TD
     MENU -->|"Shipper / Bếp (ghé lấy) / Admin"| SCR08
     MENU -->|"Admin / Sale / Kế toán"| SCR02
     MENU -->|"Admin / Kế toán"| SCR09
+    MENU -->|"Admin / Quầy (Sale + Bếp)"| SCR10
+    SCR10 -->|"Xem chi tiết đơn vừa bán"| SCR07
     MENU -.->|"Truy cập trái quyền hoặc sai chi nhánh"| AUTH
 
     SCR05 -->|"Bấm Tạo đơn mới / Sửa"| SCR06
@@ -81,6 +87,7 @@ flowchart TD
 | **Đơn hàng** (`SCR-05`, `SCR-06`, `SCR-07`) | Toàn quyền *(kể cả hủy đơn đã thu)* | Tạo/Sửa/Hủy trước thu tiền | Xem & nhận soạn, xuất FEFO *(1 chi nhánh)* | Ẩn menu chung *(chỉ mở đơn của mình)* | Chỉ xem |
 | **Giao & Thu tiền** (`SCR-08`) | Toàn quyền | Ẩn | Xem & thu đơn `Khách tự ghé lấy` *(1 chi nhánh)* | Giao & thu tiền đơn được phân công | Chỉ xem đối soát *(không bấm thu)* |
 | **Báo cáo Lãi lỗ** (`SCR-09`) | Xem & Xuất *(3 khối SG/BL/Tổng)* | Ẩn | Ẩn | Ẩn | Xem & Xuất *(chỉ đọc)* |
+| **Bán tại quầy (POS)** (`SCR-10`) | Toàn quyền | Hiện khi **kiêm thêm** `Vận hành` *(1 chi nhánh)* | Hiện khi **kiêm thêm** `Sale & CSKH` *(1 chi nhánh)* | Ẩn | Ẩn |
 
 ---
 
@@ -91,9 +98,9 @@ flowchart TD
 - `UC-02` (Thiết lập & cập nhật sản phẩm, combo) → `SCR-02` ✅
 - `UC-04` (Ghi nhận mẻ nấu & nhập kho theo lô) → `SCR-03` ✅
 - `UC-06` (Theo dõi tồn kho tủ lạnh theo lô) → `SCR-04` ✅
-- `UC-09` (Tạo, cập nhật và hủy đơn hàng) → `SCR-05`, `SCR-06`, `SCR-07` ✅
-- `UC-14` (Soạn và giao đơn hàng) → `SCR-05`, `SCR-07`, `SCR-08` ✅
-- `UC-16` (Thu tiền đơn hàng) → `SCR-07`, `SCR-08` ✅
+- `UC-09` (Tạo, cập nhật và hủy đơn hàng) → `SCR-05`, `SCR-06`, `SCR-07`, `SCR-10` ✅
+- `UC-14` (Soạn và giao đơn hàng) → `SCR-05`, `SCR-07`, `SCR-08`, `SCR-10` ✅
+- `UC-16` (Thu tiền đơn hàng) → `SCR-07`, `SCR-08`, `SCR-10` ✅
 - `UC-32` (Xem báo cáo lãi lỗ theo chi nhánh và tổng) → `SCR-09` ✅
 → **Kết quả:** **8 / 8 Use Case Must đều đã có màn hình phủ đủ luồng chính và ngoại lệ.**
 
@@ -107,6 +114,7 @@ flowchart TD
 - `SCR-07` → `UC-09`, `UC-14`, `UC-16` ✅
 - `SCR-08` → `UC-14`, `UC-16` ✅
 - `SCR-09` → `UC-32` ✅
+- `SCR-10` → `UC-09`, `UC-14`, `UC-16` ✅
 → **Kết quả:** **0 màn hình mồ côi** (không màn hình nào nằm ngoài 8 UC Must).
 
 ### 3.3 Kiểm tra rò rỉ phạm vi (Bản sau / Won't)
@@ -279,7 +287,20 @@ flowchart TD
 |        |---------------------------------------------------------|
 |        | 1. THÔNG TIN KHÁCH & CHI NHÁNH PHỤC VỤ                  |
 |        | Chi nhánh*: [ Sài Gòn v ] (Bảo Lộc: Chưa khai trương)   |
-|        | Tên khách*: [______________]  SĐT*: [________________]  |
+|        | SĐT*: [0903111222______]  (gõ >=3 số hoặc tên để gợi ý) |
+|        |   +-- GỢI Ý KHÁCH (tối đa 5, bấm 1 dòng để điền) ------+ |
+|        |   | Chị Thảo  · 0903111222 · 5/5 lần  [Đủ tặng 2 hũ]  | |
+|        |   | Chị Lan   · 0901234567 · 1/5 lần                 | |
+|        |   +--------------------------------------------------+ |
+|        | Tên khách*: [ Chị Thảo______ ]  (tự điền khi chọn SĐT) |
+|        |--- THẺ TÍCH ĐIỂM (tự tra cứu khi đủ 10 số SĐT) ---------|
+|        | [ KHÁCH MỚI: 0/5 lần ] -> bắt buộc nhập tên để tạo hồ sơ |
+|        |  (hoặc) Chị Lan - 0901234567 · THẺ: 5/5 lần tích        |
+|        |  Lịch sử mua gần nhất:                                  |
+|        |   - ORD-SG-20261201 (10 hũ, Hoàn tất)                   |
+|        |   - ORD-SG-20261207 ( 5 hũ, Hoàn tất)                   |
+|        |  [x] Đổi 5 lần tích -> Tặng 2 hũ Sữa chua nếp cẩm       |
+|        |     (chỉ bật khi đủ 5/5 và đơn có Sữa chua nếp cẩm)     |
 |        | Phương thức: (o) Giao xe máy   ( ) Khách tự ghé lấy     |
 |        | Địa chỉ*: [___________________________________________] |
 |        | Giờ giao: [___________]  Người phụ trách: [__________]  |
@@ -291,8 +312,8 @@ flowchart TD
 |        | - Tồn khả dụng Sài Gòn: 58 hộp -> [ ĐỦ HÀNG ]           |
 |        |   (Nếu thiếu: hiện box chọn [x] Hẹn giao ngày sau + Ngày)|
 |        | - Freeship đơn đầu: [ Có - SĐT chưa có đơn Hoàn tất ]   |
-|        | - Tổng cộng: Tính tiền 10 hộp · Tặng 1 · Thực xuất 11   |
-|        |   Thành tiền: 90.000đ · Ship thu khách: 0đ              |
+|        | - Tổng cộng: Tính tiền 10 · Tặng combo 1 · Tặng thẻ 2   |
+|        |   Thực xuất: 13 hộp · Thành tiền: 90.000đ · Ship: 0đ    |
 |        |---------------------------------------------------------|
 |        | [ [3] Hủy bỏ ]                  [ [4] Lưu đơn hàng ]    |
 +------------------------------------------------------------------+
@@ -303,7 +324,8 @@ flowchart TD
 | `[1]` | ← Quay lại | Phụ | `Sale & CSKH`, `Chủ shop (Admin)` | Trở về `SCR-05` |
 | `[2]` | + Thêm dòng sản phẩm | Phụ | `Sale & CSKH`, `Chủ shop (Admin)` | Thêm dòng chọn SP/Combo (hoặc nút xóa dòng) |
 | `[3]` | Hủy bỏ | Phụ | `Sale & CSKH`, `Chủ shop (Admin)` | Hủy thao tác nhập, quay về `SCR-05` |
-| `[4]` | Lưu đơn hàng | Chính | `Sale & CSKH`, `Chủ shop (Admin)` | Validate `VAL-001`..`VAL-004` (theo bảng mã lỗi) + kiểm tra trùng SĐT trong ngày (`BIZ-011`) + kiểm tra tồn khả dụng CN (`BIZ-004`) → lưu `Chờ soạn` hoặc `Chờ mẻ mới` và mở `SCR-07` |
+| `[4]` | Lưu đơn hàng | Chính | `Sale & CSKH`, `Chủ shop (Admin)` | Validate `VAL-001`..`VAL-004` (theo bảng mã lỗi) + kiểm tra trùng SĐT trong ngày (`BIZ-011`) + kiểm tra đổi thưởng (`BIZ-012`) + kiểm tra tồn khả dụng CN (`BIZ-004`, đã tính đủ 2 hũ tặng tích điểm) → lưu `Chờ soạn` hoặc `Chờ mẻ mới` và mở `SCR-07` |
+| `[5]` | Đổi 5 lần tích → Tặng 2 hũ | Phụ | `Sale & CSKH`, `Chủ shop (Admin)` | Chỉ bật khi SĐT đã có hồ sơ `loyalty_stamp_count >= 5` **và** đơn có dòng *Sữa chua nếp cẩm*; bật thì cộng `loyalty_bonus_quantity = 2` và trừ `-5` lần tích khi lưu đơn; vi phạm trả `BIZ-012` |
 
 ---
 
@@ -315,7 +337,8 @@ flowchart TD
 |        |---------------------------------------------------------|
 |        | KHỐI A: Thông tin đơn & Khách hàng                      |
 |        | Khách: Chị Lan (0901234567) · CN: Sài Gòn · Giao xe máy |
-|        | Hộp tính tiền: 10 · Tặng kèm: 1 · Tổng thực xuất: 11    |
+|        | Hộp tính tiền: 10 · Tặng combo: 1 · Tặng tích điểm: 2  |
+|        | Tổng thực xuất: 13 hộp                                  |
 |        | Tổng thu: 90.000đ · Thanh toán: Chưa thanh toán         |
 |        | [ [2] Sửa đơn ]  [ [3] Hủy đơn ]                        |
 |        |---------------------------------------------------------|
@@ -410,3 +433,48 @@ flowchart TD
 |---|---|---|---|---|
 | `[1]` | Xuất báo cáo (CSV/PDF) | Phụ | `Chủ shop (Admin)`, `Kế toán` | Tải tệp báo cáo theo kỳ đang chọn và ghi nhận người xuất + thời điểm |
 | `[2]` | Xem báo cáo | Chính | `Chủ shop (Admin)`, `Kế toán` | Kiểm tra `Từ ngày ≤ Đến ngày` (`VAL-005`) → tổng hợp 3 khối `Sài Gòn`, `Bảo Lộc`, `Tổng hợp` |
+
+---
+
+### SCR-10: Bán tại quầy — POS gọn (`/ban-tai-quay`) — `UC-09`, `UC-14`, `UC-16`
+
+```text
++------------------------------------------------------------------+
+| [Menu] | BÁN TẠI QUẦY (POS GỌN)                 [ [1] Đơn hôm nay ]|
+|        |---------------------------------------------------------|
+|        | Chi nhánh: [ Sài Gòn v ]  Tồn khả dụng tủ: 42 hộp       |
+|        |---------------------------------------------------------|
+|        | CHỌN MÓN (1 CHẠM)        | KHÁCH HÀNG                    |
+|        | [2] 1 hũ lẻ  · 9.000đ    | [ ] Khách vãng lai (không SĐT)|
+|        | [3] Combo 5 · 45.000đ    | SĐT*: [_______________]       |
+|        | [4] Combo 10 (+1)·90.000đ|   +-- GỢI Ý (tối đa 5) ------+|
+|        | [5] Combo 20 (+3)·180.000|   | Chị Thảo ·0903111222 ·5/5||
+|        |--------------------------|   | Chị Lan  ·0901234567 ·1/5||
+|        | GIỎ ĐANG CHỌN            |   +-------------------------+|
+|        | Combo 10   x1  [-][+][x] | Tên khách: [ Chị Thảo____ ]   |
+|        |                          | THẺ: 5/5 lần                  |
+|        |                          | [x] Đổi 5 lần -> Tặng 2 hũ    |
+|        |                          |-------------------------------|
+|        |                          | Hộp tính tiền:            10  |
+|        |                          | Hộp tặng combo (0đ):       1  |
+|        |                          | Hộp tặng thẻ (0đ):         2  |
+|        |                          | Tổng xuất tủ:             13  |
+|        |                          | TỔNG THU:          90.000 đ   |
+|        |                          | (o) Tiền mặt  ( ) Chuyển khoản|
+|        |                          | [6] THU TIỀN & XUẤT TỦ NGAY   |
+|        |                          | v1.0: chưa in bill nhiệt,      |
+|        |                          | chưa quản lý mở/đóng két ca   |
+|        |---------------------------------------------------------|
+|        | [OK] ORD-SG-20261214-008 · Đã thu 90.000đ · Thẻ 1/5 lần |
+|        |      -> [7] Xem chi tiết đơn vừa bán                     |
++------------------------------------------------------------------+
+```
+
+| Số nút | Nhãn nút | Loại | Ai bấm được | Hành động / Đích |
+|---|---|---|---|---|
+| `[1]` | Đơn hôm nay | Phụ | `Chủ shop (Admin)`, quầy kiêm 2 vai trò | Mở `SCR-05` lọc sẵn đơn `SELF_PICKUP` của chi nhánh trong hôm nay |
+| `[2]`–`[5]` | 1 hũ lẻ / Combo 5 / Combo 10 / Combo 20 | Chính | `Chủ shop (Admin)`, quầy kiêm 2 vai trò | Cộng 1 dòng vào giỏ POS theo combo tương ứng; nút hiện tồn khả dụng, tự khóa khi tủ không đủ `Hộp tính tiền + Hộp tặng` |
+| `[6]` | **Thu tiền & Xuất tủ ngay** | Chính | `Chủ shop (Admin)`, quầy kiêm 2 vai trò | Chạy **1 giao dịch**: tạo đơn `SELF_PICKUP` → trừ kho FEFO (gồm hộp tặng combo & thẻ) → chốt `Đã thanh toán` & `Hoàn tất` → cộng `+1` lần tích nếu có SĐT và ≥ 5 hũ trả tiền; lỗi giữa đường hoàn nguyên toàn bộ |
+| `[7]` | Xem chi tiết đơn vừa bán | Phụ | Như `[6]` | Mở `SCR-07` của đơn vừa chốt để in/kiểm tra lại |
+
+> **Khác biệt cốt lõi so với `SCR-06`:** `SCR-06` dành cho đơn **đặt trước/giao ship** (có địa chỉ, giờ giao, phân công shipper, chạy qua `Chờ soạn` → `Chờ mẻ mới`). `SCR-10` dành cho khách **đứng trước mặt**: mọi thứ gói trong 1 nút, không có trạng thái trung gian, không có địa chỉ giao, không in hóa đơn.
