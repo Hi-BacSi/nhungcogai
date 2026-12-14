@@ -38,6 +38,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Đã hoàn thiện và chốt thiết kế GĐ 3 gồm `docs/database/so-do.md` (15 bảng, `/soat-schema` 4/4 `Đạt`), `docs/quy-uoc-giao-dien.md` (màu `#5E2346`), `docs/bang-ma-loi.md`, `docs/wireframe/index.html`, nối skill `them-man-hinh` và tạo workflow `/soat-schema`.
-- **Việc tiếp theo:** Triển khai Bước 3.3a — thiết kế `docs/phan-quyen.md`, `docs/api.md` và điền cột API vào `docs/man-hinh.md` (hoặc chạy `/soat-truoc-khi-day` để commit mốc xanh tài liệu GĐ 3 trước).
-- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); các tài liệu GĐ 3 chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; giữ nguyên `INTEGER` VND theo ADR-001 và phạm vi 8 UC Must.
+- **Đang dừng ở đâu:** Hoàn thiện GĐ 3 phần giao diện & nhận diện: chuẩn hóa `docs/quy-uoc-giao-dien.md` (v1.1, đủ 5 mục), thêm `docs/wireframe/logo.jpg` và gắn logo tròn + font `Corinthia` vào `docs/wireframe/index.html` (cùng `docs/database/so-do.md` 15 bảng, `docs/bang-ma-loi.md` đã chốt trước đó).
+- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh tài liệu GĐ 3, rồi triển khai Bước 3.3a (`docs/phan-quyen.md`, `docs/api.md` và điền cột API vào `docs/man-hinh.md`).
+- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); 3 tệp giao diện/wireframe chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; giữ `INTEGER` VND theo ADR-001 và đúng 8 UC Must.

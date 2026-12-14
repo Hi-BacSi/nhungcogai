@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Những Cô Gái — Wireframe Bấm Thử (Bản đầu v1.0 · 8 UC Must)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Corinthia:wght@400;700&display=swap" />
   <style>
     :root {
       --bg: #f5f5f4;
@@ -28,6 +31,7 @@
       --radius: 8px;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-script: "Corinthia", "Corinthia Fallback", cursive;
     }
 
     * { box-sizing: border-box; }
@@ -96,11 +100,42 @@
       flex-shrink: 0;
     }
     .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       padding: 8px 10px 14px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 6px;
     }
-    .brand-title { font-size: 16px; font-weight: 700; color: var(--primary); }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--sc-cream);
+    }
+    .brand-text { min-width: 0; }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .login-brand .brand-logo { width: 56px; height: 56px; }
+    .brand-title {
+      font-family: var(--font-script);
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1;
+      color: var(--primary);
+    }
+    @media (min-width: 1024px) {
+      .brand-title { font-size: 30px; }
+    }
     .brand-sub { font-size: 11px; color: var(--text-muted); }
 
     .nav-btn {
@@ -921,8 +956,11 @@
         return `
           <aside class="sidebar">
             <div class="brand">
-              <div class="brand-title">NHỮNG CÔ GÁI</div>
-              <div class="brand-sub">Vận hành Nội bộ · Bản đầu (8 UC)</div>
+              <img class="brand-logo" src="./logo.jpg" alt="Logo Những Cô Gái" />
+              <div class="brand-text">
+                <div class="brand-title">Những Cô Gái</div>
+                <div class="brand-sub">Vận hành Nội bộ · Bản đầu (8 UC)</div>
+              </div>
             </div>
             <div class="nav-divider">Phân hệ Bản đầu</div>
             ${items
@@ -957,6 +995,13 @@
           <div class="main">
             <div class="login-wrap">
               <div class="card">
+                <div class="login-brand">
+                  <img class="brand-logo" src="./logo.jpg" alt="Logo Những Cô Gái" />
+                  <div class="brand-text">
+                    <div class="brand-title">Những Cô Gái</div>
+                    <div class="brand-sub">SỮA CHUA NẾP CẨM THỦ CÔNG</div>
+                  </div>
+                </div>
                 <h1 class="page-title" style="margin-bottom:4px">Đăng nhập hệ thống</h1>
                 <p class="page-meta" style="margin-top:0">SCR-01 · UC-01 · Phân quyền 2 trục (Chức vụ × Chi nhánh)</p>
                 <div id="loginMsg"></div>
