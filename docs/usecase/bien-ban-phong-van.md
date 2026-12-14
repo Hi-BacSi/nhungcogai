@@ -687,3 +687,30 @@ dễ tạo trùng hồ sơ khi khách đọc số lộn xộn. Đã chốt **nh�
 
 **Ảnh hưởng hồ sơ:** đã áp dụng cho `SCR-06` (tạo đơn) và `SCR-10` (bán tại quầy).
 Không phát sinh Use Case mới; vẫn thuộc `UC-09` (tìm/tạo hồ sơ khách khi lập đơn).
+
+---
+
+## Cập nhật cơ chế đổi Thẻ tích điểm — 2026-12-14
+
+**Bối cảnh:** Cơ chế cũ để khách treo ở `5/5` rồi chờ tới đơn **thứ 6** mới bấm đổi tay
+→ khách phải mua 1 đơn "vô ích" trước khi nhận 2 hũ tặng, và nhân viên dễ quên bật tick.
+
+**Quyết định đã chốt (Chủ dự án):**
+
+1. **Auto đổi ngay ở đơn thứ 5:** khi khách đang có **`4/5`** lần tích và đơn hiện tại có
+   **≥ 5 hũ *Sữa chua nếp cẩm* trả tiền** (không tính hũ tặng combo), hệ thống **tự động**
+   bật `Đổi 5 lần → Tặng 2 hũ` và cộng **2 hũ tặng thẻ** vào chính đơn đó — không còn tick tay.
+2. **Chỉ chốt khi thanh toán hoàn tất:** số dư thẻ **không** đổi lúc lập đơn. Với đơn giao
+   (`SCR-06`), thẻ vẫn `4/5` suốt `Chờ soạn` / `Chờ mẻ mới`; chỉ khi `SCR-08` xác nhận
+   **thu tiền & hoàn tất** mới ghi sổ `+1` rồi `-5` và **reset về `0/5`**. Với POS (`SCR-10`),
+   việc thu tiền nằm trong cùng 1 giao dịch nên reset `0/5` ngay sau khi bấm nút.
+3. **Không cộng dồn thành `1/5`:** đơn thứ 5 đã dùng để chạm mốc, nên sau khi hoàn tất thẻ
+   về **`0/5`** chứ không phải `1/5`. Số dư hồ sơ khách luôn nằm trong **`0..4`**.
+4. **Chống đổi trùng:** mỗi khách chỉ được có **1 đơn đang mở** gắn hộp tặng tích điểm;
+   lập đơn thứ hai khi đơn đầu chưa hoàn tất → chặn bằng `BIZ-012`.
+5. **Hủy / giao thất bại:** trước khi thu tiền thì thẻ giữ nguyên `4/5`. Nếu đơn **đã** hoàn tất
+   rồi mới hủy thì hoàn nguyên: đơn thường `-1` lần; đơn thứ 5 khôi phục về `4/5`.
+6. **Áp dụng đồng nhất** cho cả `SCR-06` (tạo đơn giao) và `SCR-10` (bán tại quầy).
+
+**Ảnh hưởng hồ sơ:** không thêm UC, không thêm bảng, không thêm mã lỗi; chỉ đổi điều kiện
+`BIZ-012` và siết `customers.loyalty_stamp_count` về dải `0..4`.

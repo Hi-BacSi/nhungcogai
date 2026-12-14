@@ -616,7 +616,7 @@
             }
           ],
           customers: [
-            { id: "KH-001", phone: "0903111222", fullName: "Chị Thảo", defaultAddress: "120 Võ Văn Tần, Q.3", loyaltyStampCount: 5 },
+            { id: "KH-001", phone: "0903111222", fullName: "Chị Thảo", defaultAddress: "120 Võ Văn Tần, Q.3", loyaltyStampCount: 4 },
             { id: "KH-002", phone: "0908555666", fullName: "Anh Nam", defaultAddress: "45 Lý Tự Trọng, Q.1", loyaltyStampCount: 3 },
             { id: "KH-003", phone: "0912333444", fullName: "Chị Ngọc", defaultAddress: "Khách tự ghé lấy tại bếp", loyaltyStampCount: 4 },
             { id: "KH-004", phone: "0901234567", fullName: "Chị Lan", defaultAddress: "88 Nguyễn Đình Chiểu, Q.3", loyaltyStampCount: 1 },
@@ -775,7 +775,6 @@
           isAnonymous: false,
           phone: "",
           customerName: "",
-          redeemLoyalty: false,
           paymentMethod: "Tiền mặt",
           lastOrderId: "",
           lastToast: "",
@@ -936,11 +935,11 @@
                 "</strong> · " +
                 esc(c.phone) +
                 ' · <span class="badge ' +
-                (c.loyaltyStampCount >= 5 ? "b-ok" : "b-info") +
+                (c.loyaltyStampCount === 4 ? "b-ok" : "b-info") +
                 '">' +
                 c.loyaltyStampCount +
                 "/5 lần</span>" +
-                (c.loyaltyStampCount >= 5 ? ' <span class="badge b-ok">Đủ tặng 2 hũ</span>' : "") +
+                (c.loyaltyStampCount === 4 ? ' <span class="badge b-ok">Đủ tặng 2 hũ khi mua ≥ 5 hũ</span>' : "") +
                 "</button>"
             )
             .join("");
@@ -977,8 +976,6 @@
                 (addr && String(addr).trim()) ||
                 c.defaultAddress ||
                 "";
-              // Đổi sang khách khác thì bỏ lựa chọn đổi thưởng của khách cũ.
-              draftOrder.redeemLoyalty = false;
 
               if (branch) draftOrder.branchId = branch;
               if (method) draftOrder.deliveryMethod = method;
@@ -1040,11 +1037,39 @@
       function isOrderLoyaltyEligible(items) {
         const paidOk = (items || []).reduce((s, it) => {
           const prod = itemProduct(it);
-          const paid = Number(it.paidBoxes != null ? it.paidBoxes : it.paidQty || 0);
           if (!prod || !prod.isLoyaltyEligible) return s;
+          let paid = 0;
+          if (it.unitPaidBoxes != null) {
+            paid = Number(it.unitPaidBoxes || 0) * Number(it.qty || 0);
+          } else if (it.paidBoxes != null) {
+            paid = Number(it.paidBoxes || 0);
+          } else {
+            paid = Number(it.paidQty || 0);
+          }
           return s + paid;
         }, 0);
         return paidOk >= 5;
+      }
+
+      const LOYALTY_CLOSED_STATUSES = ["Hoàn tất", "Đã hủy", "Giao thất bại"];
+
+      function hasOpenRedeemOrder(phone, excludeOrderId) {
+        const p = normalizePhoneRaw(phone);
+        if (!p) return false;
+        return db.orders.some((o) => {
+          if (excludeOrderId && o.id === excludeOrderId) return false;
+          if (LOYALTY_CLOSED_STATUSES.indexOf(o.status) !== -1) return false;
+          if (normalizePhoneRaw(o.phone || "") !== p) return false;
+          return !!o.loyaltyRedeemed;
+        });
+      }
+
+      function isAutoLoyaltyRedeem(cust, items, excludeOrderId) {
+        if (!cust) return false;
+        if (Number(cust.loyaltyStampCount || 0) !== 4) return false;
+        if (!isOrderLoyaltyEligible(items)) return false;
+        if (hasOpenRedeemOrder(cust.phone, excludeOrderId)) return false;
+        return true;
       }
 
       function branchName(id) {
@@ -1649,7 +1674,6 @@
           const orig = db.orders.find((o) => o.id === editingOrderId);
           if (orig) {
             draftOrder = JSON.parse(JSON.stringify(orig));
-            draftOrder.redeemLoyalty = !!orig.loyaltyRedeemed;
             return;
           }
         }
@@ -1664,8 +1688,7 @@
             ownerCare: currentUser.name,
             items: [{ comboId: "CB10", qty: 1 }],
             waitNextBatch: false,
-            scheduledDate: addDays(TODAY, 1),
-            redeemLoyalty: false
+            scheduledDate: addDays(TODAY, 1)
           };
         }
       }
@@ -1691,8 +1714,8 @@
         const validPhone = /^0\d{9}$/.test(cleanPhone);
         const cust = validPhone ? findCustomerByPhone(cleanPhone) : null;
         const recentOrders = validPhone ? getCustomerOrders(cleanPhone, 3) : [];
-        const canRedeemLoyalty = !!(cust && cust.loyaltyStampCount >= 5 && hasLoyaltyEligibleProduct(draftOrder.items));
-        const loyaltyBonusBoxes = draftOrder.redeemLoyalty ? 2 : 0;
+        const autoRedeemLoyalty = isAutoLoyaltyRedeem(cust, draftOrder.items, editingOrderId);
+        const loyaltyBonusBoxes = autoRedeemLoyalty ? 2 : 0;
         const totalBoxes = paidBoxes + giftBoxes + loyaltyBonusBoxes;
         const enough = totalBoxes > 0 && totalBoxes <= avail;
         const freeship = isFirstOrderFreeship(draftOrder.phone, editingOrderId);
@@ -1752,17 +1775,30 @@
                   !cust
                     ? `<div><span class="badge b-warn">Khách mới · 0/5 lần</span> — nhập tên để tạo hồ sơ tích điểm và bắt đầu cộng lần.</div>`
                     : `<div style="display:flex; flex-direction:column; gap:6px">
-                        <div><strong>${esc(cust.fullName)}</strong> · ${esc(cust.phone)} · <span class="badge ${cust.loyaltyStampCount >= 5 ? "b-ok" : "b-info"}">${cust.loyaltyStampCount}/5 lần tích</span></div>
+                        <div><strong>${esc(cust.fullName)}</strong> · ${esc(cust.phone)} · <span class="badge ${cust.loyaltyStampCount === 4 ? "b-ok" : "b-info"}">${cust.loyaltyStampCount}/5 lần tích</span></div>
                         <div><strong>Lịch sử mua gần nhất:</strong> ${
                           recentOrders.length
                             ? recentOrders.map((ro) => `${esc(ro.id)} (${ro.items.reduce((s, it) => s + it.totalBoxes, 0)} hộp · ${esc(ro.status)})`).join(" · ")
                             : "Chưa có đơn nào"
                         }</div>
-                        <label style="display:flex; align-items:center; gap:8px; margin-top:4px; cursor:${canRedeemLoyalty ? "pointer" : "not-allowed"}">
-                          <input type="checkbox" id="redeemLoyaltyChk" ${draftOrder.redeemLoyalty ? "checked" : ""} ${canRedeemLoyalty ? "" : "disabled"} />
-                          <span><span class="btn-num">[5]</span> Đổi 5 lần tích → Tặng 2 hũ Sữa chua nếp cẩm</span>
-                        </label>
-                        ${canRedeemLoyalty ? "" : `<div class="field-err">Chỉ bật được khi khách đủ 5 lần tích và đơn có Sữa chua nếp cẩm (BIZ-012).</div>`}
+                        <div style="margin-top:4px; padding:8px 10px; border:1px dashed var(--border-strong); border-radius:6px; ${
+                          autoRedeemLoyalty ? "background:#ecfdf5;" : "background:#fafaf9; color:var(--text-muted);"
+                        }">
+                          <span class="badge ${autoRedeemLoyalty ? "b-ok" : "b-muted"}">ĐƠN THỨ 5 · TỰ ĐỘNG</span>
+                          <span style="font-size:13px">
+                            ${
+                              autoRedeemLoyalty
+                                ? `<strong>Đã gắn: Tặng 2 hũ Sữa chua nếp cẩm (0đ)</strong> — hệ thống tự bật, không cần tick tay. Số dư thẻ <strong>vẫn ${cust.loyaltyStampCount}/5</strong> khi lưu đơn; chỉ chốt về <strong>0/5</strong> khi thu tiền hoàn tất ở <em>Giao hàng</em>.`
+                                : cust.loyaltyStampCount !== 4
+                                  ? `Chưa tới lượt: khách đang <strong>${cust.loyaltyStampCount}/5</strong> — cần đủ <strong>4/5</strong> rồi đơn này có ≥ 5 hũ trả tiền để hệ thống tự tặng 2 hũ.`
+                                  : `Khách đã <strong>4/5</strong> nhưng đơn chưa đủ 5 hũ <em>Sữa chua nếp cẩm</em> trả tiền${
+                                      hasOpenRedeemOrder(cust.phone, editingOrderId)
+                                        ? " (hoặc khách đang có đơn mở khác mang hộp tặng tích điểm)"
+                                        : ""
+                                    } — thêm hũ để hệ thống tự bật.`
+                            }
+                          </span>
+                        </div>
                       </div>`
                 }
               </div>`
@@ -2334,7 +2370,6 @@
               if (posDraft.isAnonymous) {
                 posDraft.phone = "";
                 posDraft.customerName = "Khach vang lai";
-                posDraft.redeemLoyalty = false;
               } else if (posDraft.customerName === "Khach vang lai") {
                 posDraft.customerName = "";
               }
@@ -2346,9 +2381,26 @@
           // Tra cuu SĐT thong minh (goi y toi da 5 khach)
           const posPhone = document.getElementById("posPhone");
           if (posPhone) {
+            // Lam sach SĐT y nhu SCR-06: du 10 so hop le moi coi la khach co hồ sơ.
+            const applyPosCleanPhone = (rawVal) => {
+              const clean = normalizePhoneRaw(rawVal);
+              if (/^0[0-9]{9}$/.test(clean)) {
+                posDraft.phone = clean;
+                const found = findCustomerByPhone(clean);
+                if (found && (!String(posDraft.customerName || "").trim() || posDraft.customerName === "Khach vang lai")) {
+                  posDraft.customerName = found.fullName;
+                }
+                return true;
+              }
+              posDraft.phone = rawVal;
+              return false;
+            };
             const onType = () => {
-              const norm = normalizePhoneRaw(posPhone.value);
-              posDraft.phone = norm;
+              if (applyPosCleanPhone(posPhone.value)) {
+                posDraft.errorMsg = "";
+                render();
+                return;
+              }
               if (!posDraft.isAnonymous && posDraft.customerName === "Khach vang lai") {
                 posDraft.customerName = "";
               }
@@ -2357,7 +2409,7 @@
             posPhone.addEventListener("input", onType);
             posPhone.addEventListener("paste", () => setTimeout(onType, 0));
             posPhone.addEventListener("change", () => {
-              posDraft.phone = normalizePhoneRaw(posPhone.value);
+              applyPosCleanPhone(posPhone.value);
               posDraft.errorMsg = "";
               render();
             });
@@ -2374,14 +2426,6 @@
             });
           }
 
-          const redeemChk = document.getElementById("posRedeemChk");
-          if (redeemChk) {
-            redeemChk.addEventListener("change", () => {
-              posDraft.redeemLoyalty = redeemChk.checked;
-              posDraft.errorMsg = "";
-              render();
-            });
-          }
 
           document.querySelectorAll('input[name="posPayMethod"]').forEach((r) => {
             r.addEventListener("change", () => {
@@ -2427,17 +2471,6 @@
                   return;
                 }
                 cust = findCustomerByPhone(cleanPhone);
-                // --- BIZ-012: doi thuong khi chua du 5/5 hoac gio khong co SP tich diem ---
-                if (d.redeemLoyalty) {
-                  const okRedeem =
-                    !!cust && Number(cust.loyaltyStampCount || 0) >= 5 && hasLoyaltyEligibleProduct(d.items);
-                  if (!okRedeem) {
-                    d.errorMsg =
-                      "[BIZ-012] Kh\u00e1ch ch\u01b0a \u0111\u1ee7 5/5 l\u1ea7n ho\u1eb7c \u0111\u01a1n kh\u00f4ng c\u00f3 S\u1eefa chua n\u1ebfp c\u1ea9m \u2014 kh\u00f4ng th\u1ec3 \u0111\u1ed5i 2 h\u0169.";
-                    render();
-                    return;
-                  }
-                }
               }
 
               // --- BIZ-004: kiem tra ton kha dung truoc khi tru kho ---
@@ -2463,16 +2496,24 @@
               });
 
               // Chuan hoa gio POS thanh dong don (paidBoxes) TRUOC khi xet tich diem.
-              const orderItems = d.items.map((it) => ({
-                comboId: it.comboId,
-                productId: it.productId,
-                label: it.label,
-                qty: it.qty,
-                paidBoxes: it.unitPaidBoxes * it.qty,
-                giftBoxes: it.unitGiftBoxes * it.qty,
-                totalBoxes: (it.unitPaidBoxes + it.unitGiftBoxes) * it.qty,
-                amount: it.unitPrice * it.qty
-              }));
+              let posLoyaltyGiven = false;
+              const orderItems = d.items.map((it) => {
+                const prod = itemProduct(it);
+                const lb = tot.autoRedeem && !posLoyaltyGiven && prod && prod.isLoyaltyEligible ? 2 : 0;
+                if (lb) posLoyaltyGiven = true;
+                const baseBoxes = (it.unitPaidBoxes + it.unitGiftBoxes) * it.qty;
+                return {
+                  comboId: it.comboId,
+                  productId: it.productId,
+                  label: it.label,
+                  qty: it.qty,
+                  paidBoxes: it.unitPaidBoxes * it.qty,
+                  giftBoxes: it.unitGiftBoxes * it.qty,
+                  loyaltyBonusBoxes: lb,
+                  totalBoxes: baseBoxes + lb,
+                  amount: it.unitPrice * it.qty
+                };
+              });
 
               let customerId = null;
               let customerName = "Kh\u00e1ch v\u00e3ng lai";
@@ -2483,14 +2524,16 @@
               if (!d.isAnonymous) {
                 cust = ensureCustomer(cleanPhone, String(d.customerName).trim(), "");
                 cust.loyaltyStampCount = Number(cust.loyaltyStampCount || 0);
-                if (d.redeemLoyalty && cust.loyaltyStampCount >= 5) {
-                  cust.loyaltyStampCount -= 5;
-                  loyaltyRedeemed = true;
-                }
+                // Don thu 5 = tu dong: EARN +1 va REDEEM -5 trong CUNG transaction, the ve 0.
                 if (isOrderLoyaltyEligible(orderItems)) {
                   cust.loyaltyStampCount += 1;
                   loyaltyEarned = true;
+                  if (tot.autoRedeem) {
+                    cust.loyaltyStampCount = Math.max(0, cust.loyaltyStampCount - 5);
+                    loyaltyRedeemed = true;
+                  }
                 }
+                if (cust.loyaltyStampCount > 4) cust.loyaltyStampCount = 4;
                 customerId = cust.id;
                 customerName = cust.fullName;
                 phone = cust.phone;
@@ -2521,7 +2564,9 @@
                 shipperName: "",
                 batchExports: batchExports,
                 loyaltyRedeemed: loyaltyRedeemed,
+                loyaltyRedeemReverted: false,
                 loyaltyEarned: loyaltyEarned,
+                loyaltyEarnReverted: false,
                 source: "POS"
               });
 
@@ -2532,8 +2577,11 @@
                 " \u00b7 Xu\u1ea5t t\u1ee7 " +
                 tot.totalBoxes +
                 " h\u1ed9p" +
-                (loyaltyEarned ? " \u00b7 +1 l\u1ea7n t\u00edch" : "") +
-                (loyaltyRedeemed ? " \u00b7 \u0111\u00e3 \u0111\u1ed5i 2 h\u0169" : "");
+                (loyaltyRedeemed
+                  ? " \u00b7 \u0110\u00e3 t\u1eb7ng 2 h\u0169 \u00b7 th\u1ebb v\u1ec1 0/5"
+                  : loyaltyEarned
+                    ? " \u00b7 +1 l\u1ea7n t\u00edch \u2192 th\u1ebb " + cust.loyaltyStampCount + "/5"
+                    : "");
 
               const keepBranch = d.branchId;
               posDraft = createEmptyPosDraft();
@@ -2731,8 +2779,6 @@
             draftOrder.address = document.getElementById("ordAddr").value;
             draftOrder.deliveryTime = document.getElementById("ordTime").value;
             draftOrder.ownerCare = document.getElementById("ordCare").value;
-            const rdm = document.getElementById("redeemLoyaltyChk");
-            if (rdm) draftOrder.redeemLoyalty = rdm.checked;
             const chk = document.getElementById("waitNextBatchChk");
             if (chk) draftOrder.waitNextBatch = chk.checked;
             const sd = document.getElementById("ordScheduleDate");
@@ -2789,13 +2835,6 @@
             }
             render();
           });
-          const rdmChk = document.getElementById("redeemLoyaltyChk");
-          if (rdmChk) {
-            rdmChk.addEventListener("change", () => {
-              syncDraftInputs();
-              render();
-            });
-          }
           const chk = document.getElementById("waitNextBatchChk");
           if (chk) {
             chk.addEventListener("change", () => {
@@ -2872,20 +2911,16 @@
               return;
             }
 
+            // Uu dai Doi 5 lan -> Tang 2 hu la TU DONG: khach dang 4/5 + don >= 5 hu tra tien
+            // + khong co don dang mo nao khac mang hop tang tich diem.
             const redeemCust = findCustomerByPhone(draftOrder.phone);
-            if (draftOrder.redeemLoyalty) {
-              const okRedeem = redeemCust && redeemCust.loyaltyStampCount >= 5 && hasLoyaltyEligibleProduct(draftOrder.items);
-              if (!okRedeem) {
-                toast("[BIZ-012] Khách chưa đủ 5 lần tích điểm hoặc đơn chưa có Sữa chua nếp cẩm để áp dụng tặng 2 hũ.");
-                return;
-              }
-            }
+            const autoRedeemLoyalty = isAutoLoyaltyRedeem(redeemCust, draftOrder.items, editingOrderId);
             let loyaltyGiven = false;
             const builtItems = draftOrder.items.map((it) => {
               const c = db.combos.find((x) => x.id === it.comboId);
               const prod = db.products.find((x) => x.id === c.productId);
               let lb = 0;
-              if (draftOrder.redeemLoyalty && !loyaltyGiven && prod && prod.isLoyaltyEligible) {
+              if (autoRedeemLoyalty && !loyaltyGiven && prod && prod.isLoyaltyEligible) {
                 lb = 2;
                 loyaltyGiven = true;
               }
@@ -2917,10 +2952,8 @@
             const totalAmount = builtItems.reduce((s, x) => s + x.amount, 0);
             const newId = editingOrderId || `DH-${String(db.nextOrderNum++).padStart(3, "0")}`;
             const prevOrder = editingOrderId ? db.orders.find((x) => x.id === editingOrderId) : null;
-            const savedCust = ensureCustomer(draftOrder.phone, draftOrder.customerName, draftOrder.address);
-            if (draftOrder.redeemLoyalty && !(prevOrder && prevOrder.loyaltyRedeemed)) {
-              savedCust.loyaltyStampCount = Math.max(0, savedCust.loyaltyStampCount - 5);
-            }
+            // Luu don KHONG doi so du the: chi gan co de SCR-08/UC-16 chot cap EARN +1 / REDEEM -5.
+            ensureCustomer(draftOrder.phone, draftOrder.customerName, draftOrder.address);
             const orderObj = {
               id: newId,
               branchId: draftOrder.branchId,
@@ -2943,7 +2976,7 @@
               pickerName: "",
               shipperId: "",
               shipperName: "",
-              loyaltyRedeemed: !!draftOrder.redeemLoyalty,
+              loyaltyRedeemed: autoRedeemLoyalty,
               loyaltyRedeemReverted: false,
               loyaltyEarned: prevOrder ? !!prevOrder.loyaltyEarned : false,
               loyaltyEarnReverted: prevOrder ? !!prevOrder.loyaltyEarnReverted : false,
@@ -2998,15 +3031,19 @@
                 }
                 const cancelCust = findCustomerByPhone(o.phone);
                 let loyaltyNote = "";
-                if (o.loyaltyRedeemed && !o.loyaltyRedeemReverted && cancelCust) {
-                  cancelCust.loyaltyStampCount += 5;
-                  o.loyaltyRedeemReverted = true;
-                  loyaltyNote += " · hoàn lại 5 lần tích (REDEEM_REVERT)";
-                }
-                if (o.paymentStatus === "Đã thanh toán" && o.loyaltyEarned && !o.loyaltyEarnReverted && cancelCust) {
-                  cancelCust.loyaltyStampCount = Math.max(0, cancelCust.loyaltyStampCount - 1);
-                  o.loyaltyEarnReverted = true;
-                  loyaltyNote += " · thu hồi 1 lần tích (EARN_REVERT)";
+                // Chi hoan diem khi don DA THU TIEN: truoc khi thu tien the chua bi tru.
+                if (o.paymentStatus === "Đã thanh toán" && cancelCust) {
+                  if (o.loyaltyRedeemed && !o.loyaltyRedeemReverted) {
+                    cancelCust.loyaltyStampCount += 5;
+                    o.loyaltyRedeemReverted = true;
+                    loyaltyNote += " · hoàn lại 5 lần tích (REDEEM_REVERT)";
+                  }
+                  if (o.loyaltyEarned && !o.loyaltyEarnReverted) {
+                    cancelCust.loyaltyStampCount = Math.max(0, cancelCust.loyaltyStampCount - 1);
+                    o.loyaltyEarnReverted = true;
+                    loyaltyNote += " · thu hồi 1 lần tích (EARN_REVERT)";
+                  }
+                  cancelCust.loyaltyStampCount = Math.max(0, Math.min(4, cancelCust.loyaltyStampCount));
                 }
                 o.status = "Đã hủy";
                 o.cancelReason = reason;
@@ -3109,11 +3146,26 @@
               o.paymentStatus = "Đã thanh toán";
               o.status = "Hoàn tất";
               let earnNote = "";
+              // Day la thoi diem DUY NHAT so du the thay doi (UC-16).
               if (!o.loyaltyEarned && isOrderLoyaltyEligible(o.items)) {
                 const earnCust = ensureCustomer(o.phone, o.customerName, o.address);
-                earnCust.loyaltyStampCount += 1;
-                o.loyaltyEarned = true;
-                earnNote = ` · cộng 1 lần tích → thẻ ${earnCust.loyaltyStampCount}/5 lần`;
+                const cur = Number(earnCust.loyaltyStampCount || 0);
+                if (o.loyaltyRedeemed && cur === 4) {
+                  // Don thu 5: ghi cap EARN (+1) + REDEEM (-5) trong cung transaction -> 0/5.
+                  earnCust.loyaltyStampCount = 0;
+                  o.loyaltyEarned = true;
+                  earnNote = " · Đã tặng 2 hũ · thẻ về 0/5";
+                } else if (o.loyaltyRedeemed) {
+                  // UC-16 E8: khach da roi 4/5 truoc luc chot -> khong tru -5, chi cong EARN.
+                  o.loyaltyRedeemed = false;
+                  earnCust.loyaltyStampCount = Math.min(4, cur + 1);
+                  o.loyaltyEarned = true;
+                  earnNote = ` · cộng 1 lần tích → thẻ ${earnCust.loyaltyStampCount}/5 lần (huỷ hộp tặng tích điểm vì thẻ đã rời 4/5)`;
+                } else {
+                  earnCust.loyaltyStampCount = Math.min(4, cur + 1);
+                  o.loyaltyEarned = true;
+                  earnNote = ` · cộng 1 lần tích → thẻ ${earnCust.loyaltyStampCount}/5 lần`;
+                }
               }
               toast(`Đã thu ${fmtVND(amt)} (${method}) → Đơn ${o.id} Hoàn tất!${earnNote}`);
               render();
@@ -3125,15 +3177,19 @@
               if (o) {
                 let failNote = "";
                 const fc = findCustomerByPhone(o.phone);
-                if (o.loyaltyRedeemed && !o.loyaltyRedeemReverted && fc) {
-                  fc.loyaltyStampCount += 5;
-                  o.loyaltyRedeemReverted = true;
-                  failNote += " · hoàn lại 5 lần tích";
-                }
-                if (o.paymentStatus === "Đã thanh toán" && o.loyaltyEarned && !o.loyaltyEarnReverted && fc) {
-                  fc.loyaltyStampCount = Math.max(0, fc.loyaltyStampCount - 1);
-                  o.loyaltyEarnReverted = true;
-                  failNote += " · thu hồi 1 lần tích";
+                // Chi hoan diem khi don DA THU TIEN: truoc khi thu tien the chua bi tru.
+                if (o.paymentStatus === "Đã thanh toán" && fc) {
+                  if (o.loyaltyRedeemed && !o.loyaltyRedeemReverted) {
+                    fc.loyaltyStampCount += 5;
+                    o.loyaltyRedeemReverted = true;
+                    failNote += " · hoàn lại 5 lần tích";
+                  }
+                  if (o.loyaltyEarned && !o.loyaltyEarnReverted) {
+                    fc.loyaltyStampCount = Math.max(0, fc.loyaltyStampCount - 1);
+                    o.loyaltyEarnReverted = true;
+                    failNote += " · thu hồi 1 lần tích";
+                  }
+                  fc.loyaltyStampCount = Math.max(0, Math.min(4, fc.loyaltyStampCount));
                 }
                 o.status = "Giao thất bại";
                 toast(`Đơn ${o.id} chuyển Giao thất bại (chờ nhập hoàn tủ / xử lý)${failNote}.`);
@@ -3303,10 +3359,9 @@
         });
         const cust = draft.isAnonymous ? null : findCustomerByPhone(draft.phone);
         const stamps = cust ? Number(cust.loyaltyStampCount || 0) : 0;
-        let giftCard = 0;
-        if (!draft.isAnonymous && draft.redeemLoyalty && stamps >= 5 && hasLoyaltyEligibleProduct(draft.items)) {
-          giftCard = 2;
-        }
+        // Don thu 5 la TU DONG: khong co checkbox tick tay.
+        const autoRedeem = !draft.isAnonymous && isAutoLoyaltyRedeem(cust, draft.items, "");
+        const giftCard = autoRedeem ? 2 : 0;
         return {
           paid: paid,
           giftCombo: giftCombo,
@@ -3314,7 +3369,8 @@
           totalBoxes: paid + giftCombo + giftCard,
           amount: amount,
           customer: cust,
-          stamps: stamps
+          stamps: stamps,
+          autoRedeem: autoRedeem
         };
       }
 
@@ -3341,11 +3397,11 @@
                 "</strong> \u00b7 " +
                 esc(c.phone) +
                 ' \u00b7 <span class="badge ' +
-                (c.loyaltyStampCount >= 5 ? "b-ok" : "b-info") +
+                (c.loyaltyStampCount === 4 ? "b-ok" : "b-info") +
                 '">' +
                 c.loyaltyStampCount +
                 "/5 l\u1ea7n</span>" +
-                (c.loyaltyStampCount >= 5 ? ' <span class="badge b-ok">\u0110\u1ee7 t\u1eb7ng 2 h\u0169</span>' : "") +
+                (c.loyaltyStampCount === 4 ? ' <span class="badge b-ok">\u0110\u1ee7 t\u1eb7ng 2 h\u0169 khi mua ≥ 5 h\u0169</span>' : "") +
                 "</button>"
             )
             .join("");
@@ -3362,7 +3418,6 @@
               if (!c) return;
               posDraft.phone = c.phone;
               posDraft.customerName = c.fullName;
-              posDraft.redeemLoyalty = false;
               posDraft.isAnonymous = false;
               posDraft.errorMsg = "";
               render();
@@ -3463,27 +3518,42 @@
             esc(d.customerName) +
             '" /></div>';
 
-        const stampBadge = d.isAnonymous
-          ? ""
-          : '<div style="margin-bottom:10px"><span class="badge ' +
-            (tot.stamps >= 5 ? "b-ok" : "b-info") +
-            '">Th\u1ebb t\u00edch \u0111i\u1ec3m: ' +
-            tot.stamps +
-            "/5 l\u1ea7n</span></div>";
+        // The tich diem chi hien khi da nhap SĐT hop le (dong bo voi SCR-06).
+        const posCleanPhone = normalizePhoneRaw(d.phone);
+        const posValidPhone = /^0[0-9]{9}$/.test(posCleanPhone);
+        const stampBadge =
+          d.isAnonymous || !posValidPhone
+            ? ""
+            : !tot.customer
+              ? '<div style="margin-bottom:10px"><span class="badge b-warn">Kh\u00e1ch m\u1edbi \u00b7 0/5 l\u1ea7n</span> <span class="page-meta">\u2014 nh\u1eadp t\u00ean \u0111\u1ec3 t\u1ea1o h\u1ed3 s\u01a1 t\u00edch \u0111i\u1ec3m v\u00e0 b\u1eaft \u0111\u1ea7u c\u1ed9ng l\u1ea7n.</span></div>'
+              : '<div style="margin-bottom:10px"><span class="badge ' +
+                (tot.stamps === 4 ? "b-ok" : "b-info") +
+                '">Th\u1ebb t\u00edch \u0111i\u1ec3m: ' +
+                tot.stamps +
+                "/5 l\u1ea7n</span></div>";
 
-        const redeemAllowed = !d.isAnonymous && tot.stamps >= 5 && hasLoyaltyEligibleProduct(d.items);
-        const redeemBlock = d.isAnonymous
+        // Doi 5 lan -> Tang 2 hu la TU DONG o don thu 5, khong co checkbox tick tay.
+        const posShowRedeem = !d.isAnonymous && posValidPhone && !!tot.customer;
+        const posHasOpenRedeem = posShowRedeem && hasOpenRedeemOrder(tot.customer.phone, "");
+        const redeemBlock = !posShowRedeem
           ? ""
-          : '<label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:13px">' +
-            '<input type="checkbox" id="posRedeemChk" ' +
-            (d.redeemLoyalty ? "checked" : "") +
-            " " +
-            (redeemAllowed ? "" : "disabled") +
-            " /> \u0110\u1ed5i 5 l\u1ea7n \u2192 T\u1eb7ng 2 h\u0169" +
-            (redeemAllowed
-              ? ""
-              : ' <span class="page-meta">(c\u1ea7n \u0111\u1ee7 5/5 v\u00e0 gi\u1ecf c\u00f3 S\u1eefa chua n\u1ebfp c\u1ea9m)</span>') +
-            "</label>";
+          : '<div style="margin-bottom:12px;padding:8px 10px;border:1px dashed var(--border-strong);border-radius:6px;' +
+            (tot.autoRedeem ? "background:#ecfdf5;" : "background:#fafaf9;color:var(--text-muted);") +
+            '">' +
+            '<span class="badge ' +
+            (tot.autoRedeem ? "b-ok" : "b-muted") +
+            '">\u0110\u01a0N TH\u1ee8 5 \u00b7 T\u1ef0 \u0110\u1ed8NG</span> ' +
+            '<span style="font-size:13px">' +
+            (tot.autoRedeem
+              ? "<strong>\u0110\u00e3 t\u1eb7ng 2 h\u0169 S\u1eefa chua n\u1ebfp c\u1ea9m (0\u0111)</strong> \u2014 kh\u00f4ng c\u1ea7n tick tay. B\u1ea5m <em>Thu ti\u1ec1n &amp; Xu\u1ea5t t\u1ee7 ngay</em> l\u00e0 th\u1ebb ch\u1ed1t v\u1ec1 <strong>0/5</strong>."
+              : tot.stamps !== 4
+                ? "Ch\u01b0a t\u1edbi l\u01b0\u1ee3t: kh\u00e1ch \u0111ang <strong>" +
+                  tot.stamps +
+                  "/5</strong> \u2014 c\u1ea7n \u0111\u1ee7 <strong>4/5</strong> r\u1ed3i \u0111\u01a1n n\u00e0y c\u00f3 \u2265 5 h\u0169 tr\u1ea3 ti\u1ec1n \u0111\u1ec3 h\u1ec7 th\u1ed1ng t\u1ef1 t\u1eb7ng 2 h\u0169."
+                : posHasOpenRedeem
+                  ? "Kh\u00e1ch \u0111ang c\u00f3 <strong>\u0111\u01a1n m\u1edf kh\u00e1c</strong> mang h\u1ed9p t\u1eb7ng t\u00edch \u0111i\u1ec3m \u2014 x\u1eed l\u00fd xong \u0111\u01a1n \u0111\u00f3 tr\u01b0\u1edbc khi m\u1edf \u0111\u01a1n th\u1ee9 5 m\u1edbi."
+                  : "Kh\u00e1ch \u0111\u00e3 <strong>4/5</strong> nh\u01b0ng gi\u1ecf ch\u01b0a \u0111\u1ee7 5 h\u0169 <em>S\u1eefa chua n\u1ebfp c\u1ea9m</em> tr\u1ea3 ti\u1ec1n \u2014 th\u00eam h\u0169 \u0111\u1ec3 h\u1ec7 th\u1ed1ng t\u1ef1 b\u1eadt.") +
+            "</span></div>";
 
         const payChecked = (v) => (d.paymentMethod === v ? "checked" : "");
         const errHtml = d.errorMsg

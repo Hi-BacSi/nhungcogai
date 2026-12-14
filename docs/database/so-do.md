@@ -246,13 +246,13 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `full_name` | `TEXT` | Không | — | Tên khách gần nhất |
 | `default_address` | `TEXT` | Có | `NULL` | Địa chỉ giao gần nhất |
 | `care_owner_user_id` | `BIGINT` | Không | — | Người phụ trách khách (`bạn của ai thì người đó gọi`) |
-| `loyalty_stamp_count` | `INTEGER` | Không | `0` | Số dư Thẻ tích điểm hiện tại (dùng chung toàn hệ thống, không hết hạn; cache — luôn cập nhật cùng `customer_loyalty_ledgers`) |
+| `loyalty_stamp_count` | `INTEGER` | Không | `0` | Số dư Thẻ tích điểm hiện tại, **luôn trong `0..4`** (dùng chung toàn hệ thống, không hết hạn; cache — luôn cập nhật cùng `customer_loyalty_ledgers`). Đơn thứ 5 chốt về `0` ngay trong cùng transaction, không bao giờ lên `5` |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** `fk_customers_care_owner_user_id: care_owner_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK (phone ~ '^0[0-9]{9}$')`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`, `ck_customers_loyalty_stamp_count_non_negative: CHECK (loyalty_stamp_count >= 0)`.
+- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK (phone ~ '^0[0-9]{9}$')`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`, `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)`.
 
 - **Chỉ mục:** `uq_customers_phone_active`, `idx_customers_phone_trgm`, `idx_customers_full_name_trgm`.
 
@@ -326,7 +326,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `product_name_snapshot` | `TEXT` | Không | — | Tên sản phẩm chụp lúc tạo đơn |
 | `paid_quantity` | `INTEGER` | Không | — | Số hộp tính tiền |
 | `bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng kèm combo (`0` / `1` / `3`) |
-| `loyalty_bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng Thẻ tích điểm (`0` hoặc `2` khi khách đổi đủ 5 lần tích) |
+| `loyalty_bonus_quantity` | `INTEGER` | Không | `0` | Số hộp tặng Thẻ tích điểm (`0` hoặc `2`) — hệ thống **tự gắn khi khách `4/5` và đơn có ≥ 5 hũ trả tiền** (đơn thứ 5), không cần nhân viên tick tay |
 | `total_quantity` | `INTEGER` | Không | `GENERATED ALWAYS AS (paid_quantity + bonus_quantity + loyalty_bonus_quantity) STORED` | Tổng hộp thực xuất (hộp tính tiền + hộp tặng combo + hộp tặng tích điểm; cột sinh tự động tránh lệch) |
 | `unit_sale_price_vnd` | `INTEGER` | Không | — | Đơn giá bán chụp lúc tạo đơn (VND) |
 | `unit_ref_cost_vnd` | `INTEGER` | Không | — | Giá vốn tham chiếu chụp lúc tạo đơn (VND) |
@@ -432,7 +432,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `order_id` | `BIGINT` | Không | — | Đơn phát sinh cộng/trừ/hoàn lần tích |
 | `branch_id` | `BIGINT` | Không | — | Chi nhánh phát sinh giao dịch (để đối chiếu `UC-32`) |
 | `created_by_user_id` | `BIGINT` | Không | — | Nhân sự xác nhận thu tiền hoặc hủy đơn |
-| `event_type` | `TEXT` | Không | — | Loại bút toán: `EARN` (cộng 1 lần khi thu tiền) · `REDEEM` (đổi 5 lần lấy 2 hũ) · `EARN_REVERT` (thu hồi khi hủy/giao thất bại đơn đã tích) · `REDEEM_REVERT` (hoàn lại khi hủy đơn có đổi thưởng) |
+| `event_type` | `TEXT` | Không | — | Loại bút toán: `EARN` (cộng 1 lần khi thu tiền, số dư tối đa `4`) · `REDEEM` (trừ 5 lần khi chốt đơn thứ 5, đưa thẻ về `0`) · `EARN_REVERT` (thu hồi khi hủy/giao thất bại đơn đã tích) · `REDEEM_REVERT` (hoàn 5 lần khi hủy đơn thứ 5 đã thanh toán) |
 | `delta_stamps` | `INTEGER` | Không | — | Số lần tích thay đổi: `+1` · `-5` · `-1` · `+5` |
 | `note` | `TEXT` | Có | `NULL` | Ghi chú / lý do (bắt buộc khi số dư đã chạm 0 phải kẹp) |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi sổ |
@@ -541,7 +541,7 @@ erDiagram
 | 5 | Trạng thái hạn dùng lô (`UC-06`) | **Tính động theo `expires_at` + ngưỡng theo sản phẩm (5B)** | Đã chốt | Dùng `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`) |
 | 6 | Công thức Báo cáo Lãi Lỗ `UC-32` (`SCR-09`) | **Hiển thị song song cả hai (6C)** | Đã chốt | **Lợi nhuận ròng** = `Doanh thu thực thu − Giá vốn lô thực xuất (batch_allocations, gồm hộp tặng)`; hiển thị thêm 2 dòng tham khảo: **Tổng chi nguyên liệu đã chi trong kỳ** (`production_batches.ingredient_cost_vnd`) và **Giá trị hàng đang tồn tủ lạnh** |
 | 7 | Dữ liệu cũ & ánh xạ ERD | **Không có file Excel/sổ sách cũ → không phát sinh bảng/cột từ dữ liệu cũ** | Đã chốt | Chủ dự án xác nhận ngày 2026-12-14: trước đây chỉ ghi tay qua Zalo/Telegram và giấy note, **không** có bảng tính cũ để nhập liệu. Kết quả: **0 cột thiếu**, không bổ sung bảng/cột nào cho Bản đầu v1.0; 3 trường tùy chọn ở `yeu-cau.md` Q4 (`email` khách, `ngày sinh` khách, `ảnh chụp chuyển khoản`) vẫn hoãn sang Bản sau |
-| 8 | Thẻ tích điểm (`UC-09`, `UC-16`) | **Bảng `customer_loyalty_ledgers` + cache `customers.loyalty_stamp_count`** | Đã chốt | Chủ dự án xác nhận 2026-12-14: tích 1 lần/đơn khi ≥ 5 hũ **trả tiền** của *Sữa chua nếp cẩm*, tối đa 1 lần/đơn, cộng dồn combo, không hết hạn, dùng chung toàn hệ thống; đủ **5 lần → tặng 2 hũ** kèm đơn; cộng khi `UC-16` hoàn tất, thu hồi khi hủy/giao thất bại đã thu tiền. Nâng ERD lên **16 bảng** |
+| 8 | Thẻ tích điểm (`UC-09`, `UC-16`) | **Bảng `customer_loyalty_ledgers` + cache `customers.loyalty_stamp_count`** | Đã chốt | Chủ dự án xác nhận 2026-12-14: tích 1 lần/đơn khi ≥ 5 hũ **trả tiền** của *Sữa chua nếp cẩm*, tối đa 1 lần/đơn, cộng dồn combo, không hết hạn, dùng chung toàn hệ thống; đủ **5 lần → tặng 2 hũ** kèm đơn; cộng khi `UC-16` hoàn tất, thu hồi khi hủy/giao thất bại đã thu tiền. **Cập nhật 2026-12-14:** đổi sang cơ chế **auto ở đơn thứ 5** — khách `4/5` + đơn ≥ 5 hũ trả tiền tự gắn `loyalty_bonus_quantity = 2`, chỉ chốt cặp `EARN (+1)` + `REDEEM (-5)` khi thu tiền để thẻ về `0` (không có trạng thái `5/5`, `loyalty_stamp_count` luôn trong `0..4`). Nâng ERD lên **16 bảng** |
 | 9 | Bán trực tiếp tại quầy — POS gọn `SCR-10` (khách vãng lai) | **Nới `orders.customer_id` + `orders.customer_phone_snapshot` thành `NULL` được, kèm 2 `CHECK` chống lạm dụng** | Đã chốt | Chủ dự án xác nhận 2026-12-14: khách ghé quầy mua **thường xuyên** nên làm **Mức 3 — POS gọn** ngay ở v1.0 (chưa in bill nhiệt, chưa quản lý két ca). Cho phép **khách vãng lai không SĐT** chỉ với `SELF_PICKUP`: `customer_id = NULL`, `customer_phone_snapshot = NULL`, `customer_name_snapshot = 'Khách vãng lai'` — không tạo `customers`, không ghi `customer_loyalty_ledgers`. Bù lại siết 3 điểm: `ck_orders_delivery_requires_customer` (đơn giao tận nơi **bắt buộc** có `customer_id` + SĐT), `ck_orders_customer_phone_consistency` (2 cột phải cùng NULL hoặc cùng có giá trị), `ck_orders_customer_phone_format` chỉ kiểm khi khác `NULL`. **`Freeship đơn đầu` chỉ xét đơn `COMPLETED` có `delivery_method = 'INTERNAL_BIKE'`** → khách từng mua tại quầy vẫn được freeship đơn giao đầu tiên. **Vẫn 16 bảng**, chỉ tăng từ 70 lên **72 `ck_`** |
 
 ---
@@ -557,3 +557,4 @@ erDiagram
 | 2026-12-14 | Chuẩn hóa quy ước đặt tên DB (Mục 2): bổ sung đầy đủ quy tắc `snake_case`/không trùng từ khóa SQL/không bắt đầu bằng số, ngoại lệ `*_date` cho cột `DATE`; đổi `users.locked_until` → `locked_until_at`; đặt tên tường minh 15 `pk_`, 26 `fk_`, 65 `ck_` và nêu rõ `uq_user_sessions_token_hash` là `UNIQUE CONSTRAINT` | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Bổ sung **Thẻ tích điểm** vào Bản đầu: thêm bảng `customer_loyalty_ledgers` (16 bảng), cột `customers.loyalty_stamp_count`, `products.is_loyalty_eligible`, `order_items.loyalty_bonus_quantity` (cập nhật cột sinh `total_quantity`), 4 mã `audit_logs.action_type` về tích điểm — xem Mục 6, quyết định #8 | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Bổ sung **Bán trực tiếp tại quầy (POS gọn `SCR-10`)**: nới `orders.customer_id` + `orders.customer_phone_snapshot` cho phép `NULL` (khách vãng lai không SĐT, chỉ `SELF_PICKUP`), thêm `ck_orders_delivery_requires_customer` + `ck_orders_customer_phone_consistency` (70 → **72 `ck_`**), sửa `ck_orders_customer_phone_format` và `idx_orders_customer_status_created`; `Freeship đơn đầu` chỉ xét đơn `COMPLETED` `INTERNAL_BIKE` — xem Mục 6, quyết định #9 | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Đổi cơ chế Thẻ tích điểm sang **auto đổi ở đơn thứ 5**: khách `4/5` mua ≥ 5 hũ trả tiền → tự gắn 2 hũ tặng, chỉ chốt điểm khi `UC-16`/POS (`EARN +1` + `REDEEM -5`, thẻ về `0`); đổi `ck_customers_loyalty_stamp_count_non_negative` thành `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)` — vẫn **16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_`** | [ADR 001](../adr/001-chon-cong-nghe.md) |

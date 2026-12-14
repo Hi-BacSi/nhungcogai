@@ -32,9 +32,9 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 | 2 | `UC-02` | Thiết lập và cập nhật sản phẩm, cấu hình combo | Là dữ liệu nền tảng quản trị (hạn 9 ngày, giá bán 9.000đ, giá vốn 4.500đ, combo 10 tặng 1 / combo 20 tặng 3) mà `UC-04`, `UC-09`, `UC-32` phải đọc để vận hành. |
 | 3 | `UC-04` | Ghi nhận mẻ nấu và nhập kho theo lô | Thay giấy note mua nguyên liệu (3–4 mẻ/tuần, 250.000đ/mẻ, 63–64 hộp/mẻ), tạo lô kèm ngày hết hạn 9 ngày và ghi nhận chi phí nguyên liệu gốc. |
 | 4 | `UC-06` | Theo dõi tồn kho tủ lạnh theo lô | Trị trực tiếp điểm đau tủ lạnh chồng hàng 2–3 ngày nấu trước không rõ tồn khả dụng; xếp FEFO và tự loại lô quá hạn 9 ngày khỏi tồn bán được. |
-| 5 | `UC-09` | Tạo, cập nhật và hủy đơn hàng | Thay 2 nhóm Zalo/Telegram thành một nguồn sự thật duy nhất, tự cộng hộp tặng kèm combo, kiểm tra tồn khả dụng đúng chi nhánh, gắn freeship đơn đầu và hẹn `Chờ mẻ mới`. Kiêm **Thẻ tích điểm**: tra cứu SĐT hiện lịch sử mua hàng & tiến độ `x/5 lần`, đủ `5/5` thì đổi **2 hũ** tặng kèm đơn. (xem thêm màn `SCR-10` cho nhánh bán tại quầy).
+| 5 | `UC-09` | Tạo, cập nhật và hủy đơn hàng | Thay 2 nhóm Zalo/Telegram thành một nguồn sự thật duy nhất, tự cộng hộp tặng kèm combo, kiểm tra tồn khả dụng đúng chi nhánh, gắn freeship đơn đầu và hẹn `Chờ mẻ mới`. Kiêm **Thẻ tích điểm**: tra cứu SĐT hiện lịch sử mua hàng & tiến độ `x/5 lần`, khách đang `4/5` mua ≥ 5 hũ trả tiền thì **tự động** tặng **2 hũ** (đơn thứ 5) và thẻ về `0/5` khi thu tiền. (xem thêm màn `SCR-10` cho nhánh bán tại quầy).
 | 6 | `UC-14` | Soạn và giao đơn hàng | Chống soạn trùng đơn, tự động xuất kho theo lô FEFO (gồm cả hộp tặng kèm combo và **2 hũ tặng Thẻ tích điểm**) để lưu vết giá vốn thực tế và hoàn tất giao bằng xe máy nội bộ / khách ghé lấy. |
-| 7 | `UC-16` | Thu tiền đơn hàng | Khép vòng giao dịch bằng số tiền thực thu (tiền mặt/chuyển khoản) ngay khi giao hoặc ghé lấy, làm đầu vào doanh thu thực tế cho báo cáo lãi lỗ. Đồng thời **cộng 1 lần tích** cho khách khi đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền. |
+| 7 | `UC-16` | Thu tiền đơn hàng | Khép vòng giao dịch bằng số tiền thực thu (tiền mặt/chuyển khoản) ngay khi giao hoặc ghé lấy, làm đầu vào doanh thu thực tế cho báo cáo lãi lỗ. Đồng thời **chốt 1 lần tích** cho khách khi đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền; **đơn thứ 5** chốt cặp `+1`/`-5` trong cùng transaction để thẻ `4/5` về `0/5`. |
 | 8 | `UC-32` | Xem báo cáo lãi lỗ theo chi nhánh và tổng | Trị điểm đau tài chính lớn nhất: tự động tổng hợp doanh thu thực thu trừ giá vốn/nguyên liệu (tính đủ hộp tặng kèm combo và **hộp tặng Thẻ tích điểm**) tách riêng Sài Gòn, Bảo Lộc và Tổng để 5 founder chia lợi nhuận. |
 
 ### Ràng buộc cắt gọn (để BẢN ĐẦU không phụ thuộc BẢN SAU / KHÔNG LÀM)
@@ -49,7 +49,7 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
    **`SCR-10: Bán tại quầy (POS gọn)`** cho khách **đứng mua trực tiếp tại quầy** — vẫn thuộc
    `UC-09` + `UC-14` + `UC-16`, **không** phát sinh Use Case mới.
 3. **Bán trực tiếp tại quầy (`SCR-10`) — POS gọn:** Bản đầu chỉ làm **POS gọn** (chọn món 1 chạm
-   + tra cứu SĐT/khách vãng lai + đổi thẻ `5/5 → 2 hũ` + `Tiền mặt`/`Chuyển khoản` + 1 nút
+   + tra cứu SĐT/khách vãng lai + **auto tặng 2 hũ ở đơn thứ 5** + `Tiền mặt`/`Chuyển khoản` + 1 nút
    `Thu tiền & Xuất tủ ngay`). **Không làm ở v1.0:** in hóa đơn bill nhiệt, quản lý mở/đóng ca két
    tiền, quét mã vạch, chiết khấu tay, tính tiền thối. Khách **vãng lai không SĐT** được phép mua
    (đơn `SELF_PICKUP`, `customer_id = NULL`) — không tích điểm, không ảnh hưởng `Freeship đơn đầu`.
