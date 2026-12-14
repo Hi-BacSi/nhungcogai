@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-13 |
+| **Cập nhật lần cuối** | 2026-12-14 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
@@ -54,6 +54,15 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 ## 2. Quy ước chuẩn & nguyên tắc thiết kế
 
 - **Đặt tên tiếng Anh chữ thường (`snake_case`):** tên bảng số nhiều (`orders`); khóa chính luôn là `id` (`BIGSERIAL`); khóa ngoại dạng `<tên_bảng_số_ít>_id` (hoặc `<vai_trò>_user_id` khi cùng bảng trỏ tới `users`); cột boolean bắt đầu bằng `is_` hoặc `has_`; chỉ mục dạng `idx_<bảng>_<cột>`; ràng buộc duy nhất dạng `uq_<bảng>_<cột>`.
+- **Quy ước đặt tên đầy đủ (áp dụng mọi tên bảng/cột/ràng buộc/chỉ mục):** tiếng Anh `snake_case`, **không bắt đầu bằng số**, **không trùng từ khóa SQL** (`order`, `user`, `select`, `table`, …) — dùng dạng số nhiều có hậu tố/mô tả thay thế (v.d. `orders`).
+  - **Bảng:** danh từ số nhiều (`orders`, `production_batches`); bảng trung gian `n-n` ghép tên hai bảng theo thứ tự bảng chủ (`user_branch_roles`, `batch_allocations`).
+  - **Khóa chính:** luôn là `id` (`BIGSERIAL`), ràng buộc đặt tên `pk_<tên_bảng>` (v.d. `pk_orders`).
+  - **Khóa ngoại:** `<tên_bảng_số_ít>_id` (hoặc `<vai_trò>_user_id` khi cùng bảng trỏ tới `users`), ràng buộc đặt tên `fk_<tên_bảng>_<tên_cột>` (v.d. `fk_orders_branch_id`).
+  - **Cột mốc thời điểm (`timestamptz`):** luôn kết thúc bằng `_at` (`created_at`, `expires_at`, `paid_at`). **Ngoại lệ duy nhất:** cột ngày lịch không có giờ kiểu `DATE` dùng đuôi `_date` (v.d. `cooked_date`) vì không phải mốc thời điểm.
+  - **Cột đúng/sai (`BOOLEAN`):** bắt đầu bằng `is_` hoặc `has_` (v.d. `is_active`, `is_first_order_freeship`).
+  - **Ràng buộc:** `uq_<bảng>_<cột/mô_tả>` — dùng cho cả `UNIQUE CONSTRAINT` (không có mệnh đề `WHERE`) lẫn Partial Unique Index (`WHERE deleted_at IS NULL`); `ck_<bảng>_<mô_tả>` cho mọi `CHECK` (v.d. `ck_orders_total_payable`). Không để ràng buộc vô danh.
+  - **Chỉ mục thường:** `idx_<bảng>_<cột1>_<cột2>` (v.d. `idx_orders_branch_status_created`).
+  - **Chuỗi:** tiền tố/số đếm chỉ nằm trong nội dung giá trị, không nằm ở đầu tên bảng/cột.
 - **4 cột kiểm toán bắt buộc trên mọi bảng:** `id`, `created_at`, `updated_at`, `deleted_at` (xóa mềm). Các bảng lịch sử bất biến (`order_status_histories`, `batch_allocations`, `audit_logs`) vẫn có đủ 4 cột và kèm ràng buộc `CHECK (deleted_at IS NULL)` để không thể xóa mềm.
 - **Thời gian & ngày:** mọi cột thời điểm dùng **`timestamptz`** (tuyệt đối không dùng `timestamp` không múi giờ); cột ngày lịch không giờ (`cooked_date`) dùng **`DATE`**.
 - **Chuỗi & trạng thái:** ưu tiên **`TEXT`** kèm `CHECK` (độ dài/rỗng/enum/regex) thay cho `VARCHAR(n)` để tránh `ALTER TABLE` khi mở rộng tên trạng thái.
@@ -83,7 +92,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** Không có.
-- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (length(trim(code)) > 0 AND length(trim(name)) > 0)`, `CHECK (status IN ('NOT_OPENED', 'ACTIVE', 'PAUSED'))`, `CHECK (status <> 'ACTIVE' OR length(trim(COALESCE(address, ''))) > 0)`.
+- **Ràng buộc:** `pk_branches: PRIMARY KEY (id)`, `ck_branches_code_name_not_blank: CHECK (length(trim(code)) > 0 AND length(trim(name)) > 0)`, `ck_branches_status: CHECK (status IN ('NOT_OPENED', 'ACTIVE', 'PAUSED'))`, `ck_branches_active_requires_address: CHECK (status <> 'ACTIVE' OR length(trim(COALESCE(address, ''))) > 0)`.
 - **Chỉ mục:** `uq_branches_code_active`, `uq_branches_name_active`.
 
 ### 3.2 `roles` — Chức vụ
@@ -100,7 +109,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** Không có.
-- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (code IN ('ADMIN', 'SALE_CSKH', 'BRANCH_OPS', 'SHIPPER', 'ACCOUNTANT'))`, `CHECK (length(trim(name)) > 0)`, `CHECK (NOT (is_single_branch_required AND is_global_scope_required))`.
+- **Ràng buộc:** `pk_roles: PRIMARY KEY (id)`, `ck_roles_code: CHECK (code IN ('ADMIN', 'SALE_CSKH', 'BRANCH_OPS', 'SHIPPER', 'ACCOUNTANT'))`, `ck_roles_name_not_blank: CHECK (length(trim(name)) > 0)`, `ck_roles_scope_exclusive: CHECK (NOT (is_single_branch_required AND is_global_scope_required))`.
 - **Chỉ mục:** `uq_roles_code_active`, `uq_roles_name_active`.
 
 ### 3.3 `users` — Nhân sự / Founder
@@ -114,13 +123,13 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `password_hash` | `TEXT` | Không | — | Mật khẩu đã băm (`argon2id` hoặc `bcrypt`) |
 | `is_active` | `BOOLEAN` | Không | `true` | `false` khi tài khoản bị khóa |
 | `failed_login_attempts` | `INTEGER` | Không | `0` | Đếm số lần nhập sai mật khẩu liên tiếp (`UC-01` E3) |
-| `locked_until` | `timestamptz` | Có | `NULL` | Mốc hết tạm khóa 15 phút sau 5 lần sai |
+| `locked_until_at` | `timestamptz` | Có | `NULL` | Mốc hết tạm khóa 15 phút sau 5 lần sai |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** Không có.
-- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (length(trim(username)) > 0 AND length(trim(full_name)) > 0)`, `CHECK (phone IS NULL OR phone ~ '^0[0-9]{9}$')`, `CHECK (failed_login_attempts >= 0)`.
+- **Ràng buộc:** `pk_users: PRIMARY KEY (id)`, `ck_users_username_full_name_not_blank: CHECK (length(trim(username)) > 0 AND length(trim(full_name)) > 0)`, `ck_users_phone_format: CHECK (phone IS NULL OR phone ~ '^0[0-9]{9}$')`, `ck_users_failed_login_attempts_non_negative: CHECK (failed_login_attempts >= 0)`.
 - **Chỉ mục:** `uq_users_username_active`, `uq_users_phone_active`.
 
 ### 3.4 `user_branch_roles` — Bảng trung gian phân quyền 2 trục (`users` × `roles` × `branches`)
@@ -137,8 +146,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `user_id → users(id) ON DELETE RESTRICT`, `role_id → roles(id) ON DELETE RESTRICT`, `branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (scope_type IN ('GLOBAL', 'BRANCH'))`, `CHECK ((scope_type = 'GLOBAL' AND branch_id IS NULL) OR (scope_type = 'BRANCH' AND branch_id IS NOT NULL))`.
+- **Khóa ngoại:** `fk_user_branch_roles_user_id: user_id → users(id) ON DELETE RESTRICT`, `fk_user_branch_roles_role_id: role_id → roles(id) ON DELETE RESTRICT`, `fk_user_branch_roles_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_user_branch_roles: PRIMARY KEY (id)`, `ck_user_branch_roles_scope_type: CHECK (scope_type IN ('GLOBAL', 'BRANCH'))`, `ck_user_branch_roles_scope_branch_consistency: CHECK ((scope_type = 'GLOBAL' AND branch_id IS NULL) OR (scope_type = 'BRANCH' AND branch_id IS NOT NULL))`.
+
 - **Chỉ mục:** `idx_user_branch_roles_user_id`, `uq_user_branch_roles_assignment_active`.
 
 ### 3.5 `user_sessions` — Phiên đăng nhập phía máy chủ
@@ -154,8 +164,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm chạm phiên gần nhất |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (length(trim(token_hash)) > 0)`, `CHECK (expires_at > created_at)`, `CHECK (revoked_at IS NULL OR revoked_at >= created_at)`.
+- **Khóa ngoại:** `fk_user_sessions_user_id: user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_user_sessions: PRIMARY KEY (id)`, `uq_user_sessions_token_hash: UNIQUE (token_hash)`, `ck_user_sessions_token_hash_not_blank: CHECK (length(trim(token_hash)) > 0)`, `ck_user_sessions_expires_after_created: CHECK (expires_at > created_at)`, `ck_user_sessions_revoked_after_created: CHECK (revoked_at IS NULL OR revoked_at >= created_at)`.
+
 - **Chỉ mục:** `uq_user_sessions_token_hash`, `idx_user_sessions_user_id`.
 
 ### 3.6 `products` — Sản phẩm
@@ -174,7 +185,7 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** Không có.
-- **Ràng buộc:** `CHECK (length(trim(name)) > 0)`, `CHECK (shelf_life_days > 0)`, `CHECK (expiring_soon_days > 0 AND expiring_soon_days <= shelf_life_days)`, `CHECK (unit_sale_price_vnd > 0)`, `CHECK (unit_ref_cost_vnd > 0)`, `CHECK (status IN ('ACTIVE', 'DISCONTINUED'))`.
+- **Ràng buộc:** `pk_products: PRIMARY KEY (id)`, `ck_products_name_not_blank: CHECK (length(trim(name)) > 0)`, `ck_products_shelf_life_days_positive: CHECK (shelf_life_days > 0)`, `ck_products_expiring_soon_days_range: CHECK (expiring_soon_days > 0 AND expiring_soon_days <= shelf_life_days)`, `ck_products_unit_sale_price_positive: CHECK (unit_sale_price_vnd > 0)`, `ck_products_unit_ref_cost_positive: CHECK (unit_ref_cost_vnd > 0)`, `ck_products_status: CHECK (status IN ('ACTIVE', 'DISCONTINUED'))`.
 - **Chỉ mục:** `uq_products_name_active`.
 
 ### 3.7 `product_combos` — Cấu hình combo theo sản phẩm
@@ -192,8 +203,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `product_id → products(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (length(trim(name)) > 0)`, `CHECK (paid_quantity > 0)`, `CHECK (bonus_quantity >= 0)`, `CHECK (combo_price_vnd > 0)`.
+- **Khóa ngoại:** `fk_product_combos_product_id: product_id → products(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_product_combos: PRIMARY KEY (id)`, `ck_product_combos_name_not_blank: CHECK (length(trim(name)) > 0)`, `ck_product_combos_paid_quantity_positive: CHECK (paid_quantity > 0)`, `ck_product_combos_bonus_quantity_non_negative: CHECK (bonus_quantity >= 0)`, `ck_product_combos_combo_price_positive: CHECK (combo_price_vnd > 0)`.
+
 - **Chỉ mục:** `idx_product_combos_product_id`, `uq_product_combos_product_paid_active`, `uq_product_combos_product_name_active`.
 
 ### 3.8 `production_batches` — Mẻ nấu & lô tồn tủ lạnh FEFO
@@ -217,8 +229,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `branch_id → branches(id) ON DELETE RESTRICT`, `product_id → products(id) ON DELETE RESTRICT`, `created_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (length(trim(batch_code)) > 0)`, `CHECK (initial_quantity > 0)`, `CHECK (remaining_quantity >= 0 AND remaining_quantity <= initial_quantity)`, `CHECK (ingredient_cost_vnd > 0)`, `CHECK (unit_actual_cost_vnd > 0)`, `CHECK (expires_at > cooked_date::timestamptz)`, `CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET'))`.
+- **Khóa ngoại:** `fk_production_batches_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_production_batches_product_id: product_id → products(id) ON DELETE RESTRICT`, `fk_production_batches_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_production_batches: PRIMARY KEY (id)`, `ck_production_batches_batch_code_not_blank: CHECK (length(trim(batch_code)) > 0)`, `ck_production_batches_initial_quantity_positive: CHECK (initial_quantity > 0)`, `ck_production_batches_remaining_quantity_range: CHECK (remaining_quantity >= 0 AND remaining_quantity <= initial_quantity)`, `ck_production_batches_ingredient_cost_positive: CHECK (ingredient_cost_vnd > 0)`, `ck_production_batches_unit_actual_cost_positive: CHECK (unit_actual_cost_vnd > 0)`, `ck_production_batches_expires_after_cooked_date: CHECK (expires_at > cooked_date::timestamptz)`, `ck_production_batches_funding_source: CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET'))`.
+
 - **Chỉ mục:** `uq_production_batches_batch_code_active`, `idx_production_batches_branch_product_expires`.
 
 ### 3.9 `customers` — Khách hàng
@@ -234,8 +247,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `care_owner_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `PRIMARY KEY (id)`, `CHECK (phone ~ '^0[0-9]{9}$')`, `CHECK (length(trim(full_name)) > 0)`.
+- **Khóa ngoại:** `fk_customers_care_owner_user_id: care_owner_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK (phone ~ '^0[0-9]{9}$')`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`.
+
 - **Chỉ mục:** `uq_customers_phone_active`.
 
 ### 3.10 `orders` — Đơn hàng
@@ -269,23 +283,24 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `branch_id → branches(id) ON DELETE RESTRICT`, `customer_id → customers(id) ON DELETE RESTRICT`, `created_by_user_id → users(id) ON DELETE RESTRICT`, `assigned_picker_user_id → users(id) ON DELETE RESTRICT`, `assigned_shipper_user_id → users(id) ON DELETE RESTRICT`.
+- **Khóa ngoại:** `fk_orders_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_orders_customer_id: customer_id → customers(id) ON DELETE RESTRICT`, `fk_orders_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`, `fk_orders_assigned_picker_user_id: assigned_picker_user_id → users(id) ON DELETE RESTRICT`, `fk_orders_assigned_shipper_user_id: assigned_shipper_user_id → users(id) ON DELETE RESTRICT`.
 - **Ràng buộc:**
-  - `CHECK (length(trim(order_code)) > 0 AND length(trim(customer_name_snapshot)) > 0)`
-  - `CHECK (customer_phone_snapshot ~ '^0[0-9]{9}$')`
-  - `CHECK (delivery_method IN ('INTERNAL_BIKE', 'SELF_PICKUP'))`
-  - `CHECK (status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`
-  - `CHECK (payment_status IN ('UNPAID', 'PAID'))`
-  - `CHECK (shipping_fee_customer_vnd >= 0 AND shipping_fee_shop_vnd >= 0 AND subtotal_vnd > 0 AND total_payable_vnd >= 0)`
-  - `CHECK (total_payable_vnd = subtotal_vnd + shipping_fee_customer_vnd)`
-  - `CHECK (NOT is_first_order_freeship OR shipping_fee_customer_vnd = 0)`
-  - `CHECK (NOT is_freeship_overridden OR is_first_order_freeship)`
-  - `CHECK (NOT is_freeship_overridden OR length(trim(COALESCE(freeship_override_reason, ''))) > 0)`
-  - `CHECK (delivery_method = 'SELF_PICKUP' OR length(trim(COALESCE(delivery_address_snapshot, ''))) > 0)`
-  - `CHECK (status <> 'PREPARING' OR assigned_picker_user_id IS NOT NULL)`
-  - `CHECK (status <> 'DELIVERING' OR delivery_method = 'SELF_PICKUP' OR assigned_shipper_user_id IS NOT NULL)`
-  - `CHECK (status <> 'COMPLETED' OR payment_status = 'PAID')`
-  - `CHECK (NOT (status = 'CANCELLED' AND payment_status = 'PAID') OR length(trim(COALESCE(cancel_reason, ''))) > 0)`
+  - `pk_orders: PRIMARY KEY (id)`
+  - `ck_orders_order_code_customer_name_not_blank: CHECK (length(trim(order_code)) > 0 AND length(trim(customer_name_snapshot)) > 0)`
+  - `ck_orders_customer_phone_format: CHECK (customer_phone_snapshot ~ '^0[0-9]{9}$')`
+  - `ck_orders_delivery_method: CHECK (delivery_method IN ('INTERNAL_BIKE', 'SELF_PICKUP'))`
+  - `ck_orders_status: CHECK (status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`
+  - `ck_orders_payment_status: CHECK (payment_status IN ('UNPAID', 'PAID'))`
+  - `ck_orders_amounts_valid: CHECK (shipping_fee_customer_vnd >= 0 AND shipping_fee_shop_vnd >= 0 AND subtotal_vnd > 0 AND total_payable_vnd >= 0)`
+  - `ck_orders_total_payable: CHECK (total_payable_vnd = subtotal_vnd + shipping_fee_customer_vnd)`
+  - `ck_orders_freeship_no_customer_fee: CHECK (NOT is_first_order_freeship OR shipping_fee_customer_vnd = 0)`
+  - `ck_orders_override_implies_freeship: CHECK (NOT is_freeship_overridden OR is_first_order_freeship)`
+  - `ck_orders_override_requires_reason: CHECK (NOT is_freeship_overridden OR length(trim(COALESCE(freeship_override_reason, ''))) > 0)`
+  - `ck_orders_delivery_requires_address: CHECK (delivery_method = 'SELF_PICKUP' OR length(trim(COALESCE(delivery_address_snapshot, ''))) > 0)`
+  - `ck_orders_preparing_requires_picker: CHECK (status <> 'PREPARING' OR assigned_picker_user_id IS NOT NULL)`
+  - `ck_orders_delivering_requires_shipper: CHECK (status <> 'DELIVERING' OR delivery_method = 'SELF_PICKUP' OR assigned_shipper_user_id IS NOT NULL)`
+  - `ck_orders_completed_requires_paid: CHECK (status <> 'COMPLETED' OR payment_status = 'PAID')`
+  - `ck_orders_cancelled_paid_requires_reason: CHECK (NOT (status = 'CANCELLED' AND payment_status = 'PAID') OR length(trim(COALESCE(cancel_reason, ''))) > 0)`
 - **Chỉ mục:** `uq_orders_order_code_active`, `idx_orders_branch_status_created`, `idx_orders_customer_status_created`, `idx_orders_shipper_status`.
 
 ### 3.11 `order_items` — Dòng sản phẩm trong đơn (chụp giá tại thời điểm đặt)
@@ -307,8 +322,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `order_id → orders(id) ON DELETE RESTRICT`, `product_id → products(id) ON DELETE RESTRICT`, `product_combo_id → product_combos(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (length(trim(product_name_snapshot)) > 0)`, `CHECK (paid_quantity > 0)`, `CHECK (bonus_quantity >= 0)`, `CHECK (unit_sale_price_vnd > 0 AND unit_ref_cost_vnd > 0 AND line_total_vnd > 0)`.
+- **Khóa ngoại:** `fk_order_items_order_id: order_id → orders(id) ON DELETE RESTRICT`, `fk_order_items_product_id: product_id → products(id) ON DELETE RESTRICT`, `fk_order_items_product_combo_id: product_combo_id → product_combos(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_order_items: PRIMARY KEY (id)`, `ck_order_items_product_name_not_blank: CHECK (length(trim(product_name_snapshot)) > 0)`, `ck_order_items_paid_quantity_positive: CHECK (paid_quantity > 0)`, `ck_order_items_bonus_quantity_non_negative: CHECK (bonus_quantity >= 0)`, `ck_order_items_amounts_positive: CHECK (unit_sale_price_vnd > 0 AND unit_ref_cost_vnd > 0 AND line_total_vnd > 0)`.
+
 - **Chỉ mục:** `idx_order_items_order_id`.
 
 ### 3.12 `order_status_histories` — Lịch sử đổi trạng thái đơn (tách bạch, append-only)
@@ -326,8 +342,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
-- **Khóa ngoại:** `order_id → orders(id) ON DELETE RESTRICT`, `changed_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (deleted_at IS NULL)`, `CHECK (from_status IS NULL OR from_status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`, `CHECK (to_status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`, `CHECK (from_status IS NULL OR from_status <> to_status)`.
+- **Khóa ngoại:** `fk_order_status_histories_order_id: order_id → orders(id) ON DELETE RESTRICT`, `fk_order_status_histories_changed_by_user_id: changed_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_order_status_histories: PRIMARY KEY (id)`, `ck_order_status_histories_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_order_status_histories_from_status: CHECK (from_status IS NULL OR from_status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`, `ck_order_status_histories_to_status: CHECK (to_status IN ('WAITING_PREP', 'WAITING_NEXT_BATCH', 'PREPARING', 'READY_FOR_DELIVERY', 'DELIVERING', 'COMPLETED', 'DELIVERY_FAILED', 'CANCELLED'))`, `ck_order_status_histories_status_changed: CHECK (from_status IS NULL OR from_status <> to_status)`.
+
 - **Chỉ mục:** `idx_order_status_histories_order_changed`.
 
 ### 3.13 `batch_allocations` — Bảng trung gian xuất FEFO / nhập hoàn theo lô (`order_items` × `production_batches`)
@@ -346,8 +363,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
-- **Khóa ngoại:** `order_item_id → order_items(id) ON DELETE RESTRICT`, `production_batch_id → production_batches(id) ON DELETE RESTRICT`, `allocated_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (deleted_at IS NULL)`, `CHECK (allocation_type IN ('OUTBOUND', 'RETURN_RESTOCK'))`, `CHECK (quantity > 0)`, `CHECK (unit_actual_cost_vnd > 0)`.
+- **Khóa ngoại:** `fk_batch_allocations_order_item_id: order_item_id → order_items(id) ON DELETE RESTRICT`, `fk_batch_allocations_production_batch_id: production_batch_id → production_batches(id) ON DELETE RESTRICT`, `fk_batch_allocations_allocated_by_user_id: allocated_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_batch_allocations: PRIMARY KEY (id)`, `ck_batch_allocations_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_batch_allocations_allocation_type: CHECK (allocation_type IN ('OUTBOUND', 'RETURN_RESTOCK'))`, `ck_batch_allocations_quantity_positive: CHECK (quantity > 0)`, `ck_batch_allocations_unit_actual_cost_positive: CHECK (unit_actual_cost_vnd > 0)`.
+
 - **Chỉ mục:** `idx_batch_allocations_order_item_id`, `idx_batch_allocations_batch_id`.
 
 ### 3.14 `order_payments` — Thu tiền đơn hàng
@@ -365,8 +383,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `order_id → orders(id) ON DELETE RESTRICT`, `collected_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (payment_method IN ('CASH', 'BANK_TRANSFER'))`, `CHECK (amount_paid_vnd >= 0)`.
+- **Khóa ngoại:** `fk_order_payments_order_id: order_id → orders(id) ON DELETE RESTRICT`, `fk_order_payments_collected_by_user_id: collected_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_order_payments: PRIMARY KEY (id)`, `ck_order_payments_payment_method: CHECK (payment_method IN ('CASH', 'BANK_TRANSFER'))`, `ck_order_payments_amount_paid_non_negative: CHECK (amount_paid_vnd >= 0)`.
+
 - **Chỉ mục:** `uq_order_payments_order_id_active`, `idx_order_payments_paid_at`.
 
 ### 3.15 `audit_logs` — Nhật ký thao tác nhạy cảm (log nền `UC-34`, append-only)
@@ -386,8 +405,9 @@ Hệ thống Bản đầu gồm **15 bảng** (13 bảng thực thể/sự kiệ
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
-- **Khóa ngoại:** `actor_user_id → users(id) ON DELETE RESTRICT`, `branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `CHECK (deleted_at IS NULL)`, `CHECK (length(trim(entity_type)) > 0)`, `CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED'))`.
+- **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED'))`.
+
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
 ---
@@ -442,7 +462,7 @@ erDiagram
 | `uq_users_phone_active` | `users(phone) WHERE phone IS NOT NULL AND deleted_at IS NULL` | Partial Unique | Chống trùng SĐT liên hệ giữa các tài khoản nhân sự |
 | `idx_user_branch_roles_user_id` | `user_branch_roles(user_id) WHERE deleted_at IS NULL AND is_active = true` | Partial Index | `UC-01` / middleware `AUTH-002`: tổng hợp bộ quyền multi-role mỗi request |
 | `uq_user_branch_roles_assignment_active` | `user_branch_roles(user_id, role_id, COALESCE(branch_id, 0)) WHERE deleted_at IS NULL` | Partial Unique | Chống gán trùng cùng 1 cặp chức vụ + chi nhánh cho 1 người |
-| `uq_user_sessions_token_hash` | `user_sessions(token_hash)` | Unique | Middleware xác thực mỗi API call bằng cookie `HttpOnly` |
+| `uq_user_sessions_token_hash` | `user_sessions(token_hash)` | Unique Constraint | Middleware xác thực mỗi API call bằng cookie `HttpOnly` |
 | `idx_user_sessions_user_id` | `user_sessions(user_id) WHERE revoked_at IS NULL AND deleted_at IS NULL` | Partial Index | `UC-01` / thu hồi mọi phiên khi tài khoản bị khóa |
 | `uq_products_name_active` | `products(LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-02` E1: chặn trùng tên sản phẩm không phân biệt hoa thường |
 | `idx_product_combos_product_id` | `product_combos(product_id) WHERE deleted_at IS NULL AND is_active = true` | Partial Index | `UC-02`, `UC-09`: lấy danh sách combo đang mở của sản phẩm |
@@ -488,3 +508,4 @@ erDiagram
 | 2026-12-13 | Chốt đủ 6 quyết định thiết kế (thêm `products.expiring_soon_days` — 5B và chốt công thức song song `6C` cho `UC-32`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-13 | Cập nhật theo kết quả rà soát: loại bỏ trùng sự thật ở `order_payments.branch_id` & `orders.care_owner_user_id`; đổi `VARCHAR` → `TEXT + CHECK`, `cooked_at` → `cooked_date (DATE)`; bổ sung `UNIQUE`/`CHECK` và tinh gọn index theo truy vấn đọc thật | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Khóa rà soát dữ liệu cũ: xác nhận không có file Excel/sổ sách cũ (chỉ ghi tay Zalo/Telegram + giấy note) → **không thêm bảng/cột**, giữ nguyên ERD 15 bảng cho Bản đầu v1.0 (xem Mục 6, quyết định #7) | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-14 | Chuẩn hóa quy ước đặt tên DB (Mục 2): bổ sung đầy đủ quy tắc `snake_case`/không trùng từ khóa SQL/không bắt đầu bằng số, ngoại lệ `*_date` cho cột `DATE`; đổi `users.locked_until` → `locked_until_at`; đặt tên tường minh 15 `pk_`, 26 `fk_`, 65 `ck_` và nêu rõ `uq_user_sessions_token_hash` là `UNIQUE CONSTRAINT` | [ADR 001](../adr/001-chon-cong-nghe.md) |

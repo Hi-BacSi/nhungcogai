@@ -29,7 +29,8 @@
 | Build | _sẽ điền ở GĐ 4 (`docker compose` / npm scripts)_ |
 
 ## 4. Quy tắc bắt buộc khi code
-- Đọc trước khi sửa: `docs/PRD.md`, `docs/kien-truc.md`, mọi ADR `Accepted`, `docs/usecase/use-case.md`.
+- Đọc trước khi sửa: `docs/PRD.md`, `docs/kien-truc.md`, `docs/database/so-do.md`, mọi ADR `Accepted`, `docs/usecase/use-case.md`.
+- Đặt tên DB tiếng Anh `snake_case`, không bắt đầu bằng số, không trùng từ khóa SQL: bảng số nhiều (`orders`), PK `id`, FK `<bảng_số_ít>_id`, cột mốc thời gian đuôi `_at`, cột đúng/sai `is_`/`has_`, ràng buộc `pk_`/`fk_`/`uq_`/`ck_`, chỉ mục `idx_`.
 - Cấm tự ý đổi cơ sở dữ liệu trái với ADR; mọi thay đổi phải có ADR mới.
 - Cấm sửa đè ADR cũ — chỉ tạo ADR mới để thay thế.
 - Mọi kiểm tra phân quyền (`AUTH-002`) và mọi giao dịch tồn kho (FEFO) chỉ được đặt trong `src/api` + PostgreSQL; frontend không truy cập CSDL trực tiếp.
@@ -38,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Hoàn tất `docs/phan-quyen.md` (v1.0 — 30 hàng endpoint dự kiến, 8/8 UC Must, hết mục treo) và khóa rà soát dữ liệu cũ ở `docs/database/so-do.md` (quyết định #7: không có file Excel cũ, giữ ERD 15 bảng).
-- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh GĐ 3, rồi viết `docs/api.md` và điền cột API vào `docs/man-hinh.md` (Bước 3.3a).
-- **Lưu ý nóng:** `src/` còn trống (chưa viết migration SQL); 4 tệp GĐ 3 chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; bám chặt 30 endpoint ở `docs/phan-quyen.md`, 25 mã lỗi phẳng `bang-ma-loi.md` v1.1 và `INTEGER` VND (ADR-001).
+- **Đang dừng ở đâu:** Hoàn tất chuẩn hóa đặt tên DB ở Mục 4 `AGENTS.md` và `docs/database/so-do.md` (15 `pk_`, 26 `fk_`, 65 `ck_`, `locked_until_at`, ngoại lệ `cooked_date` kiểu `DATE`).
+- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh đợt chuẩn hóa DB, rồi viết `docs/api.md` và điền cột API vào `docs/man-hinh.md` (Bước 3.3a).
+- **Lưu ý nóng:** `src/` còn trống; 3 tệp GĐ 3 (`AGENTS.md`, `so-do.md`, nhật ký) chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; khi viết `docs/api.md` bám chặt 30 endpoint, 25 mã lỗi phẳng, `locked_until_at`, `cooked_date` và `INTEGER` VND.
