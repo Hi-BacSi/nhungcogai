@@ -25,7 +25,7 @@
    (`Chức vụ (Role)` × `Phạm vi chi nhánh (Branch Scope)`) **trước khi** chạm tầng service.
    `src/web` chỉ ẩn/hiện menu cho tiện dụng, **không** quyết định quyền.
 2. **Vi phạm = `AUTH-002` (`403`):** không trả dữ liệu, dùng đúng khuôn phẳng của
-   [bang-ma-loi.md](bang-ma-loi.md) v1.1:
+   [bang-ma-loi.md](bang-ma-loi.md) v1.2:
 
    ```json
    {
@@ -66,7 +66,7 @@
 > 5 chức vụ lấy nguyên văn từ [nghiep-vu.md Mục 1.0](usecase/nghiep-vu.md): **Chủ shop (Admin)**,
 > **Sale & CSKH**, **Vận hành chi nhánh (Bếp & Kho)**, **Giao hàng (Shipper nội bộ)**, **Kế toán**.
 > Cột **Chức năng / Endpoint dự kiến** là hợp đồng dự kiến — chi tiết payload/response sẽ chốt ở
-> `docs/api.md` (Bước 3.3a), **không** đổi quyền đã chốt tại đây.
+> [api.md](api.md) (Bước 3.3b), **không** đổi quyền đã chốt tại đây.
 
 ### 2.1 `UC-01` — Đăng nhập & phiên làm việc
 
@@ -174,7 +174,7 @@
     (dùng chung toàn hệ thống, không hết hạn) và **các đơn gần nhất của chính SĐT đó** (`order_code`,
     `created_at`, `paid_quantity`, `status`).
   - **Chốt chặn bảo mật (NĐ 13/2023/NĐ-CP, chống dò quét SĐT):** `q` **tối thiểu 3 ký tự** (ngắn hơn →
-    `VAL-002`), **tối đa 5 kết quả** mỗi lần gọi, không trả tổng số khách khớp và không hỗ trợ phân
+    `VAL-006`), vượt ngưỡng tần suất → `APP-003` (`429`), **tối đa 5 kết quả** mỗi lần gọi, không trả tổng số khách khớp và không hỗ trợ phân
     trang — mỗi lần gõ lại là một lần gọi mới, có giới hạn tần suất ở tầng API.
   - `Vận hành chi nhánh`, `Giao hàng`, `Kế toán` được gọi endpoint này → `AUTH-002`; vai trò khác bị
     chặn hoàn toàn.
@@ -246,7 +246,7 @@
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
 | Không rò rỉ UC Bản sau (`UC-07`, `UC-12`, `UC-18`, `UC-19..26`, `UC-29..31`, `UC-33`, `UC-34` màn hình) | Không có hàng nào |
 | Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 7 dòng menu (thêm `SCR-10` Bán tại quầy POS); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
-| Khớp bảng mã lỗi v1.1 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006` |
+| Khớp bảng mã lỗi v1.2 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006` |
 
 ---
 

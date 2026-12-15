@@ -184,7 +184,7 @@ flowchart LR
   hai chi nhánh **độc lập hoàn toàn**, không chuyển hàng giữa hai chi nhánh.
 - **Giá vốn đang là giá mua lẻ** (chưa mua sỉ) nên mọi con số lãi ở phiên bản đầu là lãi
   theo giá vốn cao nhất; giá vốn thay đổi chỉ áp dụng cho mẻ/đơn phát sinh sau.
-- **Nền tảng:** chưa chốt stack — xem `docs/adr/001-chon-cong-nghe.md`.
+- **Nền tảng:** đã chốt Mức 3 (Next.js 15 + Express 4.21 + PostgreSQL 16, `linux/arm64`) theo [ADR 001](../adr/001-chon-cong-nghe.md) (`Accepted`).
 - **Mọi kiểm tra phân quyền** phải làm ở tầng máy chủ theo cặp *(chức vụ, phạm vi chi nhánh)*,
   không chỉ ẩn menu; vi phạm trả mã `AUTH-002`.
 - **Nhật ký thao tác nhạy cảm:** Bản đầu luôn ghi log nền ở tầng dữ liệu (dù chưa có màn

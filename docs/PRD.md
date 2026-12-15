@@ -1,6 +1,6 @@
 # PRD — Những Cô Gái (v1.0)
 
-> **Cập nhật:** 2026-12-13 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
+> **Cập nhật:** 2026-12-15 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
 
 ## 1. Mục tiêu sản phẩm & Danh sách vai trò (Actor)
 
@@ -12,7 +12,7 @@
 |---|---|---|
 | **Chủ shop (Admin)** *(5 founder)* | Toàn hệ thống (gộp + tách) | Toàn quyền SP/giá/combo, phân quyền, duyệt ngoại lệ, xem lãi lỗ & nhật ký nhạy cảm. |
 | **Sale & CSKH** | Chi nhánh gán / Toàn hệ thống | Tạo/sửa/hủy đơn, quản lý gói tháng, nhắc mua lại; chỉ xem tồn khả dụng & giá bán. |
-| **Vận hành (Bếp & Kho)** | Bắt buộc 1 chi nhánh | Nhập mẻ nấu, xem tủ lạnh FEFO, ghi hao hụt, nhận soạn đơn, lập phiếu chi; ẩn SĐT/địa chỉ đầy đủ khách. |
+| **Vận hành chi nhánh (Bếp & Kho)** | Bắt buộc 1 chi nhánh | Nhập mẻ nấu, xem tủ lạnh FEFO, ghi hao hụt, nhận soạn đơn, lập phiếu chi; ẩn SĐT/địa chỉ đầy đủ khách. |
 | **Giao hàng (Shipper nội bộ)** | Đơn được giao tại chi nhánh | Giao xe máy (cập nhật 4G/5G trên iOS), cập nhật trạng thái giao, xác nhận thu tiền mặt/CK nộp quỹ. |
 | **Kế toán** | Toàn hệ thống (tách chi nhánh) | Đối soát doanh thu/quỹ/hao hụt, duyệt chi phí vận hành & marketing, xem/xuất lãi lỗ. |
 

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.1 |
-| **Cập nhật lần cuối** | 2026-12-14 |
+| **Cập nhật lần cuối** | 2026-12-15 |
 
 ---
 
@@ -14,8 +14,8 @@
 ### Thư mục màn hình
 
 - `src/web/app/(auth)/` — đăng nhập (`SCR-01`).
-- `src/web/app/(admin)/<feature>/page.tsx` — các màn quản trị (`SCR-02`..`SCR-09`).
-- **Tên thư mục màn hình:** tiếng Anh, không dấu, chữ thường, nối gạch ngang (`kebab-case`): `products`, `batches`, `inventory`, `orders`, `deliveries`, `reports`.
+- `src/web/app/(admin)/<feature>/page.tsx` — các màn quản trị (`SCR-02`..`SCR-10`).
+- **Tên thư mục màn hình:** tiếng Việt không dấu, chữ thường, nối gạch ngang (`kebab-case`), **trùng URL ở [man-hinh.md](man-hinh.md)**: `san-pham`, `me-nau`, `ton-kho`, `don-hang`, `giao-hang`, `bao-cao`, `ban-tai-quay`.
 
 ### Cấu trúc component (Next.js)
 
@@ -93,7 +93,7 @@
 
 ## 3. Bốn thành phần chuẩn của màn hình quản trị
 
-> **Khung ngoài (dùng chung `SCR-02`..`SCR-09`):** Sidebar bên trái trên desktop (`≥ lg`), Drawer / Bottom bar trên mobile; chỉ hiện mục thuộc quyền của tài khoản.
+> **Khung ngoài (dùng chung `SCR-02`..`SCR-10`):** Sidebar bên trái trên desktop (`≥ lg`), Drawer / Bottom bar trên mobile; chỉ hiện mục thuộc quyền của tài khoản.
 
 Mỗi màn quản trị gồm đúng **4 thành phần**:
 

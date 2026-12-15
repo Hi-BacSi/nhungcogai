@@ -408,7 +408,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
 | `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
-| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` |
 | `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`) |
 | `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
 | `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
@@ -419,7 +419,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
@@ -559,3 +559,4 @@ erDiagram
 | 2026-12-14 | Bổ sung **Bán trực tiếp tại quầy (POS gọn `SCR-10`)**: nới `orders.customer_id` + `orders.customer_phone_snapshot` cho phép `NULL` (khách vãng lai không SĐT, chỉ `SELF_PICKUP`), thêm `ck_orders_delivery_requires_customer` + `ck_orders_customer_phone_consistency` (70 → **72 `ck_`**), sửa `ck_orders_customer_phone_format` và `idx_orders_customer_status_created`; `Freeship đơn đầu` chỉ xét đơn `COMPLETED` `INTERNAL_BIKE` — xem Mục 6, quyết định #9 | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Đổi cơ chế Thẻ tích điểm sang **auto đổi ở đơn thứ 5**: khách `4/5` mua ≥ 5 hũ trả tiền → tự gắn 2 hũ tặng, chỉ chốt điểm khi `UC-16`/POS (`EARN +1` + `REDEEM -5`, thẻ về `0`); đổi `ck_customers_loyalty_stamp_count_non_negative` thành `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)` — vẫn **16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_`** | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-15 | Rà soát chuẩn đặt tên: thêm `customer_loyalty_ledgers` vào danh sách bảng lịch sử bất biến ở Mục 2; đổi `idx_batch_allocations_batch_id` → `idx_batch_allocations_batch_allocated` cho khớp cặp cột `(production_batch_id, allocated_at)`; bổ sung nhãn Seed danh mục / UC cho 4 Partial Unique Index ở Mục 5 (`uq_branches_name_active`, `uq_roles_name_active`, `uq_users_phone_active`, `uq_user_branch_roles_assignment_active`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-15 | Rà soát chéo tài liệu cuối GĐ 3: bổ sung `'REPORT_EXPORTED'` vào `ck_audit_logs_action_type` (Mục 3.15) để khớp bước ghi nhật ký khi xuất báo cáo lãi lỗ của `UC-32` / `GET /api/reports/pnl/exports` | [ADR 001](../adr/001-chon-cong-nghe.md) |

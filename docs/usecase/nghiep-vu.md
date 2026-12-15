@@ -5,11 +5,7 @@
 > phần "Điều chỉnh mô hình phân quyền theo chức vụ — 2026-12-12" và phần
 > **"Bổ sung nghiệp vụ Thẻ tích điểm — 2026-12-14"** (phần phân quyền **thay thế** quy tắc
 > phân quyền cũ của Buổi #02 Câu 5; các nội dung khác giữ nguyên).
-> phần "Chi tiết đã chốt sau buổi #02", phần "Bổ sung số liệu sau hồ sơ nghiệp vụ" và
-> phần "Điều chỉnh mô hình phân quyền theo chức vụ — 2026-12-12" (phần sau cùng **thay
-> thế** quy tắc phân quyền cũ của Buổi #02 Câu 5, các nội dung khác giữ nguyên).
 > Mọi ý trong hồ sơ này đều kèm câu trích dẫn nguyên văn để đối chiếu. Chỗ nào biên bản
-> không có con số, ghi rõ `[Chưa có số liệu - cần hỏi thêm]` — **không tự suy diễn**.
 > không có con số, ghi rõ `[Chưa có số liệu - cần hỏi thêm]` — **không tự suy diễn**.
 
 ---
@@ -70,6 +66,9 @@ phạm vi việc) · **Chỉ xem** · **—** (Không truy cập)*
 | **Báo cáo doanh thu & Lãi lỗ** *(SG / BL / Tổng)* | Toàn quyền | — | — | — | Chỉ xem & Xuất |
 | **Sản phẩm, Bảng giá, Giá vốn & Combo** | Toàn quyền | Chỉ xem giá bán | — | — | Chỉ xem *(gồm giá vốn)* |
 | **Quản lý chi nhánh & Tài khoản/Phân quyền** | Toàn quyền | — | — | — | — |
+
+> Ma trận phân quyền **chi tiết theo từng endpoint** (Bản đầu v1.0, gồm cả `SCR-10` Bán tại quầy — POS gọn)
+> nằm ở [phan-quyen.md](../phan-quyen.md); bảng trên chỉ là bản tóm tắt theo phân hệ nghiệp vụ.
 
 ### 1.2 Phân công thực tế hiện tại trong nhóm 5 founder
 

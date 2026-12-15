@@ -1,4 +1,4 @@
-# Bảng mã lỗi chuẩn — Những Cô Gái (v1.1)
+# Bảng mã lỗi chuẩn — Những Cô Gái (v1.2)
 
 > **Tài liệu nguồn duy nhất về lỗi:** mã lỗi, mã HTTP và câu tiếng Việt hiển thị cho người dùng đều phải tra ở tệp này. Không nơi nào khác được tự định nghĩa lại.
 
@@ -14,7 +14,7 @@
   {
     "code": "VAL-002",
     "message": "Số điện thoại chưa đúng định dạng (cần đủ 10 chữ số hợp lệ).",
-    "details": [{ "field": "customerPhone", "reason": "invalid_phone" }]
+    "details": [{ "field": "customer_phone", "issue": "SAI_DINH_DANG" }]
   }
   ```
 

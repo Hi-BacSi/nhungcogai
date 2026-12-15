@@ -1,7 +1,7 @@
 # AGENTS.md — Những Cô Gái
 
 ## 0. Bối cảnh dự án
-- **Những Cô Gái**: dự án mới, đang ở giai đoạn khởi tạo khung nền tảng (chưa có code nghiệp vụ, `src/` còn trống).
+- **Những Cô Gái**: đã hoàn tất thiết kế Giai đoạn 3, chuẩn bị dựng khung Giai đoạn 4 (`src/` còn trống, chưa có code nghiệp vụ).
 
 ## 1. Stack và phiên bản
 - **Đã chốt theo [ADR 001](docs/adr/001-chon-cong-nghe.md) — trạng thái `Accepted` (Mức 3: tách Frontend & Backend qua REST API).**
@@ -29,7 +29,7 @@
 | Build | _sẽ điền ở GĐ 4 (`docker compose` / npm scripts)_ |
 
 ## 4. Quy tắc bắt buộc khi code
-- Đọc trước khi sửa: `docs/PRD.md`, `docs/kien-truc.md`, `docs/database/so-do.md`, mọi ADR `Accepted`, `docs/usecase/use-case.md`.
+- Đọc trước khi sửa: `docs/PRD.md`, `docs/usecase/use-case.md`, `docs/kien-truc.md`, `docs/api.md`, `docs/phan-quyen.md`, `docs/bang-ma-loi.md`, `docs/man-hinh.md`, `docs/quy-uoc-giao-dien.md`, `docs/database/so-do.md`, mọi ADR `Accepted`.
 - Đặt tên DB tiếng Anh `snake_case`, không bắt đầu bằng số, không trùng từ khóa SQL: bảng số nhiều (`orders`), PK `id`, FK `<bảng_số_ít>_id`, cột mốc thời gian đuôi `_at`, cột đúng/sai `is_`/`has_`, ràng buộc `pk_`/`fk_`/`uq_`/`ck_`, chỉ mục `idx_`.
 - Cấm tự ý đổi cơ sở dữ liệu trái với ADR; mọi thay đổi phải có ADR mới.
 - Cấm sửa đè ADR cũ — chỉ tạo ADR mới để thay thế.
@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong trọn Giai đoạn 3: đã đồng bộ hoàn toàn [kien-truc.md](docs/kien-truc.md) với [so-do.md](docs/database/so-do.md) (16 bảng / 32 index), [api.md](docs/api.md) (32 dòng quyền / 31 endpoint), `bang-ma-loi.md` **v1.2 — 30 mã** và [phan-quyen.md](docs/phan-quyen.md); đã commit mốc xanh kết thúc GĐ 3.
+- **Đang dừng ở đâu:** Xong trọn Giai đoạn 3 và đã rà soát, đồng bộ chéo toàn bộ 11 tệp tài liệu cuối GĐ 3 (khớp enum DB, `bang-ma-loi.md` **v1.2 — 30 mã**, 32 dòng quyền / 31 endpoint, `SCR-01`..`SCR-10`, URL tiếng Việt, tên 5 vai trò; giữ nguyên ADR 001); đã commit mốc xanh Phiên 7.
 - **Việc tiếp theo:** Bắt đầu Giai đoạn 4 (Bước 4.1) — dựng khung `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
 - **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/` (nên `/kiem-truy-van` chưa chạy được); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
