@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Cuối Bước 3.3a trên nền mốc xanh `a108c8d`: `/soat-schema` đạt **4/4 (100%)** sau khi gắn nhãn Seed/UC cho toàn bộ 32 index Mục 5 của [so-do.md](docs/database/so-do.md); 3 tệp chưa commit.
-- **Việc tiếp theo:** Commit mốc cuối Bước 3.3a (`so-do.md` + nhật ký Phiên 2 + `AGENTS.md`), rồi làm Bước 3.3b — viết `docs/api.md` (32 endpoint theo `docs/phan-quyen.md`, 26 mã lỗi phẳng `{ code, message, details }`, tiền `INTEGER` VND) và điền cột API vào `docs/man-hinh.md`.
-- **Lưu ý nóng:** `src/` còn trống; 3 tệp chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
+- **Đang dừng ở đâu:** Xong Bước 3.3a (mốc xanh `9bfdad0`, `/soat-schema` 4/4) và đã thêm workflow `.agents/workflows/kiem-truy-van.md` (`/kiem-truy-van`); 3 tệp chưa commit.
+- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit Phiên 3, rồi làm Bước 3.3b — viết `docs/api.md` (32 endpoint theo `docs/phan-quyen.md`, 26 mã lỗi phẳng `{ code, message, details }`, tiền `INTEGER` VND) và điền cột API vào `docs/man-hinh.md`.
+- **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) mới là khung `SELECT ...` (chưa có số đếm tay/`seed/`); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
