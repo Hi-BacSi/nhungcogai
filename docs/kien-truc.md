@@ -8,10 +8,10 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.0 (Bản đầu v1.0) |
-| **Cập nhật lần cuối** | 2026-12-13 |
+| **Cập nhật lần cuối** | 2026-12-15 |
 | **Trạng thái** | Đã chốt (khớp `ADR 001`) |
 | **Phạm vi** | 8 use case BẢN ĐẦU: `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` (+ ghi log nền `UC-34`) |
-| **Liên quan** | [PRD.md](PRD.md) · [usecase/use-case.md](usecase/use-case.md) · [usecase/pham-vi.md](usecase/pham-vi.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) · [bang-ma-loi.md](bang-ma-loi.md) |
+| **Liên quan** | [PRD.md](PRD.md) · [usecase/use-case.md](usecase/use-case.md) · [usecase/pham-vi.md](usecase/pham-vi.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [api.md](api.md) · [phan-quyen.md](phan-quyen.md) |
 
 ---
 
@@ -94,7 +94,7 @@ flowchart TB
         D2["Transaction ACID + SELECT FOR UPDATE"]
         D3["Bảng nghiệp vụ: tiền INTEGER VND, FK branch_id"]
         D4["audit_logs - chỉ INSERT, không UPDATE/DELETE"]
-        D5["Index FEFO: branch_id, product_id, expiry_date"]
+        D5["Index FEFO: branch_id, product_id, expires_at"]
         D1 --> D2 --> D3
         D3 --- D5
         D2 --> D4
@@ -165,8 +165,12 @@ flowchart TB
 - **Dữ liệu ra:** một yêu cầu HTTP JSON duy nhất tới `/api/<module>`; cookie phiên
   `HttpOnly` do `api` phát được trình duyệt tự gửi kèm (Server Component đọc qua header).
 - **Ranh giới:** giao diện ẩn menu/nút theo quyền chỉ để dễ dùng — **không** phải lớp bảo
-  mật. Ví dụ `Sale & CSKH` không hiển thị `cost_price` (`UC-02` TC-08), nhưng nếu họ gọi
-  thẳng API vẫn bị `api` từ chối bằng `AUTH-002`.
+  mật. Ví dụ `Sale & CSKH` không hiển thị giá vốn (`unit_ref_cost_vnd` ở sản phẩm,
+  `unit_actual_cost_vnd` / `ingredient_cost_vnd` ở lô — `UC-02` TC-08) **chỉ là che ở UI**.
+  Khi họ gọi `GET /api/products` hoặc `GET /api/inventory/batches`, `api` **vẫn cho qua**
+  nhưng tầng serialize **bỏ hẳn key giá vốn** khỏi JSON (không trả `null`); còn gọi API
+  quản lý danh mục (`POST`/`PATCH /api/products`, `POST /api/products/:id/combos`,
+  `PATCH /api/combos/:id`) hay `GET /api/batches` thì bị `api` từ chối bằng `403 AUTH-002`.
 - **Không bao giờ:** nhúng `DATABASE_URL`, tính tồn khả dụng, hay tự cộng hộp tặng combo.
   Các con số này lấy từ phản hồi của `api`.
 
@@ -186,9 +190,16 @@ Thứ tự xử lý cố định cho **mọi** endpoint nghiệp vụ:
    `403 AUTH-002` + ghi `audit_logs` lần truy cập bị từ chối (nền `UC-34`), **không trả
    dữ liệu** (khớp TC-03, TC-62, TC-67).
 4. **Validate payload:** trường bắt buộc, định dạng SĐT (`UC-09` E2), số lượng > 0
-   (`UC-04` E2), tiền là **số nguyên VND** (không nhận số thực), `from <= to` cho kỳ báo
-   cáo (`UC-32` E2), ngày nấu không ở tương lai. Sai → `422 VAL-001`..`VAL-005` (theo cột mã lỗi
-   trong [bang-ma-loi.md](bang-ma-loi.md)) kèm `details[].field`.
+   (`UC-04` E2), tiền là **số nguyên VND** (không nhận số thực), `from <= to` và khoảng báo
+   cáo tối đa **366 ngày** (`UC-32` E2), ngày nấu không ở tương lai, `q` tra cứu khách tối
+   thiểu **3 ký tự** (`GET /api/customers`). Ranh giới mã HTTP theo [api.md](api.md) Mục 1.4
+   và [bang-ma-loi.md](bang-ma-loi.md) v1.2, luôn kèm `details[].field`:
+   - **`400` — lỗi hình thức** (máy kiểm được *trước* khi chạm nghiệp vụ): thiếu trường bắt
+     buộc, sai kiểu/định dạng, SĐT sai định dạng, thiếu hoặc `q < 3` ký tự →
+     **`VAL-001`, `VAL-002`, `VAL-006`**.
+   - **`422` — dữ liệu đúng định dạng nhưng sai giá trị/luật nghiệp vụ**: số lượng/tiền ≤ 0,
+     ngày nấu ở tương lai, `from > to` hoặc khoảng > 366 ngày, thiếu lý do bắt buộc, sai luật
+     đơn đổi thưởng → **`VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010`, `BIZ-013`**.
 5. **Chuẩn hóa lỗi:** mọi lỗi trả về đúng hình dạng trong [bang-ma-loi.md](bang-ma-loi.md)
    — `{ code, message, details }` (dạng phẳng, không bọc lớp `error`); `traceId` chỉ ghi nhật ký
    hệ thống và có thể gửi kèm qua header `X-Trace-Id`, không lộ SQL/stack trace.
@@ -204,11 +215,11 @@ cảnh người dùng; đi ra là kết quả nghiệp vụ ghi trong một tran
 |---|---|---|
 | `authService` | `UC-01` | Hash mật khẩu (không lưu plaintext), đếm 5 lần sai liên tiếp → khóa 15 phút, tổng hợp multi-role thành bộ quyền phiên |
 | `catalogService` | `UC-02` | Sản phẩm (hạn 9 ngày, giá bán 9.000đ, giá vốn 4.500đ), combo 5/10/20 với số hộp tặng 0/1/3; đổi giá chỉ áp cho mẻ/đơn phát sinh sau; mọi thay đổi ghi `audit_logs` trước/sau |
-| `inventoryService` | `UC-04`, `UC-06` | Gán chi nhánh theo quyền; tính `ngày nấu + hạn sản phẩm`; giá vốn thực tế `unit_cost = Math.round(material_cost / quantity)` (`INTEGER` VND, khớp TC-23 `3.906 VND/hộp`) — sổ quỹ `UC-04` vẫn ghi nguyên `material_cost`, `UC-32` tính giá vốn hàng bán theo `SUM(qty × unit_cost)`; loại lô quá hạn khỏi `Tồn khả dụng để bán` |
-| `orderService` | `UC-09` | Tự cộng hộp tặng combo → `Hộp tính tiền` / `Hộp tặng kèm (0 VND)` / `Tổng số hộp thực xuất`; kiểm tồn **chỉ của 1 chi nhánh** (không cộng dồn Sài Gòn + Bảo Lộc); tự gắn `Freeship đơn đầu` khi SĐT chưa có đơn `Hoàn tất` (`Đã hủy` không tính); thiếu hàng → `Chờ mẻ mới`, không trừ tồn |
-| `fulfillmentService` | `UC-14` | **Transaction:** khóa đơn chống soạn trùng (TC-56), khóa dòng lô `SELECT ... FOR UPDATE` theo FEFO, trừ đúng tổng số hộp gồm hộp tặng, ghi lịch sử xuất theo từng `lô × số hộp` để tính đúng giá vốn; tranh chấp lô cuối → chặn thao tác sau (TC-63) |
-| `paymentService` | `UC-16` | Chặn thu trùng đơn `Đã thanh toán` (E3); ghi số thực thu (`Tiền mặt`/`Chuyển khoản`); chốt đơn `Hoàn tất` trong cùng transaction với ghi nhận doanh thu |
-| `reportService` | `UC-32` | **Chỉ đọc.** Tổng hợp `Doanh thu thực thu − (Giá vốn gồm hộp tặng + Chi phí Bản sau bằng 0)`; tách `Sài Gòn` / `Bảo Lộc` / `Tổng`; gắn cảnh báo `"Có dữ liệu chi phí có thể chưa đủ trong kỳ"` theo E4 khi hao hụt/vận hành/marketing còn `0` |
+| `inventoryService` | `UC-04`, `UC-06` | Gán chi nhánh theo quyền; tính `expires_at = cooked_date + shelf_life_days`; giá vốn thực tế `unit_actual_cost_vnd = Math.round(ingredient_cost_vnd / initial_quantity)` (`INTEGER` VND, khớp TC-23 `3.906 VND/hộp`) — sổ quỹ `UC-04` vẫn ghi nguyên `ingredient_cost_vnd`, `UC-32` tính giá vốn hàng bán từ `batch_allocations` theo `SUM(quantity × unit_actual_cost_vnd)`; loại lô quá hạn (`expires_at <= NOW()`) khỏi `Tồn khả dụng để bán` |
+| `orderService` | `UC-09` | Tự cộng hộp tặng combo → `paid_quantity` / `bonus_quantity` / `total_quantity`; kiểm tồn **chỉ của 1 chi nhánh** (không cộng dồn Sài Gòn + Bảo Lộc); tự gắn `Freeship đơn đầu` chỉ khi SĐT chưa có đơn `COMPLETED` **giao tận nơi (`delivery_method = 'INTERNAL_BIKE'`)** — `DA_HUY` và đơn mua tại quầy `SELF_PICKUP` **không** làm mất quyền freeship; thiếu hàng → `Chờ mẻ mới`, không trừ tồn. **Thẻ tích điểm:** khách đang `4/5` (`customers.loyalty_stamp_count`) mua ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền → tự gắn `order_items.loyalty_bonus_quantity = 2`, tối đa 1 lần/đơn. **POS bán tại quầy (`SCR-10`, `POST /api/orders/counter-sales`):** 1 transaction gộp tạo đơn `SELF_PICKUP` + trừ kho FEFO + chốt `PAID`/`HOAN_TAT` + tích điểm; cho phép khách vãng lai không SĐT (`customer_id = NULL`, `customer_phone_snapshot = NULL`, `customer_name_snapshot = 'Khách vãng lai'`) — không tạo `customers`, không ghi `customer_loyalty_ledgers` |
+| `fulfillmentService` | `UC-14` | **Transaction:** khóa đơn chống soạn trùng trên `orders.assigned_picker_user_id` (TC-56), khóa dòng lô `SELECT ... FOR UPDATE` trên `production_batches` theo FEFO (`expires_at ASC`), trừ đúng `total_quantity` gồm hộp tặng, ghi `batch_allocations` theo từng `lô × số hộp` (chụp cứng `unit_actual_cost_vnd`) để tính đúng giá vốn; tranh chấp lô cuối → chặn thao tác sau (TC-63) |
+| `paymentService` | `UC-16` | Chặn thu trùng đơn `Đã thanh toán` (E3); ghi số thực thu vào `order_payments` (`CASH`/`BANK_TRANSFER`); chốt đơn `HOAN_TAT` trong cùng transaction với ghi nhận doanh thu và **sổ cái Thẻ tích điểm**: `INSERT customer_loyalty_ledgers` `EARN (+1)`, hoặc cặp `EARN (+1)` + `REDEEM (-5)` khi auto đổi ở đơn thứ 5 để `customers.loyalty_stamp_count` về `0` — cập nhật cache bằng `SELECT ... FOR UPDATE` trên dòng khách; hủy/giao thất bại đơn đã thu tiền thì ghi bút toán thu hồi trong cùng transaction |
+| `reportService` | `UC-32` | **Chỉ đọc.** **Lợi nhuận ròng** = `Doanh thu thực thu − (Giá vốn lô thực xuất từ batch_allocations, gồm hộp tặng + Chi phí Bản sau bằng 0)`; hiển thị **song song** 2 dòng tham khảo (Quyết định #6C trong [database/so-do.md](database/so-do.md)): *Tổng chi nguyên liệu đã chi trong kỳ* (`production_batches.ingredient_cost_vnd`) và *Giá trị hàng đang tồn tủ lạnh*; tách `Sài Gòn` / `Bảo Lộc` / `Tổng`; gắn cảnh báo `"Có dữ liệu chi phí có thể chưa đủ trong kỳ"` theo E4 khi hao hụt/vận hành/marketing còn `0` |
 | `auditService` | `UC-34` (nền) | Chỉ `INSERT`: người thao tác, chức vụ, chi nhánh, loại thao tác nhạy cảm, đối tượng, giá trị trước → sau. Không có API sửa/xóa cho bất kỳ chức vụ nào |
 
 **Nguyên tắc dữ liệu trong service:**
@@ -222,17 +233,30 @@ cảnh người dùng; đi ra là kết quả nghiệp vụ ghi trong một tran
 
 ### 2.5 Tầng 4 — Database (`postgres`, PostgreSQL 16)
 
+- **Phạm vi:** **16 bảng** theo [database/so-do.md](database/so-do.md) Mục 1 (14 bảng thực thể/sự kiện + 2 bảng trung gian `user_branch_roles`, `batch_allocations`) — không có bảng/cột nào ngoài sơ đồ đó.
 - **Kết nối:** pool `pg` trong `api` (giới hạn theo `max_connections`), không mở kết nối
   từ `web`.
-- **Ràng buộc mức dữ liệu:** tiền `INTEGER` (VND); số lượng `CHECK (remaining_qty >= 0)`;
+- **Ràng buộc mức dữ liệu:** tiền `INTEGER` (VND); số lượng `CHECK (remaining_quantity >= 0)`;
   khóa ngoại `branch_id` bắt buộc trên lô/đơn/quỹ để hai chi nhánh **độc lập hoàn toàn**
-  (TC-29, TC-42, TC-62); `expiry_date` tính sẵn khi tạo lô để truy vấn FEFO không phải
-  tính lại.
-- **Index chính:** `(branch_id, product_id, expiry_date)` cho FEFO; `(branch_id,
-  status, created_at)` cho danh sách đơn theo trạng thái; `(phone)` cho tra khách và
-  `Freeship đơn đầu`; `(created_at)` cho kỳ báo cáo.
-- **Append-only:** bảng `audit_logs` chỉ cấp quyền `INSERT`/`SELECT`, không `UPDATE`,
-  không `DELETE` — kể cả tài khoản `Admin` cũng không có API viết đè (UC-34 E2).
+  (TC-29, TC-42, TC-62); `expires_at` (`timestamptz`) tính sẵn khi tạo lô
+  (`cooked_date + products.shelf_life_days`) để truy vấn FEFO không phải tính lại.
+- **Index chính** (tên index lấy đúng từ [database/so-do.md](database/so-do.md) Mục 5):
+  - `idx_production_batches_branch_product_expires` trên
+    `production_batches(branch_id, product_id, expires_at ASC) WHERE deleted_at IS NULL AND remaining_quantity > 0`
+    — FEFO cho `UC-06` / `UC-09` / `UC-14`.
+  - `idx_orders_branch_status_created` trên `orders(branch_id, status, created_at DESC)` —
+    danh sách đơn theo trạng thái của từng chi nhánh.
+  - `uq_customers_phone_active` + `idx_customers_phone_trgm` + `idx_customers_full_name_trgm`
+    (`pg_trgm`, tối thiểu 3 ký tự) cho tra khách `UC-09`; `idx_orders_customer_status_created`
+    cho `Freeship đơn đầu` (chỉ đơn `COMPLETED` `INTERNAL_BIKE`).
+  - `idx_order_payments_paid_at` trên `order_payments(paid_at)` (kết hợp `orders.branch_id`)
+    cho kỳ báo cáo `UC-32`.
+  - `idx_customer_loyalty_ledgers_customer_created`, `uq_customer_loyalty_ledgers_order_earn`,
+    `uq_customer_loyalty_ledgers_order_redeem` cho Thẻ tích điểm.
+- **Append-only:** **4 bảng lịch sử bất biến** — `audit_logs`, `order_status_histories`,
+  `batch_allocations`, `customer_loyalty_ledgers` — đều kèm `CHECK (deleted_at IS NULL)`
+  và chỉ cấp quyền `INSERT`/`SELECT`, không `UPDATE`, không `DELETE`; kể cả tài khoản `Admin`
+  cũng không có API viết đè (`UC-34` E2).
 - **Bền vững:** volume `data/` giữ dữ liệu; cron hằng đêm `pg_dump` đẩy bản sao ra ngoài
   VPS (Google Drive / Cloudflare R2 / Telegram) theo guardrail số 3.
 
@@ -243,19 +267,22 @@ tủ còn lô L01 (5 hộp, hạn 15/12) và L02 (60 hộp, hạn 18/12). Kỳ v
 
 | Bước | Tầng | Dữ liệu cụ thể |
 |---|---|---|
-| 1 | **Giao diện** | `POST /api/orders/42/fulfill` kèm cookie phiên; body chỉ có `deliveryMethod`, `assigneeId`. Không gửi số hộp — UI không được quyết con số này |
-| 2 | **Route** | AuthN xác nhận phiên Bếp & Kho; AuthZ cho `uc14.fulfill` với `branchScope = Sài Gòn`; validate `assigneeId` thuộc cùng chi nhánh; gắn `req.user` |
-| 3 | **Service — mở transaction** | `BEGIN`; `SELECT ... FROM orders WHERE id = 42 FOR UPDATE` → khóa đơn, nếu đã có `fulfillment_owner` khác thì trả `BIZ` "Đang được [tên] soạn" (E1) |
-| 4 | **Service — tính số hộp** | Đọc cấu hình combo → `Hộp tính tiền: 10` + `Hộp tặng kèm: 1` = **11 hộp** cần xuất |
-| 5 | **Service — FEFO** | `SELECT ... FROM batches WHERE branch_id = 'SG' AND remaining_qty > 0 AND expiry_date >= today ORDER BY expiry_date ASC FOR UPDATE` → L01 trước, L02 sau; lô quá hạn bị loại (E2/TC-60) |
-| 6 | **Service — trừ kho** | L01: `−5` (còn 0), L02: `−6` (còn 54); ghi 2 dòng lịch sử xuất `(order 42, L01, 5)` và `(order 42, L02, 6)` → giá vốn thực tế tính đúng theo từng lô |
-| 7 | **Service — chuyển trạng thái** | Đơn → `Sẵn sàng giao`, gán `assigneeId`; `INSERT audit_logs` nếu có yếu tố nhạy cảm; `COMMIT` |
-| 8 | **Database** | Dữ liệu bền vững: `batches.remaining_qty = 0 / 54`, 2 dòng `stock_movements`, `orders.status = ready` |
-| 9 | **Phản hồi** | `200 { orderId: 42, status: "ready", allocations: [{ batchCode: "L01", qty: 5 }, { batchCode: "L02", qty: 6 }], totalQty: 11 }`; giao diện render lại tồn tủ lạnh và nút `Nhận soạn` chuyển sang khóa |
+| 1 | **Giao diện — bước A `Nhận soạn`** | `POST /api/orders/42/claim-prep` kèm cookie phiên, **không body** — UI không quyết số hộp |
+| 2 | **Route** | AuthN xác nhận phiên Bếp & Kho; AuthZ cho `BRANCH_OPS` với `branchScope = Sài Gòn`; gắn `req.user` |
+| 3 | **Service — khóa đơn chống soạn trùng** | `BEGIN`; `SELECT ... FROM orders WHERE id = 42 FOR UPDATE` → nếu đã có `assigned_picker_user_id` khác thì trả `409 BIZ-006` (E1, "Đang được [tên] soạn"); ngược lại gán `assigned_picker_user_id`, ghi `order_status_histories`, `COMMIT` |
+| 4 | **Giao diện — bước B `Xuất kho FEFO`** | `POST /api/orders/42/allocate-fefo` với body `snake_case`: `{ "delivery_method": "INTERNAL_BIKE", "assigned_shipper_user_id": 7 }` — vẫn không gửi số hộp |
+| 5 | **Route** | AuthZ `BRANCH_OPS` CN; validate `delivery_method` hợp lệ và `assigned_shipper_user_id` thuộc cùng chi nhánh |
+| 6 | **Service — mở transaction & tính số hộp** | `BEGIN`; khóa đơn `SELECT ... FROM orders WHERE id = 42 FOR UPDATE`; đọc `order_items` → `paid_quantity: 10` + `bonus_quantity: 1` = **11 hộp** cần xuất (`total_quantity`) |
+| 7 | **Service — FEFO** | `SELECT ... FROM production_batches WHERE branch_id = 'SG' AND product_id = ... AND deleted_at IS NULL AND remaining_quantity > 0 AND expires_at > NOW() ORDER BY expires_at ASC FOR UPDATE` → L01 trước, L02 sau; lô quá hạn bị loại (`409 BIZ-004`, E2/TC-60) |
+| 8 | **Service — trừ kho** | `production_batches.remaining_quantity`: L01 `−5` (còn 0), L02 `−6` (còn 54); `INSERT` 2 dòng `batch_allocations` `(order_item 42, L01, 5)` và `(order_item 42, L02, 6)` chụp cứng `unit_actual_cost_vnd` của từng lô → giá vốn thực tế tính đúng theo lô |
+| 9 | **Service — chuyển trạng thái** | `orders.status = 'SAN_SANG_GIAO'`, gán `assigned_shipper_user_id`; `INSERT order_status_histories` + `INSERT audit_logs` (`INVENTORY_ALLOCATED`); `COMMIT` |
+| 10 | **Database** | Dữ liệu bền vững: `production_batches.remaining_quantity = 0 / 54`, 2 dòng `batch_allocations`, `orders.status = 'SAN_SANG_GIAO'` |
+| 11 | **Phản hồi** | `200 { "id": 42, "status": "SAN_SANG_GIAO", "allocations": [{ "batch_id": 1, "batch_code": "L01", "quantity": 5, "allocation_type": "ORDER_OUT" }, { "batch_id": 2, "batch_code": "L02", "quantity": 6, "allocation_type": "ORDER_OUT" }] }`; giao diện render lại tồn tủ lạnh và nút `Nhận soạn` chuyển sang khóa |
 
-Nếu bước 6 thất bại (ví dụ đơn khác vừa lấy hết lô cuối — TC-63), toàn bộ transaction
-rollback: không lô nào bị trừ, đơn giữ nguyên `Chờ soạn`, giao diện nhận lỗi yêu cầu tải
-lại tồn kho.
+Nếu bước 8 thất bại (ví dụ đơn khác vừa lấy hết lô cuối — TC-63) thì `api` trả
+`409 BIZ-005` và toàn bộ transaction rollback: không lô nào bị trừ, không dòng
+`batch_allocations` nào được ghi, đơn giữ nguyên trạng thái trước đó, giao diện nhận lỗi
+yêu cầu tải lại tồn kho.
 
 ---
 
@@ -271,7 +298,7 @@ VPS **4 Core ARM64 – 24GB RAM**, ngân sách **~0 đ/tháng**.
 | 2 | **Message Queue / Event Broker (RabbitMQ, Kafka, BullMQ)** | 8 UC Bản đầu đều **đồng bộ và cần kết quả ngay** (bếp bấm soạn phải biết đã trừ kho xong); chưa có tác vụ dài. Không có queue nghĩa là không có trạng thái "đang chờ xử lý" thứ hai để debug | Transaction đồng bộ trong `api`; cron nhẹ chạy `node-cron` gọi thẳng hàm service (đủ cho `UC-08`, `UC-24`, `UC-25` ở Bản sau) | Ngưỡng 2 ở Mục 4 |
 | 3 | **Microservices (tách nhiều backend)** | Giao dịch FEFO `UC-14` và ghi `audit_logs` cần **ACID một CSDL**; tách service là chia transaction thành saga — cực dễ lệch tồn kho với đúng loại đơn hàng nhỏ, lặp lại hằng ngày. Đội 1 người phải gánh thêm service discovery, gọi mạng, deploy nhiều thành phần | **Modular Monolith**: một `api` Express nhưng thư mục `src/api/modules/<uc>` tách rõ ranh giới để sau này cắt ra nếu thật cần | Khi một tiến trình `api` không còn đủ (Ngưỡng 5–7 ở Mục 4) **và** đã có ranh giới module ổn định để cắt |
 | 4 | **Read Replica / Data Warehouse cho báo cáo** | `UC-32` chỉ quét dữ liệu vài tháng gần nhất; vài chục nghìn dòng/năm với `SUM/GROUP BY` có index chỉ tốn vài ms — chưa đáng để thêm một node DB phải đồng bộ | Index theo `(branch_id, created_at)`; nếu chậm thì `MATERIALIZED VIEW` làm mới mỗi đêm là bước đệm trước khi mở replica | Ngưỡng 3 ở Mục 4 |
-| 5 | **WebSocket / Realtime Server (Socket.io)** | Chống soạn trùng (`UC-14` E1) đã được giải quyết **cứng ở DB** bằng khóa dòng — không cần đẩy sự kiện realtime. Bếp và shipper thao tác thưa, tải lại danh sách 15–30 giây là đủ | `SELECT ... FOR UPDATE` + unique constraint `fulfillment_owner`; polling nhẹ | Ngưỡng 4 ở Mục 4 |
+| 5 | **WebSocket / Realtime Server (Socket.io)** | Chống soạn trùng (`UC-14` E1) đã được giải quyết **cứng ở DB** bằng khóa dòng — không cần đẩy sự kiện realtime. Bếp và shipper thao tác thưa, tải lại danh sách 15–30 giây là đủ | `SELECT ... FOR UPDATE` trên `orders` (khóa trạng thái + `assigned_picker_user_id`); polling nhẹ | Ngưỡng 4 ở Mục 4 |
 | 6 | **Search Engine riêng (Elasticsearch / Meilisearch)** | Nhu cầu tìm chỉ là SĐT/tên khách, tên sản phẩm, mã lô — vài nghìn dòng | PostgreSQL `B-tree` cho tra chính xác, `pg_trgm` + `unaccent` cho tìm gần đúng tiếng Việt | Khi có CMS nhiều bài viết cần full-text phức tạp |
 | 7 | **Kubernetes / Load Balancer đa node / MinIO tự dựng** | Một VPS 24GB RAM chạy 3 container còn dư rất nhiều; K8s + MinIO biến một dự án 1 người thành hệ thống phải vận hành 10+ thành phần, đúng thứ ADR 001 đã loại | Docker Compose + restart policy; ảnh CMS (pha sau) dùng volume `uploads/` đã nằm trong backup hoặc Cloudflare R2 Free | Khi vượt ngưỡng hạ tầng ở Mục 4 |
 | 8 | **Hàng đợi/worker cho gửi thông báo (Zalo/Telegram/Email)** | Bản đầu **không** gửi thông báo tự động; nhắc mua lại (`UC-25`) và nhắc gói tháng (`UC-24`) thuộc Bản sau | Bản sau: cron + retry có giới hạn ngay trong `api`; chỉ nâng lên queue khi vượt ngưỡng 2 | Ngưỡng 2 ở Mục 4 |
@@ -316,19 +343,24 @@ index, tách cron, viết ADR nháp). **Vượt ngưỡng đỏ** → nâng cấ
 
 ## 5. Ghi chú & điểm đã chốt
 
-> 4 điểm nghi vấn đã **chốt ngày 2026-12-13** và áp dụng ngay từ Bản đầu v1.0.
+> 4 điểm nghi vấn đã **chốt ngày 2026-12-13** và áp dụng ngay từ Bản đầu v1.0; nay **đồng bộ đầy đủ ngày 2026-12-15** với [database/so-do.md](database/so-do.md), [api.md](api.md) và [bang-ma-loi.md](bang-ma-loi.md) v1.2.
 
-- [x] **Cách làm tròn giá vốn thực tế:** `unit_cost = Math.round(material_cost / quantity)`,
+- [x] **Cách làm tròn giá vốn thực tế:** `unit_actual_cost_vnd = Math.round(ingredient_cost_vnd / initial_quantity)`,
       lưu `INTEGER` VND (ví dụ `250.000 / 64 = 3.906 VND/hộp`, khớp TC-23). Sổ quỹ `UC-04`
-      vẫn ghi nguyên `material_cost`; báo cáo `UC-32` tính giá vốn hàng bán theo
-      `SUM(qty × unit_cost)`.
+      vẫn ghi nguyên `production_batches.ingredient_cost_vnd`; báo cáo `UC-32` tính giá vốn
+      hàng bán từ `batch_allocations` theo `SUM(quantity × unit_actual_cost_vnd)`.
 - [x] **Thời hạn phiên & cookie:** sliding **7 ngày**, tối đa tuyệt đối **30 ngày**, tự gia
-      hạn +7 ngày khi còn dưới 3 ngày; phiên lưu trong bảng `sessions` trên PostgreSQL để
+      hạn +7 ngày khi còn dưới 3 ngày; phiên lưu trong bảng `user_sessions` trên PostgreSQL để
       thu hồi tức thì khi khóa/đổi quyền (`UC-33` E9); cookie `HttpOnly; Secure; SameSite=Lax`.
       *(Dự phòng: rút xuống 12 giờ nếu bếp dùng máy tính bảng chung.)*
-- [x] **Ngưỡng "sắp hết hạn":** hằng số `EXPIRY_WARNING_DAYS = 2`, tính theo ngày múi giờ
-      `Asia/Ho_Chi_Minh`, dùng chung cho `UC-06` và `UC-08`: `days_left < 0` → `Đã quá hạn`,
-      `0 ≤ days_left ≤ 2` → `Sắp hết hạn`, `days_left > 2` → `Còn hạn`.
+- [x] **Ngưỡng "sắp hết hạn":** tính **động theo sản phẩm** bằng cột
+      `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`),
+      quy đổi ngày theo múi giờ `Asia/Ho_Chi_Minh`, dùng chung cho `UC-06` và `UC-08`:
+      `days_left < 0` → `Đã quá hạn`, `0 ≤ days_left ≤ expiring_soon_days` → `Sắp hết hạn`,
+      `days_left > expiring_soon_days` → `Còn hạn`.
 - [x] **Reverse proxy:** chốt **Caddy** (`caddy:2-alpine`, `linux/arm64`) — `Caddyfile` ~10
       dòng, tự cấp và gia hạn SSL/TLS khớp Cloudflare Full (Strict), không cần certbot.
-- [ ] **Chi tiết bảng & index** đang chờ `docs/database/so-do.md` chốt để đồng bộ với Mục 2.5.
+- [x] **Chi tiết bảng & index:** đã đồng bộ hoàn toàn với [database/so-do.md](database/so-do.md)
+      — **16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_` / 32 index** (4/4 `/soat-schema`), khớp
+      hợp đồng REST [api.md](api.md) (**32 dòng quyền ↔ 31 endpoint**) và
+      [bang-ma-loi.md](bang-ma-loi.md) **v1.2 — 30 mã**.
