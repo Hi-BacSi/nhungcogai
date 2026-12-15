@@ -37,6 +37,7 @@
 | `APP-000` | `500` | Lỗi hệ thống chưa phân loại hoặc mất phản hồi ngoài dự kiến | Máy chủ đang trục trặc, vui lòng thử lại sau một chút. |
 | `APP-001` | `—` | Mất kết nối mạng giữa trình duyệt và máy chủ khi đang gửi biểu mẫu (không có phản hồi HTTP) | Mất kết nối mạng. Dữ liệu bạn vừa nhập vẫn được giữ lại, vui lòng thử lại. |
 | `APP-002` | `404` | Không tìm thấy tài nguyên hoặc bản ghi theo `id`: mã không tồn tại hoặc bản ghi đã bị xóa mềm (`deleted_at IS NOT NULL`) | Không tìm thấy dữ liệu yêu cầu, vui lòng tải lại trang hoặc kiểm tra lại đường dẫn. |
+| `APP-003` | `429` | Vượt ngưỡng tốc độ gọi API trong một phút (ví dụ: tra cứu khách hàng `GET /api/customers` theo NĐ 13/2023) | Bạn đang thao tác quá nhanh, vui lòng chờ một lát rồi thử lại. |
 | `DB-001` | `500` | Lỗi kết nối hoặc quá thời gian chờ PostgreSQL | Hệ thống đang bận, vui lòng thử lại sau vài giây. |
 
 > `APP-001` là lỗi phía trình duyệt (không có phản hồi từ máy chủ nên không có mã HTTP) — frontend tự hiển thị, không chờ backend.
@@ -62,9 +63,12 @@
 | --- | --- | --- | --- |
 | `VAL-001` | `400` | Dữ liệu đầu vào thiếu hoặc sai kiểu tổng quát | Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu. |
 | `VAL-002` | `400` | Số điện thoại khách hàng sai định dạng (`UC-09` E2) | Số điện thoại chưa đúng định dạng (cần đủ 10 chữ số hợp lệ). |
-| `VAL-003` | `422` | Số lượng, hạn sử dụng, giá bán, giá vốn hoặc chi phí nguyên liệu ≤ 0 hoặc rỗng | Giá trị số lượng hoặc số tiền phải lớn hơn 0. |
+| `VAL-003` | `422` | Số lượng, hạn sử dụng, giá bán, giá vốn hoặc chi phí nguyên liệu ≤ 0 (trường hợp rỗng/thiếu trường quy về `VAL-001` HTTP `400`) | Giá trị số lượng hoặc số tiền phải lớn hơn 0. |
 | `VAL-004` | `422` | Ngày nấu nằm trong tương lai hoặc ngày hẹn giao nằm trong quá khứ | Ngày đã chọn không hợp lệ, vui lòng chọn lại mốc thời gian phù hợp. |
-| `VAL-005` | `422` | Khoảng thời gian báo cáo có ngày bắt đầu sau ngày kết thúc (`UC-32` E2) | Ngày bắt đầu không được sau ngày kết thúc. |
+| `VAL-005` | `422` | Khoảng thời gian lọc/báo cáo có ngày bắt đầu sau ngày kết thúc (`UC-32` E2) hoặc vượt quá 366 ngày | Khoảng thời gian không hợp lệ: ngày bắt đầu không được sau ngày kết thúc và tối đa 366 ngày. |
+| `VAL-006` | `400` | Thiếu tham số tìm kiếm `q` hoặc độ dài `q < 3` ký tự khi tra cứu khách hàng (`GET /api/customers`) | Vui lòng nhập ít nhất 3 ký tự (số điện thoại hoặc tên khách) để tra cứu. |
+
+
 
 ### Nghiệp vụ sản phẩm · tồn kho · đơn hàng · thu tiền (`BIZ`)
 
@@ -78,10 +82,11 @@
 | `BIZ-006` | `409` | Hai người cùng nhận soạn 1 đơn tại chi nhánh (`UC-14` E1) | Đơn hàng này đã có người khác nhận soạn, không thể nhận trùng. |
 | `BIZ-007` | `409` | Sửa/hủy đơn đã hoàn tất hoặc cố thao tác sai trình tự trạng thái đơn (`UC-09` E8, `UC-14` E7) | Đơn hàng đã ở trạng thái khóa, không thể sửa đổi trực tiếp. |
 | `BIZ-008` | `409` | Xác nhận thu tiền cho đơn đã thanh toán (`UC-16` E3) | Đơn hàng này đã được thu tiền trước đó. |
-| `BIZ-009` | `409` | Giao hàng nội bộ khi chi nhánh chưa có tài khoản Shipper hoặc vận hành không kiêm Shipper tự chốt giao tận nơi (`UC-14` E5/E9) | Chưa có nhân sự Giao hàng hợp lệ cho đơn giao tận nơi tại chi nhánh này. |
-| `BIZ-010` | `422` | Thiếu lý do bắt buộc khi hủy đơn đã thu tiền hoặc duyệt ghi đè freeship (`UC-09` E9/E10) | Vui lòng nhập lý do để lưu vào nhật ký đối chiếu. |
+| `BIZ-009` | `409` | Giao hàng nội bộ khi chi nhánh chưa có tài khoản Shipper hoạt động (`UC-14` E5); trường hợp vận hành không kiêm Shipper tự chốt giao tận nơi (`UC-14` E9) trả `403 AUTH-002` | Chi nhánh hiện chưa có nhân sự Giao hàng cho đơn giao tận nơi. |
+| `BIZ-010` | `422` | Thiếu lý do bắt buộc theo điều kiện nghiệp vụ (hủy đơn đã thu tiền `UC-09` E9, duyệt ghi đè freeship `UC-09` E10, hoặc báo giao thất bại `UC-14`) | Vui lòng nhập lý do để lưu vào nhật ký đối chiếu. |
 | `BIZ-011` | `409` | Tạo đơn mới cho SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh (`UC-09` E7) | Số điện thoại này đã có đơn đang chờ soạn trong hôm nay tại chi nhánh. Vui lòng kiểm tra hoặc gộp vào đơn hiện có. |
-| `BIZ-012` | `409` | Đổi thưởng Thẻ tích điểm không hợp lệ: khách **không ở `4/5`** lần tích, đơn không có *Sữa chua nếp cẩm* đạt ≥ 5 hũ trả tiền, khách đã có **một đơn đang mở** mang hộp tặng tích điểm, hoặc cố đổi nhiều hơn 1 lần trong cùng đơn (`UC-09` E13) | Khách chưa đến lượt đổi (chưa `4/5`), đơn chưa đủ 5 hũ *Sữa chua nếp cẩm* trả tiền, hoặc đã có đơn đang mở gắn ưu đãi. |
+| `BIZ-012` | `409` | Trạng thái Thẻ tích điểm của khách không hợp lệ để đổi thưởng: khách **không ở `4/5`** lần tích, hoặc khách đã có **một đơn đang mở** mang hộp tặng tích điểm (`UC-09` E13) | Khách chưa đến lượt đổi (chưa đủ 4/5 lần tích) hoặc đã có đơn đang mở gắn ưu đãi tích điểm. |
+| `BIZ-013` | `422` | Đơn hàng không đủ điều kiện luật đổi thưởng Thẻ tích điểm: không có dòng *Sữa chua nếp cẩm* đạt ≥ 5 hũ trả tiền, hoặc cố đổi nhiều hơn 1 lần trong cùng đơn (`UC-09` E13) | Đơn chưa đủ 5 hũ *Sữa chua nếp cẩm* trả tiền hoặc chỉ được đổi tối đa 1 lần trên mỗi đơn. |
 
 > **Quy ước bổ sung mã mới ở Giai đoạn 5:** đặt mã theo nhóm `<NHÓM>-<SỐ>` (`AUTH` · `VAL` · `BIZ` · `APP` · `DB`) và tăng số tiếp theo trong nhóm; ghi rõ mã HTTP (`400` khi thiếu/sai dữ liệu, `404` khi không tìm thấy bản ghi, `409` khi xung đột trạng thái/nghiệp vụ, `422` khi dữ liệu đúng kiểu nhưng vi phạm quy tắc); câu tiếng Việt phải ngắn, nói được người dùng cần làm gì tiếp.
 
@@ -96,3 +101,4 @@
 | 2026-12-14 | Cập nhật điều kiện **`BIZ-012`** theo cơ chế **auto đổi ở đơn thứ 5**: khách chưa `4/5` · đơn < 5 hũ trả tiền · đã có đơn đang mở gắn ưu đãi · cố đổi >1 lần/đơn (vẫn **26 mã**, không thêm mã mới) |
 | 2026-12-14 | Tái cấu trúc v1.1: thêm mục **Quy tắc chung**; tách **Phần 1 (mã lỗi nền tảng)** và **Phần 2 (mã lỗi nghiệp vụ)**; bảng chuyển sang **4 cột** (tách riêng cột `HTTP`); chuyển khuôn JSON sang dạng phẳng `{ code, message, details }` (bỏ lớp `error`, `traceId` chuyển sang header `X-Trace-Id`); giữ nguyên toàn bộ 24 mã cũ; bổ sung **`BIZ-011`** (`409`) chặn tạo đơn trùng cùng SĐT trong ngày (`UC-09` E7) — tổng **25 mã** |
 | 2026-12-15 | Đồng bộ với [api.md](api.md) Mục 1.4 — quy ước `400` vs `422`: chuyển **`VAL-001`** và **`VAL-002`** từ `422` sang **`400`** (đều là lỗi *hình thức*: thiếu trường/sai định dạng); giữ nguyên `422` cho `VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010`. Bổ sung chính thức **`APP-002`** (`404`) làm mã dùng chung cho "không tìm thấy bản ghi theo `id`" — tổng **27 mã** |
+| 2026-12-15 | Tinh chỉnh ranh giới mã lỗi (v1.2): bỏ "hoặc rỗng" khỏi **`VAL-003`** (rỗng/thiếu trường → `VAL-001` `400`); **`VAL-005`** phủ thêm khoảng ngày vượt **366 ngày**; **`BIZ-009`** chỉ còn E5, E9 chuyển sang `403 AUTH-002`; **`BIZ-010`** mô tả theo *điều kiện nghiệp vụ* (thêm `fail-delivery`); **`BIZ-012`** chỉ giữ 2 điều kiện trạng thái. Bổ sung **`APP-003`** (`429` vượt ngưỡng tra cứu khách), **`VAL-006`** (`400` thiếu `q`/< 3 ký tự) và **`BIZ-013`** (`422` sai luật đơn đổi thưởng) — tổng **30 mã** |

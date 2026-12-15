@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong trọn Giai đoạn 3 (Bước 3.3b): chốt `docs/api.md` (32 dòng quyền / 31 endpoint REST), điền cột API `docs/man-hinh.md`, đồng bộ `docs/bang-ma-loi.md` (27 mã: `VAL-001/002` → `400`, thêm `APP-002` `404`) và `docs/phan-quyen.md` (4 path chuẩn hóa, quyền giữ nguyên); 6 tệp đã commit.
+- **Đang dừng ở đâu:** Xong trọn Giai đoạn 3 (Bước 3.3b): chốt `docs/api.md` (32 dòng quyền / 31 endpoint REST), điền cột API `docs/man-hinh.md`, đồng bộ `docs/phan-quyen.md` (4 path chuẩn hóa, quyền giữ nguyên) và `docs/bang-ma-loi.md` **v1.2 — 30 mã** (thêm `APP-003`/`VAL-006`/`BIZ-013`, tách ranh giới `400/403/409/422/429`); đã commit mốc xanh kết thúc GĐ 3.
 - **Việc tiếp theo:** Bắt đầu Giai đoạn 4 — dựng khung `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
-- **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/`; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
+- **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/` (nên `/kiem-truy-van` chưa chạy được); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; [kien-truc.md](docs/kien-truc.md) dòng 190 còn ghi cũ `422 VAL-001`..`VAL-005`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
