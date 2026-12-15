@@ -1,7 +1,7 @@
 # AGENTS.md — Những Cô Gái
 
 ## 0. Bối cảnh dự án
-- **Những Cô Gái**: đã hoàn tất thiết kế Giai đoạn 3, chuẩn bị dựng khung Giai đoạn 4 (`src/` còn trống, chưa có code nghiệp vụ).
+- **Những Cô Gái**: hệ thống quản lý vận hành đa sản phẩm sữa chua nếp cẩm cho 2 chi nhánh độc lập (Sài Gòn & Bảo Lộc) — sản xuất/nhập lô, tồn kho FEFO, đơn hàng & bán tại quầy, giao hàng thu tiền, báo cáo lãi lỗ — phục vụ đội ngũ vận hành nội bộ (5 vai trò) và 5 founder.
 
 ## 1. Stack và phiên bản
 - **Đã chốt theo [ADR 001](docs/adr/001-chon-cong-nghe.md) — trạng thái `Accepted` (Mức 3: tách Frontend & Backend qua REST API).**
@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong trọn Giai đoạn 3 và đã rà soát, đồng bộ chéo toàn bộ 11 tệp tài liệu cuối GĐ 3 (khớp enum DB, `bang-ma-loi.md` **v1.2 — 30 mã**, 32 dòng quyền / 31 endpoint, `SCR-01`..`SCR-10`, URL tiếng Việt, tên 5 vai trò; giữ nguyên ADR 001); đã commit mốc xanh Phiên 7.
-- **Việc tiếp theo:** Bắt đầu Giai đoạn 4 (Bước 4.1) — dựng khung `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
+- **Đang dừng ở đâu:** Đã hoàn tất trọn vẹn thiết kế Giai đoạn 3 và đồng bộ chéo toàn bộ bộ tài liệu (`docs/api.md`, `docs/phan-quyen.md`, `docs/bang-ma-loi.md` v1.2 — 30 mã, `docs/man-hinh.md`, `docs/quy-uoc-giao-dien.md`, `docs/database/so-do.md`, `docs/kien-truc.md`); giữ nguyên ADR 001.
+- **Việc tiếp theo:** Dựng khung Giai đoạn 4 (`src/` đang trống) — `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
 - **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/` (nên `/kiem-truy-van` chưa chạy được); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
