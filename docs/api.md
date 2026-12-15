@@ -1,0 +1,281 @@
+# Hợp đồng API REST — Những Cô Gái (Bản đầu v1.0)
+
+> **Nguồn sự thật về "endpoint nào tồn tại, vào ra cái gì, ai được gọi"** cho đúng **8 Use Case
+> BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) — kèm log nền `UC-34`.
+>
+> Tài liệu này **không** định nghĩa lại luật nghiệp vụ. Luật nằm ở
+> [usecase/use-case.md](usecase/use-case.md) + [usecase/nghiep-vu.md](usecase/nghiep-vu.md); quyền
+> nằm ở [phan-quyen.md](phan-quyen.md); mã lỗi nằm ở [bang-ma-loi.md](bang-ma-loi.md) (tài liệu này
+> chỉ **dùng lại** mã, không tạo mã mới).
+
+| | |
+|---|---|
+| **Phiên bản** | 1.0 (Bản đầu) |
+| **Cập nhật lần cuối** | 2026-12-15 |
+| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + log nền `UC-34` |
+| **Số endpoint** | **32 dòng quyền ↔ 31 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền) |
+| **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) |
+
+---
+
+## 1. Quy ước chung của dự án
+
+### 1.1 Nền tảng kỹ thuật (không thương lượng)
+
+| Hạng mục | Quy ước | Ghi chú |
+|---|---|---|
+| Base URL | `/api` | Reverse proxy chung domain: `/api/*` → `api`, còn lại → `web` ([ADR 001](adr/001-chon-cong-nghe.md)) |
+| Định dạng | **JSON thuần** (`Content-Type: application/json; charset=utf-8`) | Ngoại lệ duy nhất: `GET /api/reports/pnl/exports` trả tệp nhị phân (`text/csv`, `application/pdf`) |
+| Xác thực | Cookie phiên `HttpOnly; Secure; SameSite=Lax` | Trượt 7 ngày, tối đa 30 ngày; **không** dùng `Authorization: Bearer` ở v1.0 |
+| Tiền | **`INTEGER` VND**, đơn vị đồng, không phần thập phân | Không dùng chuỗi số, không dùng `float` |
+| Thời gian | Lưu `timestamptz` (UTC); mọi phép tính ngày/giờ chạy theo `Asia/Ho_Chi_Minh` | Tham số `from`/`to` nhận `YYYY-MM-DD` |
+| Thứ tự middleware | `AuthN → AuthZ → Validate → Service → DB` | Sai thứ tự = lỗi kiến trúc ([kien-truc.md](kien-truc.md)) |
+| Mã tương quan | Header `X-Trace-Id` trả cho **mọi** phản hồi (kể cả lỗi) | Dùng để tra log khi khách báo lỗi |
+| Trường trả về | `snake_case` (giống tên cột DB) | Không đổi sang `camelCase` để tránh 2 hệ tên |
+
+### 1.2 Năm nguyên tắc đặt tên tài nguyên REST (bắt buộc tuân thủ 100%)
+
+Mọi đường dẫn trong tài liệu này **và** trong [phan-quyen.md](phan-quyen.md) phải qua được 5 phép thử dưới đây. Vi phạm 1 nguyên tắc = phải sửa đường dẫn, **không** được "ghi chú ngoại lệ".
+
+| # | Nguyên tắc | ✅ Đúng | ❌ Sai |
+|---|---|---|---|
+| 1 | **Dùng danh từ số nhiều** | `/api/orders` | `/api/getOrder`, `/api/order` |
+| 2 | **Hành động thể hiện bằng phương thức HTTP** (`GET` lấy, `POST` tạo, `PATCH` sửa một phần, `PUT` thay toàn bộ, `DELETE` xóa) | `DELETE /api/orders/3` | `/api/deleteOrder/3`, `/api/getCustomers` |
+| 3 | **Quan hệ lồng nhau** | `/api/orders/3/items` | `/api/orderItems?orderId=3` |
+| 4 | **Hành động không phải CRUD → `POST /<tài-nguyên>/:id/<động-từ>`** | `POST /api/orders/3/confirm` | `/api/doConfirm` |
+| 5 | **Chữ thường, gạch nối `-`** | `/api/order-items` | `/api/OrderItems`, `/api/order_items` |
+
+**Hệ quả áp dụng cho dự án này:**
+
+- Nguyên tắc 2 cấm mọi "động từ trong đường dẫn" cho thao tác đọc/ghi chuẩn → không có `/api/customers/lookup`, không có `/api/reports/pnl/export` (xem Mục 3).
+- Nguyên tắc 4 **chỉ** dùng cho chuyển trạng thái nghiệp vụ (động từ hành động, thì hiện tại): `claim-prep`, `allocate-fefo`, `start-delivery`, `fail-delivery`, `restock`, `override-freeship`, `cancel`. Động từ luôn đứng **sau** `:id`.
+- Đường dẫn tĩnh phải khai báo **trước** đường dẫn có tham số trong Express, nếu không `GET /api/products/options` sẽ bị `/api/products/:id` nuốt mất (`options` bị hiểu là `id`).
+- `id` trong đường dẫn là **số nguyên dương** (PK `BIGSERIAL`); `format`/`status`/`from`/`to` luôn là **query string**, không nhét vào path.
+
+### 1.3 Khuôn lỗi thống nhất (mọi endpoint, không ngoại lệ)
+
+```json
+{
+  "code": "AUTH-002",
+  "message": "Không đủ quyền theo chức vụ và phạm vi chi nhánh.",
+  "details": []
+}
+```
+
+| Trường | Kiểu | Luật |
+|---|---|---|
+| `code` | chuỗi | Mã **chữ in hoa** đúng như [bang-ma-loi.md](bang-ma-loi.md) (`AUTH-001`, `VAL-003`, `BIZ-007`…). Không tự chế mã mới. |
+| `message` | chuỗi | **Câu tiếng Việt cho người dùng cuối** đọc được, không lộ stack/`SQLSTATE`/tên bảng |
+| `details` | mảng hoặc object | Chi tiết theo trường (`[{ "field": "customer_phone", "issue": "SAI_DINH_DANG" }]`); rỗng `[]` khi không có gì để nói |
+
+**Ba luật cứng về lỗi:**
+
+1. **Tuyệt đối không trả HTTP `200` kèm lỗi.** Lỗi nghiệp vụ vẫn là `4xx/5xx` + khuôn trên.
+2. **Không trả mảng lỗi trần** (`[{...}]`) và không trả `{ "error": "..." }` — chỉ 1 khuôn duy nhất.
+3. Mọi `403` do kiểm quyền (`AUTH-002`) đều ghi thêm 1 dòng `audit_logs.AUTH_DENIED` (append-only, `UC-34`).
+
+### 1.4 Phân biệt rạch ròi các mã HTTP
+
+| Cặp dễ lẫn | Dùng mã nào | Phép thử phân biệt | Mã lỗi đi kèm |
+|---|---|---|---|
+| **`400` vs `422`** | `400` = **yêu cầu sai**: thiếu trường bắt buộc, sai định dạng, sai kiểu, `limit` vượt ngưỡng — tức *hình thức hỏng* | Máy kiểm được **trước** khi chạm nghiệp vụ | `VAL-001`, `VAL-002` |
+| | `422` = **dữ liệu đúng định dạng nhưng sai luật nghiệp vụ**: giá ≤ 0, ngày nấu ở tương lai, số hộp không nguyên dương, `from > to` | Máy kiểm **sau** khi đã parse thành công, cần đọc luật ở `use-case.md` | `VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010` |
+| **`401` vs `403`** | `401` = **chưa đăng nhập / phiên hết hạn / cookie không hợp lệ** | Không xác định được *ai* đang gọi | `AUTH-001` |
+| | `403` = **đã xác định được danh tính nhưng không đủ quyền** theo [phan-quyen.md](phan-quyen.md) | Xác định được *ai*, nhưng chức vụ/phạm vi chi nhánh chặn | `AUTH-002`, `AUTH-005`, `AUTH-006` |
+| **`404` vs `409`** | `404` = **`id` không tồn tại** (hoặc đã `deleted_at IS NOT NULL`) | Tài nguyên không có | `APP-002` |
+| | `409` = **xung đột dữ liệu**: trùng mã/trùng tên/trùng SĐT, xung đột trạng thái, hết tồn FEFO | Tài nguyên có, nhưng trạng thái hiện tại không cho phép | `BIZ-001`…`BIZ-012` |
+
+**Các mã còn lại:** `429` = bị khóa do sai mật khẩu 5 lần (`AUTH-004`, khóa 15 phút) hoặc vượt ngưỡng tra cứu khách (`UC-09`); `500` = `APP-000` (lỗi hệ thống) hoặc `DB-001` (lỗi CSDL) — **không** trả chi tiết kỹ thuật cho client.
+
+> ✅ **Đã đồng bộ (2026-12-15):** [bang-ma-loi.md](bang-ma-loi.md) nay ghi `VAL-001` và `VAL-002` ở HTTP **`400`**, đúng quy ước Mục 1.4; và đã bổ sung chính thức mã **`APP-002`** (`404`) làm mã dùng chung cho "không tìm thấy bản ghi theo `id`". Toàn bộ bảng Mục 2 dùng `APP-002`; bảng mã hiện có **27 mã** (26 mã cũ + `APP-002`).
+
+### 1.5 Khuôn phân trang & tham số danh sách (`GET`)
+
+**Mọi** endpoint danh sách trả đúng khuôn:
+
+```json
+{
+  "data": [],
+  "meta": { "page": 1, "limit": 20, "total": 0, "total_pages": 0 }
+}
+```
+
+| Tham số | Mặc định | Trần / Luật |
+|---|---|---|
+| `page` | `1` | Số nguyên ≥ 1. `page` vượt `total_pages` → trả `data: []`, `meta` giữ nguyên số thật (không lỗi) |
+| `limit` | `20` | Số nguyên 1…**100**. `limit > 100` → **`400` `VAL-001`** (không âm thầm cắt xuống 100) |
+| `sort` | theo endpoint | **Chỉ** cột đã đánh index (xem 1.6). Cú pháp `sort=created_at:desc` hoặc `sort=-created_at`. Cột ngoài danh sách trắng → `400` `VAL-001` |
+| `q` | — | Tìm từ khóa, **chỉ** trên cột đã đánh index. Độ dài tối thiểu theo endpoint (khách hàng: ≥ 3 ký tự). Cột ngoài danh sách trắng → `400` |
+| `status` | — | Nhận **nhiều giá trị cùng lúc**, phân tách bằng dấu phẩy: `?status=cho,dang_pha`. Giá trị lạ → `400` `VAL-001` |
+| `from`, `to` | theo endpoint | `YYYY-MM-DD`. **Luôn có khoảng mặc định** — tuyệt đối không cho phép quét vô hạn. Sai định dạng ngày → `400` `VAL-001`. `from > to` hoặc khoảng vượt **366 ngày** → `422` `VAL-005` |
+| `fields` | tất cả | Danh sách cột trả về, phân tách bằng dấu phẩy: `?fields=id,code,total`. Cột ngoài danh sách trắng → `400`. **Không** dùng `fields` để lách kiểm quyền: cột bị che (giá vốn) vẫn bị che kể cả khi có trong `fields` |
+
+**Khoảng ngày mặc định theo endpoint** (không truyền `from`/`to` thì áp mặc định này):
+
+| Endpoint | `from` mặc định | `to` mặc định |
+|---|---|---|
+| `GET /api/orders`, `GET /api/deliveries` | hôm nay − 7 ngày | hôm nay |
+| `GET /api/batches`, `GET /api/inventory/batches` | hôm nay − 30 ngày | hôm nay + 30 ngày (để thấy lô sắp hết hạn) |
+| `GET /api/reports/pnl`, `GET /api/reports/pnl/exports` | ngày đầu tháng hiện tại | hôm nay |
+
+### 1.6 Danh sách trắng `sort` / `q` theo index thật trong DB
+
+Chỉ những cột dưới đây được phép `sort` và `q`; tên index lấy đúng từ [database/so-do.md](database/so-do.md) Mục 5.
+
+| Endpoint | `sort` được phép | `q` tìm trên | `status` nhận |
+|---|---|---|---|
+| `GET /api/branches` | `code`, `name`, `created_at` (`uq_branches_code_active`, `uq_branches_name_active`) | `code`, `name` | `ACTIVE`, `INACTIVE` |
+| `GET /api/products` | `name`, `created_at` (`uq_products_name_active`) | `name` (trigram) | `ACTIVE`, `DISCONTINUED` |
+| `GET /api/batches` | `expires_at`, `cooked_date`, `batch_code` (`idx_production_batches_branch_product_expires`, `uq_production_batches_batch_code_active`) | `batch_code` | *(không có)* — lọc theo `product_id`, `branch_id`, `from`/`to` |
+| `GET /api/inventory/batches` | `expires_at`, `batch_code` (`idx_production_batches_branch_product_expires`) | `batch_code` | `CON_HAN`, `SAP_HET_HAN`, `DA_QUA_HAN` |
+| `GET /api/customers` | `full_name`, `phone` | **bắt buộc** `q`; `phone` (`idx_customers_phone_trgm`), `full_name` (`idx_customers_full_name_trgm`) | *(không có)* |
+| `GET /api/orders` | `created_at`, `status`, `total_amount_vnd` (`idx_orders_branch_status_created`, `idx_orders_customer_status_created`) | `order_code` (`uq_orders_order_code_active`), `customer_phone_snapshot` | `CHO_XAC_NHAN`, `CHO_SOAN`, `CHO_ME_MOI`, `SAN_SANG_GIAO`, `DANG_GIAO`, `HOAN_TAT`, `GIAO_THAT_BAI`, `DA_HUY` |
+| `GET /api/deliveries` | `delivery_scheduled_at`, `created_at` (`idx_orders_shipper_status`) | `order_code`, `customer_phone_snapshot` | `SAN_SANG_GIAO`, `DANG_GIAO`, `CHO_THU_TIEN` |
+| `GET /api/reports/pnl` | *(không có — chỉ 2 tham số `from`/`to`)* | — | — |
+
+### 1.7 Che dữ liệu theo quyền (áp ở tầng serialize, không ở SQL)
+
+| Trường | Ai bị che | Cách che |
+|---|---|---|
+| `unit_ref_cost_vnd` (sản phẩm), `unit_actual_cost_vnd` / `ingredient_cost_vnd` (lô) | `Sale & CSKH` (UC-02 TC-08, SCR-02) | **Bỏ hẳn key** khỏi JSON (không trả `null`) |
+| `customer_phone_snapshot`, `delivery_address_snapshot` (đơn) | `Vận hành chi nhánh` **đơn lẻ** (không kiêm ADMIN/SALE_CSKH/SHIPPER) | Che dạng `0912***678` + địa chỉ rút gọn còn quận |
+| `password_hash`, `token_hash`, `deleted_at` | **Tất cả** | Không bao giờ serialize |
+| `audit_logs` | **Tất cả** | Không có endpoint đọc ở v1.0 (`UC-34` chỉ ghi) |
+
+### 1.8 Ngoại lệ pháp lý cho `GET /api/customers` (NĐ 13/2023/NĐ-CP)
+
+Tra cứu khách hàng là **tìm kiếm có chủ đích**, không phải duyệt danh bạ. Vì vậy endpoint này **không** theo khuôn phân trang 1.5:
+
+- Bắt buộc có `q` **≥ 3 ký tự** (SĐT chuẩn hóa `+84…`→`0…`, hoặc tên **bỏ dấu**); thiếu → `400` `VAL-002`.
+- Trả **tối đa 5 bản ghi**, **không** trả `meta.total` / `meta.total_pages`, **không** nhận `page`/`limit`.
+- Vượt ngưỡng tra cứu (quá nhiều lần/phút trên 1 tài khoản) → `429` `AUTH-004`.
+- Chỉ `ADMIN` và `SALE_CSKH` gọi được; vai trò khác → `403` `AUTH-002`.
+
+---
+
+## 2. Bảng ánh xạ endpoint (32 dòng quyền ↔ 31 cặp `METHOD + PATH`)
+
+> **Đọc bảng:** mỗi dòng = 1 hàng trong ma trận [phan-quyen.md](phan-quyen.md). Cột **Vai trò** dùng mã chức vụ kỹ thuật: `ADMIN` (Chủ shop), `SALE_CSKH` (Sale & CSKH), `BRANCH_OPS` (Vận hành chi nhánh), `SHIPPER` (Giao hàng), `ACCOUNTANT` (Kế toán).
+>
+> - `Được` = qua AuthZ, không lọc thêm dòng nào.
+> - `CN` = bị giới hạn theo chi nhánh (`branch_id`) của chức vụ.
+> - `Của mình` = bị giới hạn theo `assigned_shipper_user_id` / `assigned_picker_user_id`.
+> - `—` = không được gọi → `403 AUTH-002`.
+>
+> Ký hiệu path: `:id` = số nguyên dương. Mọi `POST`/`PATCH` nhận `Content-Type: application/json`.
+
+### 2.1 `UC-01` — Đăng nhập & phiên làm việc
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-01` | `POST` | `/api/auth/login` | `{ username, password }` | `{ user: { id, username, full_name }, roles: [...], branches: [...] }` + `Set-Cookie: sid` | `200` | `400 VAL-001`, `401 AUTH-003`, `403 AUTH-005` `AUTH-006`, `429 AUTH-004` | Cả 5 chức vụ (đã có tài khoản) |
+| `UC-01` | `POST` | `/api/auth/logout` | *(cookie phiên)* | `{ revoked: true }` + `Set-Cookie: sid=; Max-Age=0` | `200` | `401 AUTH-001` | Cả 5 chức vụ (phiên của chính mình) |
+| `UC-01` | `GET` | `/api/auth/me` | *(cookie phiên)* | `{ user, roles: [...], allowed_branches: [...] }` | `200` | `401 AUTH-001`, `403 AUTH-005` `AUTH-006` | Cả 5 chức vụ (phiên của chính mình) |
+| `UC-01` | `GET` | `/api/branches` | `?status, sort, fields, page, limit` | `{ data: Branch[], meta }` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` CN |
+
+### 2.2 `UC-02` — Danh mục Sản phẩm & Combo
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-02` | `GET` | `/api/products` | `?q, status, sort, fields, page, limit` | `{ data: Product[], meta }` — **`SALE_CSKH` không thấy `unit_ref_cost_vnd`** | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002` | `ADMIN`, `SALE_CSKH` (đã che giá vốn), `ACCOUNTANT` · `BRANCH_OPS` `SHIPPER` — |
+| `UC-02` | `GET` | `/api/products/options` | `?page, limit` | `{ data: [{ id, name, unit_sale_price_vnd, shelf_life_days }], meta }` — chỉ `ACTIVE`, **không** có trường giá vốn | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002` | `ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `ACCOUNTANT` · `SHIPPER` — |
+| `UC-02` | `POST` | `/api/products` | `{ name, shelf_life_days, expiring_soon_days?, unit_sale_price_vnd, unit_ref_cost_vnd, is_loyalty_eligible? }` | `Product` vừa tạo | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `409 BIZ-001`, `422 VAL-003` | `ADMIN` Được · còn lại `403` |
+| `UC-02` | `PATCH` | `/api/products/:id` | mọi trường của `POST`, tất cả tùy chọn (sửa một phần) | `Product` sau sửa + `audit_logs` `PRODUCT_UPDATED` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-001`, `422 VAL-003` | `ADMIN` Được · còn lại `403` |
+| `UC-02` | `PATCH` | `/api/products/:id/status` | `{ status: "ACTIVE" \| "DISCONTINUED" }` | `{ id, status }` + `audit_logs` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-002` | `ADMIN` Được · còn lại `403` |
+| `UC-02` | `POST` | `/api/products/:id/combos` | `{ name, paid_quantity, bonus_quantity, combo_price_vnd, is_active? }` | `Combo` vừa tạo | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-001`, `422 VAL-003` | `ADMIN` Được · còn lại `403` |
+| `UC-02` | `PATCH` | `/api/combos/:id` | mọi trường của `POST` combo, tất cả tùy chọn | `Combo` sau sửa + `audit_logs` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-001`, `422 VAL-003` | `ADMIN` Được · còn lại `403` |
+
+### 2.3 `UC-04` — Ghi nhận Mẻ nấu & Nhập lô
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-04` | `GET` | `/api/batches` | `?branch_id, product_id, q, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 30 ngày, `to` = hôm nay + 30 ngày) | `{ data: Batch[], meta }` — `Batch` gồm `batch_code`, `cooked_date`, `expires_at`, `initial_quantity`, `remaining_quantity`, `unit_actual_cost_vnd`, `ingredient_cost_vnd`, `funding_source` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` — |
+| `UC-04` | `POST` | `/api/batches` | `{ branch_id?, product_id, cooked_date, initial_quantity, ingredient_cost_vnd, funding_source?, purchase_note? }` | `Batch` vừa tạo — server tự tính `batch_code`, `expires_at = cooked_date + shelf_life_days`, `unit_actual_cost_vnd = Math.round(ingredient_cost_vnd / initial_quantity)` | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-003`, `422 VAL-003` `VAL-004` | `ADMIN` (chi nhánh đang hoạt động) · `BRANCH_OPS` CN (khóa cứng chi nhánh theo phiên) · còn lại `403` |
+
+> **Ghi chú `branch_id`:** `BRANCH_OPS` **không** được truyền `branch_id` khác chi nhánh của mình → `403 AUTH-002`. Nếu bỏ trống, server lấy chi nhánh duy nhất từ phiên; tài khoản có nhiều chi nhánh **bắt buộc** truyền `branch_id`.
+
+### 2.4 `UC-06` — Tồn kho Tủ lạnh (FEFO)
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-06` | `GET` | `/api/inventory/batches` | `?branch_id, product_id, status, q, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 30 ngày, `to` = hôm nay + 30 ngày) | `{ data: BatchView[], meta, summary: { available_quantity, expiring_soon_quantity, expired_quantity } }` — sắp FEFO, **loại lô quá hạn khỏi `available_quantity`**, gắn nhãn `CON_HAN` / `SAP_HET_HAN` (≤ 2 ngày) / `DA_QUA_HAN` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN (đã che giá vốn) · `BRANCH_OPS` CN · `SHIPPER` — |
+
+### 2.5 `UC-09` — Đơn hàng (tạo, sửa, hủy, ghi đè freeship)
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-09` | `GET` | `/api/customers` | `?q` (**bắt buộc, ≥ 3 ký tự**: SĐT chuẩn hóa `+84…`→`0…` hoặc tên bỏ dấu) | `{ data: Customer[] }` — **tối đa 5 bản ghi**, **không** `meta.total`, **không** `page`/`limit` (NĐ 13/2023) | `200` | `400 VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `429 AUTH-004` | `ADMIN`, `SALE_CSKH` · còn lại `403` |
+| `UC-09` | `GET` | `/api/orders` | `?branch_id, status, delivery_method, payment_status, q, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 7 ngày, `to` = hôm nay) | `{ data: OrderSummary[], meta }` — `BRANCH_OPS` đơn lẻ bị che `customer_phone_snapshot` / `delivery_address_snapshot` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` — |
+| `UC-09` | `GET` | `/api/orders/:id` | `?fields` | `{ ...OrderDetail, items: [...], status_histories: [...], allocations: [...], payment: {...} \| null }` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` Của mình |
+| `UC-09` | `POST` | `/api/orders` | `{ branch_id, customer_phone, customer_name, delivery_method, delivery_address?, delivery_scheduled_at, care_owner_user_id?, allow_wait_next_batch?, note?, items: [{ product_id, product_combo_id?, paid_quantity }] }` | `{ ...Order, items, totals: { total_quantity, bonus_quantity, subtotal_vnd, shipping_fee_customer_vnd, total_amount_vnd }, loyalty: { stamp_count, redeemed } }` | `201` | `400 VAL-001` `VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-003` `BIZ-004` `BIZ-011` `BIZ-012`, `422 VAL-003` `VAL-004` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+| `UC-09` | `POST` | `/api/orders/counter-sales` | `{ branch_id, is_walk_in, customer_phone?, customer_name?, payment_method, amount_paid_vnd, note?, items: [{ product_id, product_combo_id?, paid_quantity }] }` | `{ ...Order, items, payment, totals, loyalty: { stamp_count, redeemed } }` — 1 giao dịch: tạo `SELF_PICKUP` + trừ kho FEFO + chốt `PAID`/`COMPLETED` + tích điểm | `201` | `400 VAL-001` `VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-003` `BIZ-004` `BIZ-005` `BIZ-012`, `422 VAL-003` | `ADMIN` Được · tài khoản **kiêm đồng thời** `SALE_CSKH` + `BRANCH_OPS` cùng 1 chi nhánh · vai trò đơn lẻ `403` |
+| `UC-09` | `PATCH` | `/api/orders/:id` | `{ customer_name?, delivery_address?, delivery_scheduled_at?, delivery_method?, note?, items? }` (sửa một phần) | `Order` sau sửa + `items` + `totals` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-004` `BIZ-007` `BIZ-012`, `422 VAL-003` `VAL-004` | `ADMIN` Được · `SALE_CSKH` CN (chỉ đơn chưa khóa) · còn lại `403` |
+| `UC-09` | `POST` | `/api/orders/:id/override-freeship` | `{ reason }` (**bắt buộc**) | `{ shipping_fee_customer_vnd: 0 }` + `audit_logs` `FREESHIP_OVERRIDDEN` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007`, `422 BIZ-010` | `ADMIN` Được · còn lại `403` |
+| `UC-09` | `POST` | `/api/orders/:id/cancel` — **khi `payment_status = UNPAID`** | `{ reason? }` | `{ id, status: "DA_HUY", payment_status }` + hoàn kho FEFO nếu đã xuất tủ | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+| `UC-09` | `POST` | `/api/orders/:id/cancel` — **khi `payment_status = PAID`** | `{ reason }` (**bắt buộc**) | `{ id, status: "DA_HUY", loyalty_reverted: true }` + `audit_logs` `ORDER_PAID_CANCELLED` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007`, `422 BIZ-010` | **Chỉ** `ADMIN` · còn lại `403` |
+
+### 2.6 `UC-14` — Soạn hàng, giao hàng, hoàn tủ
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-14` | `POST` | `/api/orders/:id/claim-prep` | *(không body)* | `{ id, status: "CHO_SOAN" → "PREPARING", assigned_picker_user_id }` + `status_histories` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-006` `BIZ-007` | `ADMIN` Được · `BRANCH_OPS` CN · còn lại `403` |
+| `UC-14` | `POST` | `/api/orders/:id/allocate-fefo` | `{ delivery_method, assigned_shipper_user_id? }` | `{ id, status: "SAN_SANG_GIAO", allocations: [{ batch_id, batch_code, quantity, allocation_type }] }` + `audit_logs` `INVENTORY_ALLOCATED` — `SELECT … FOR UPDATE`, FEFO **gồm cả hộp tặng** | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-004` `BIZ-005` `BIZ-007` `BIZ-009` | `ADMIN` Được · `BRANCH_OPS` CN · còn lại `403` |
+| `UC-14` | `GET` | `/api/deliveries` | `?branch_id, status, q, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 7 ngày, `to` = hôm nay) | `{ data: DeliveryCard[], meta }` — thẻ đơn gọn cho mobile: `id`, `order_code`, `customer_name`, `delivery_address`, `delivery_scheduled_at`, `total_amount_vnd`, `payment_status` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN (**chỉ đơn `SELF_PICKUP`**) · `SHIPPER` Của mình · `SALE_CSKH` — |
+| `UC-14` | `POST` | `/api/orders/:id/start-delivery` | *(không body)* | `{ id, status: "DANG_GIAO" }` + `status_histories` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007` `BIZ-009` | `ADMIN` Được · `SHIPPER` Của mình · còn lại `403` |
+| `UC-14` | `POST` | `/api/orders/:id/fail-delivery` | `{ reason }` (**bắt buộc**) | `{ id, status: "GIAO_THAT_BAI" }` — **không** tự hoàn kho | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007`, `422 BIZ-010` | `ADMIN` Được · `SHIPPER` Của mình · còn lại `403` |
+| `UC-14` | `POST` | `/api/orders/:id/restock` | `{ note? }` | `{ id, restocked_quantity, allocations: [{ batch_id, quantity, allocation_type: "RETURN_RESTOCK" }] }` + `audit_logs` `INVENTORY_RETURNED` — cộng lại `remaining_quantity` theo đúng lô đã xuất | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007` | `ADMIN` Được · `BRANCH_OPS` CN · còn lại `403` |
+
+### 2.7 `UC-16` — Thu tiền & chốt đơn
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-16` | `POST` | `/api/orders/:id/payments` | `{ payment_method: "CASH" \| "BANK_TRANSFER", amount_paid_vnd, note? }` | `{ id, payment_status: "PAID", status: "HOAN_TAT", payment: { method, amount_paid_vnd, paid_at }, loyalty: { stamp_count, redeemed } }` — 1 giao dịch: chốt tiền + `HOAN_TAT` + sổ tích điểm | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007` `BIZ-008`, `422 VAL-003` | `ADMIN` Được · `BRANCH_OPS` CN (chỉ đơn `SELF_PICKUP`) · `SHIPPER` Của mình · `SALE_CSKH` — |
+
+### 2.8 `UC-32` — Báo cáo Lãi lỗ
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-32` | `GET` | `/api/reports/pnl` | `?from, to` (mặc định: đầu tháng → hôm nay; tối đa 366 ngày) | `{ period: { from, to }, branches: { SG: {...}, BL: {...} }, total: {...}, warnings: [{ code: "E4", message }] }` — 6 cấu phần: doanh thu thực thu, giá vốn & nguyên liệu (gồm hộp tặng), chi phí Bản sau = `0`, lãi gộp | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403` |
+| `UC-32` | `GET` | `/api/reports/pnl/exports` | `?from, to, format=csv\|pdf` (**`format` bắt buộc**) | **Tệp nhị phân** `text/csv` hoặc `application/pdf` + `Content-Disposition: attachment` + `audit_logs` `REPORT_EXPORTED` (ghi người xuất + thời điểm) | `200` | `400 VAL-001` (thiếu/sai `format`), `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403` |
+
+> **Vì sao `POST /api/orders/:id/cancel` có 2 dòng:** cùng một cặp `METHOD + PATH` nhưng **2 nhánh quyền** khác nhau (đơn chưa thu tiền → `SALE_CSKH` được; đơn đã thu tiền → chỉ `ADMIN` + bắt buộc `reason`). Đây là lý do **32 dòng quyền ↔ 31 cặp `METHOD + PATH`**.
+
+---
+
+## 3. Tự soát đường dẫn theo 5 nguyên tắc REST
+
+### 3.1 Các dòng **vi phạm** trong [phan-quyen.md](phan-quyen.md) và cách sửa
+
+Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn** không qua được 5 nguyên tắc ở Mục 1.2. Đã chuẩn hóa như sau (cột "Đường dẫn" ở Mục 2 **đã dùng bản đã sửa**):
+
+| # | Đường dẫn gốc trong `phan-quyen.md` | Đường dẫn đã chuẩn hóa | Nguyên tắc vi phạm | Cách sửa |
+|---|---|---|---|---|
+| 1 | `GET /api/customers/lookup` | `GET /api/customers` | **#1** (danh từ số nhiều) + **#2** (động từ `lookup` gắn vào `GET`) | Tra cứu là *đọc danh sách có lọc* → chính là `GET /api/customers`, điều kiện tìm nằm ở `?q`. Giữ nguyên ngoại lệ NĐ 13/2023 ở Mục 1.8 |
+| 2 | `POST /api/orders/counter-sale` | `POST /api/orders/counter-sales` | **#1** (số ít `counter-sale` → phải là tài nguyên số nhiều) | Đổi thành danh từ số nhiều `counter-sales`. **Bắt buộc** khai báo route tĩnh này **trước** `POST /api/orders/:id/cancel` để Express không hiểu `counter-sales` là `:id` |
+| 3 | `POST /api/orders/:id/delivery-failed` | `POST /api/orders/:id/fail-delivery` | **#4** (dùng *tên trạng thái* thay vì *động từ hành động*) | Đổi sang động từ thì hiện tại `fail-delivery`, đồng bộ với họ động từ đã có: `claim-prep`, `allocate-fefo`, `start-delivery`, `restock`, `override-freeship`, `cancel` |
+| 4 | `GET /api/reports/pnl/export` | `GET /api/reports/pnl/exports` (+ `?format=csv\|pdf`) | **#1** + **#2** (động từ `export` gắn vào `GET`) | Xuất tệp là *sinh ra một tài nguyên mới* → `POST`-style không hợp với "tải xuống"; giữ `GET` (idempotent, tải được bằng link) nhưng đổi sang **danh từ số nhiều** `exports`; loại tệp chuyển thành tham số `format` |
+
+### 3.2 Các đường dẫn **đúng** nhưng dễ bị cho là sai — kèm lý do giữ nguyên
+
+| Đường dẫn | Trông giống vi phạm | Vì sao **đúng** |
+|---|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout` | #1/#2: động từ `login`/`logout` | Nguyên tắc **#4**: đây là hành động **không phải CRUD** trên tài nguyên `auth` (không có "thực thể phiên" để tạo bằng `POST /api/sessions` ở v1.0 vì phiên gắn cookie). Nếu sau này cần liệt kê phiên đăng nhập, thêm `GET /api/sessions` riêng |
+| `GET /api/auth/me` | #1: `me` không phải số nhiều | Là **alias của phiên hiện tại**, không phải bộ sưu tập. Không có `GET /api/users/:id` cho tự xem ở v1.0 (tránh mở đường IDOR). `me` là quy ước phổ quát, không sinh danh sách |
+| `GET /api/products/options` | #3: quan hệ lồng không có `:id` | Đây là **route tĩnh** (danh sách rút gọn cho ô chọn), không phải tài nguyên con của 1 sản phẩm. Đặt số nhiều `options` để không đụng `:id`; **phải khai báo trước** `/api/products/:id` |
+| `PATCH /api/combos/:id` | #3: không lồng dưới `/api/products/:product_id/combos/:id` | **Lồng nông có chủ đích**: combo có PK riêng và được sửa trực tiếp từ `SCR-02`; client đã biết `combo_id` nên không cần `product_id` để định danh. Lồng sâu sẽ buộc client mang 2 khóa cho 1 bản ghi. *Tạo mới* vẫn lồng đúng: `POST /api/products/:id/combos` |
+| `GET /api/inventory/batches` | #1: `inventory` là danh từ không đếm được | `inventory` là **không gian tên** (tồn kho), không phải bộ sưu tập; danh từ số nhiều thật là `batches`. Cách khác là `GET /api/batches?view=inventory` — nhưng sẽ trùng path với `UC-04` trong khi **quyền khác nhau** (Sale được xem tồn khả dụng nhưng không được xem mẻ nấu) |
+| `GET /api/reports/pnl` | #1: `pnl` là từ viết tắt | Là **tên báo cáo** (profit & loss), một tài nguyên số ít không đếm được như `summary`. Bản `exports` bên dưới đã đúng số nhiều |
+
+### 3.3 Kết luận tự soát
+
+- **32/32 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc. Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
+- **31 cặp `METHOD + PATH` duy nhất**, đúng bằng số dòng quyền trừ 1 (do `cancel` tách 2 nhánh).
+- **Quyền không đổi 1 ô nào**: mọi dòng giữ nguyên chức vụ + phạm vi chi nhánh như [phan-quyen.md](phan-quyen.md). Chỉ **hình dạng đường dẫn** được chuẩn hóa, không thêm/bớt quyền, không lộ Use Case Bản sau (`UC-03`, `UC-05`, `UC-07`, `UC-08`, `UC-10`…`UC-33` trừ `UC-32` đều **không** xuất hiện).
+
+### 3.4 Trạng thái đồng bộ với các tài liệu khác (đã xử lý ngày 2026-12-15)
+
+| Tệp | Nội dung | Trạng thái |
+|---|---|---|
+| [phan-quyen.md](phan-quyen.md) | 4 đường dẫn theo bảng 3.1: `customers/lookup` → `customers`, `counter-sale` → `counter-sales`, `delivery-failed` → `fail-delivery`, `pnl/export` → `pnl/exports`. Toàn bộ cột phân quyền **giữ nguyên 100%** | ✅ Đã cập nhật |
+| [bang-ma-loi.md](bang-ma-loi.md) | Chuyển `VAL-001`, `VAL-002` từ `422` → `400`; bổ sung chính thức **`APP-002`** (`404`) cho "không tìm thấy bản ghi theo `id`" — bảng nay có **27 mã** | ✅ Đã cập nhật |
+| [man-hinh.md](man-hinh.md) | Điền cột **"API cần"** cho `SCR-01`…`SCR-10` theo đúng 31 endpoint ở Mục 2 | ✅ Đã cập nhật |

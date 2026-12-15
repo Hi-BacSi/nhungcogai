@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong Bước 3.3a (mốc xanh `9bfdad0`, `/soat-schema` 4/4) và đã thêm workflow `.agents/workflows/kiem-truy-van.md` (`/kiem-truy-van`); 3 tệp chưa commit.
-- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit Phiên 3, rồi làm Bước 3.3b — viết `docs/api.md` (32 endpoint theo `docs/phan-quyen.md`, 26 mã lỗi phẳng `{ code, message, details }`, tiền `INTEGER` VND) và điền cột API vào `docs/man-hinh.md`.
-- **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) mới là khung `SELECT ...` (chưa có số đếm tay/`seed/`); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
+- **Đang dừng ở đâu:** Xong trọn Giai đoạn 3 (Bước 3.3b): chốt `docs/api.md` (32 dòng quyền / 31 endpoint REST), điền cột API `docs/man-hinh.md`, đồng bộ `docs/bang-ma-loi.md` (27 mã: `VAL-001/002` → `400`, thêm `APP-002` `404`) và `docs/phan-quyen.md` (4 path chuẩn hóa, quyền giữ nguyên); 6 tệp đã commit.
+- **Việc tiếp theo:** Bắt đầu Giai đoạn 4 — dựng khung `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
+- **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/`; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
