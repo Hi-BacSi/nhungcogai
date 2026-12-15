@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-14 |
+| **Cập nhật lần cuối** | 2026-12-15 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
@@ -65,7 +65,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
   - **Ràng buộc:** `uq_<bảng>_<cột/mô_tả>` — dùng cho cả `UNIQUE CONSTRAINT` (không có mệnh đề `WHERE`) lẫn Partial Unique Index (`WHERE deleted_at IS NULL`); `ck_<bảng>_<mô_tả>` cho mọi `CHECK` (v.d. `ck_orders_total_payable`). Không để ràng buộc vô danh.
   - **Chỉ mục thường:** `idx_<bảng>_<cột1>_<cột2>` (v.d. `idx_orders_branch_status_created`).
   - **Chuỗi:** tiền tố/số đếm chỉ nằm trong nội dung giá trị, không nằm ở đầu tên bảng/cột.
-- **4 cột kiểm toán bắt buộc trên mọi bảng:** `id`, `created_at`, `updated_at`, `deleted_at` (xóa mềm). Các bảng lịch sử bất biến (`order_status_histories`, `batch_allocations`, `audit_logs`) vẫn có đủ 4 cột và kèm ràng buộc `CHECK (deleted_at IS NULL)` để không thể xóa mềm.
+- **4 cột kiểm toán bắt buộc trên mọi bảng:** `id`, `created_at`, `updated_at`, `deleted_at` (xóa mềm). Các bảng lịch sử bất biến (`order_status_histories`, `batch_allocations`, `audit_logs`, `customer_loyalty_ledgers`) vẫn có đủ 4 cột và kèm ràng buộc `CHECK (deleted_at IS NULL)` để không thể xóa mềm.
 - **Thời gian & ngày:** mọi cột thời điểm dùng **`timestamptz`** (tuyệt đối không dùng `timestamp` không múi giờ); cột ngày lịch không giờ (`cooked_date`) dùng **`DATE`**.
 - **Chuỗi & trạng thái:** ưu tiên **`TEXT`** kèm `CHECK` (độ dài/rỗng/enum/regex) thay cho `VARCHAR(n)` để tránh `ALTER TABLE` khi mở rộng tên trạng thái.
 - **Tiền tệ:** giữ **`INTEGER` VND** theo đúng [ADR 001](../adr/001-chon-cong-nghe.md) (nếu sau này cần `NUMERIC(18,2)` để loại sai số chia lẻ giá vốn mẻ nấu thì phải tạo ADR mới trước khi viết migration).
@@ -379,7 +379,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 - **Khóa ngoại:** `fk_batch_allocations_order_item_id: order_item_id → order_items(id) ON DELETE RESTRICT`, `fk_batch_allocations_production_batch_id: production_batch_id → production_batches(id) ON DELETE RESTRICT`, `fk_batch_allocations_allocated_by_user_id: allocated_by_user_id → users(id) ON DELETE RESTRICT`.
 - **Ràng buộc:** `pk_batch_allocations: PRIMARY KEY (id)`, `ck_batch_allocations_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_batch_allocations_allocation_type: CHECK (allocation_type IN ('OUTBOUND', 'RETURN_RESTOCK'))`, `ck_batch_allocations_quantity_positive: CHECK (quantity > 0)`, `ck_batch_allocations_unit_actual_cost_positive: CHECK (unit_actual_cost_vnd > 0)`.
 
-- **Chỉ mục:** `idx_batch_allocations_order_item_id`, `idx_batch_allocations_batch_id`.
+- **Chỉ mục:** `idx_batch_allocations_order_item_id`, `idx_batch_allocations_batch_allocated`.
 
 ### 3.14 `order_payments` — Thu tiền đơn hàng
 
@@ -519,7 +519,7 @@ erDiagram
 | `idx_order_items_order_id` | `order_items(order_id) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: tải chi tiết dòng sản phẩm của đơn |
 | `idx_order_status_histories_order_changed` | `order_status_histories(order_id, changed_at DESC)` | Index | `UC-09`, `UC-14`: hiển thị dòng thời gian chuyển trạng thái trên chi tiết đơn |
 | `idx_batch_allocations_order_item_id` | `batch_allocations(order_item_id)` | Index | `UC-14`, `UC-32`: cộng dồn giá vốn thực xuất theo từng đơn |
-| `idx_batch_allocations_batch_id` | `batch_allocations(production_batch_id, allocated_at DESC)` | Index | `UC-06`, `UC-14`: truy vết một lô đã xuất cho những đơn nào |
+| `idx_batch_allocations_batch_allocated` | `batch_allocations(production_batch_id, allocated_at DESC)` | Index | `UC-06`, `UC-14`: truy vết một lô đã xuất cho những đơn nào |
 | `uq_order_payments_order_id_active` | `order_payments(order_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-16` E3: chống thu trùng 2 lần cho cùng 1 đơn hàng ở tầng CSDL |
 | `idx_order_payments_paid_at` | `order_payments(paid_at) WHERE deleted_at IS NULL` | Partial Index | `UC-32`: lọc các giao dịch thu tiền theo khoảng ngày kỳ báo cáo (kết hợp `orders.branch_id` tách chi nhánh) |
 | `idx_customer_loyalty_ledgers_customer_created` | `customer_loyalty_ledgers(customer_id, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`: tra cứu tiến độ `x/5 lần` và lịch sử tích điểm của khách ngay khi nhập SĐT tại `SCR-06` |
@@ -558,3 +558,4 @@ erDiagram
 | 2026-12-14 | Bổ sung **Thẻ tích điểm** vào Bản đầu: thêm bảng `customer_loyalty_ledgers` (16 bảng), cột `customers.loyalty_stamp_count`, `products.is_loyalty_eligible`, `order_items.loyalty_bonus_quantity` (cập nhật cột sinh `total_quantity`), 4 mã `audit_logs.action_type` về tích điểm — xem Mục 6, quyết định #8 | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Bổ sung **Bán trực tiếp tại quầy (POS gọn `SCR-10`)**: nới `orders.customer_id` + `orders.customer_phone_snapshot` cho phép `NULL` (khách vãng lai không SĐT, chỉ `SELF_PICKUP`), thêm `ck_orders_delivery_requires_customer` + `ck_orders_customer_phone_consistency` (70 → **72 `ck_`**), sửa `ck_orders_customer_phone_format` và `idx_orders_customer_status_created`; `Freeship đơn đầu` chỉ xét đơn `COMPLETED` `INTERNAL_BIKE` — xem Mục 6, quyết định #9 | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Đổi cơ chế Thẻ tích điểm sang **auto đổi ở đơn thứ 5**: khách `4/5` mua ≥ 5 hũ trả tiền → tự gắn 2 hũ tặng, chỉ chốt điểm khi `UC-16`/POS (`EARN +1` + `REDEEM -5`, thẻ về `0`); đổi `ck_customers_loyalty_stamp_count_non_negative` thành `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)` — vẫn **16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_`** | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-15 | Rà soát chuẩn đặt tên: thêm `customer_loyalty_ledgers` vào danh sách bảng lịch sử bất biến ở Mục 2; đổi `idx_batch_allocations_batch_id` → `idx_batch_allocations_batch_allocated` cho khớp cặp cột `(production_batch_id, allocated_at)` | [ADR 001](../adr/001-chon-cong-nghe.md) |

@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Hoàn tất thiết kế GĐ 3 (8 UC Must / 16 bảng / 32 endpoint / 26 mã lỗi / `SCR-01..SCR-10`) và đã đồng bộ cơ chế **auto đổi Thẻ tích điểm ở đơn thứ 5** (`0..4`, chốt `0/5` khi thu tiền) trên toàn bộ hồ sơ + wireframe.
-- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh 11 tệp, rồi viết `docs/api.md` (32 endpoint, 26 mã lỗi, `INTEGER` VND) và điền cột API vào `docs/man-hinh.md` (Bước 3.3a).
-- **Lưu ý nóng:** `src/` còn trống; 11 tệp chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; `docs/wireframe/index.html` là bản bấm thử duy nhất, chưa nối API.
+- **Đang dừng ở đâu:** Hoàn tất thiết kế GĐ 3 (8 UC Must / 16 bảng / 32 endpoint / 26 mã lỗi / `SCR-01..SCR-10`) trên nền mốc xanh `f8b0bbf`; đã rà xong chuẩn đặt tên CSDL 16 bảng (0 lỗi chặn) và chốt quy tắc bảo vệ dữ liệu thật + tác vụ DB trong `.agents/rules/bao-mat-va-quyen.md`.
+- **Việc tiếp theo:** Chạy `/soat-truoc-khi-day` commit mốc xanh 4 tệp của phiên 2026-12-15, rồi làm Bước 3.3b — viết `docs/api.md` (32 endpoint theo `docs/phan-quyen.md`, 26 mã lỗi phẳng `{ code, message, details }`, tiền `INTEGER` VND) và điền cột API vào `docs/man-hinh.md`.
+- **Lưu ý nóng:** `src/` còn trống; 4 tệp chưa commit; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
