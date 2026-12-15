@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Đã hoàn tất thiết kế Giai đoạn 3 và tạo xong 7 sơ đồ tuần tự Mermaid cho 7 API phức tạp Bản đầu tại `docs/so-do/`; giữ nguyên ADR 001.
-- **Việc tiếp theo:** Dựng khung Giai đoạn 4 (`src/` đang trống) — `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
-- **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/` (nên `/kiem-truy-van` chưa chạy được); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
+- **Đang dừng ở đâu:** Đã hoàn tất thiết kế Giai đoạn 3 (gồm 7 sơ đồ tuần tự Mermaid tại `docs/so-do/`) và **đã chốt khối CSS `:root` Design Tokens** tại `docs/quy-uoc-giao-dien.md` Mục 2; giữ nguyên ADR 001.
+- **Việc tiếp theo:** Dựng khung Giai đoạn 4 (`src/` đang trống) — `src/api` (Express 4.21), `src/web` (Next.js 15, chép nguyên khối `:root` sang `app/globals.css`), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
+- **Lưu ý nóng:** Bộ token mới không còn `--color-surface`/`--color-warning`/`--color-info` (nền thẻ dùng `--color-bg`, nhãn cảnh báo phải suy sắc độ) — chờ Chủ dự án chốt; [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/` nên `/kiem-truy-van` chưa chạy được; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; **tác vụ DB mặc định chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.

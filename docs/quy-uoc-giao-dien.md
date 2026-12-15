@@ -35,32 +35,51 @@
 
 ## 2. Hệ thống thiết kế tối thiểu (Design Tokens)
 
-### Màu sắc (độ tương phản WCAG AA ≥ 4.5:1)
+> **Giữ nguyên khối biến CSS `:root` dưới đây** làm nguồn sự thật duy nhất cho Design Tokens và **mang nguyên văn sang Giai đoạn 4** (`src/web` — `app/globals.css` hoặc `@theme` của Tailwind). Không tự đổi tên biến, không tự đổi giá trị hex/rem/shadow, không xóa comment — mọi thay đổi phải sửa tại đây trước.
 
-| Token CSS | Mã màu | Dùng cho |
-|---|---|---|
-| `--color-primary` | `#5E2346` | Hành động chính, nút chính, liên kết nổi bật (hover `--color-primary-hover: #4A1B37`, nền nhẹ `--color-primary-soft: color-mix(in oklab, var(--sc-cream) 86%, transparent)` với `--sc-cream: #FAF7F2`) |
-| `--color-bg` | `#F5F5F4` | Nền trang tổng thể |
-| `--color-surface` | `#FFFFFF` | Nền thẻ, bảng, biểu mẫu (nền phụ `#FAFAF9`) |
-| `--color-text` | `#1C1917` | Chữ chính, tiêu đề, số tiền |
-| `--color-text-muted` | `#57534E` | Nhãn phụ, mô tả, giờ cập nhật |
-| `--color-border` | `#D6D3D1` | Viền thẻ, đường kẻ bảng, khung nhập |
-| `--color-success` | `#15803D` | Đạt chuẩn / Còn hạn / Đã thanh toán (nền `#DCFCE7`) |
-| `--color-warning` | `#B45309` | Sắp hết hạn / Chờ mẻ mới / Cảnh báo (nền `#FEF3C7`) |
-| `--color-danger` | `#B91C1C` | Lỗi / Quá hạn / `AUTH-002` (nền `#FEE2E2`) |
-| `--color-info` | `#1D4ED8` | Nhãn trạng thái trung tính / Đang giao (nền `#DBEAFE`) |
+```css
+:root {
+  /* 1. Màu sắc */
+  --color-bg: #ffffff;            /* Nền chính (storefront có thể dùng nền kem ấm #faf7f2) */
+  --color-text: #2a2028;          /* Chữ chính */
+  --color-text-muted: #7c7080;    /* Chữ phụ */
+  --color-border: #e9e1d6;        /* Viền */
+  --color-primary: #5e2346;       /* Màu nhấn chính (tím nếp cẩm) */
+  --color-success: #1f7a53;       /* Thành công */
+  --color-error: #c63d3d;         /* Lỗi */
 
-### Cỡ chữ & Kiểu chữ (4 mức)
+  /* 2. Khoảng cách (nhỏ · vừa · chuẩn · lớn) */
+  --space-sm: 0.25rem;            /* 4px */
+  --space-md: 0.5rem;             /* 8px */
+  --space-lg: 0.75rem;            /* 12px */
+  --space-xl: 1rem;               /* 16px */
 
-| Vai trò | Cỡ chữ | Độ đậm | Line-height | Ghi chú |
-|---|---|---|---|---|
-| Tiêu đề trang (`h1`) | `28px` (`1.75rem`) | `700` | `1.25` | Tối đa 1 `h1` mỗi màn |
-| Tiêu đề mục (`h2`) | `18px` (`1.125rem`) | `600` | `1.35` | Tiêu đề khối/thẻ/hộp thoại |
-| Nội dung chuẩn | `14px` (`0.875rem`) | `400` | `1.45` | Riêng ô `<input>`/`<select>` trên mobile tối thiểu **`16px`** để iOS không tự zoom |
-| Ghi chú / Nhãn | `12px` (`0.75rem`) | `500` | `1.4` | Không lạm dụng chữ nhỏ hơn `12px` |
+  /* 3. Bo góc (input/button · card) */
+  --radius-control: 0.625rem;     /* 10px — input, button */
+  --radius-card: 0.875rem;        /* 14px — card, dialog */
 
-- Font hệ thống: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`.
+  /* 4. Font & Cỡ chữ (chữ phụ · chữ thường · tiêu đề nhỏ · tiêu đề trang) */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji";
+  --text-caption: 0.75rem;        /* 12px */
+  --text-body: 0.875rem;          /* 14px */
+  --text-heading-sm: 1rem;        /* 16px */
+  --text-heading-page: 1.5rem;    /* 24px */
+
+  /* 5. Đổ bóng (thẻ · hộp thoại/modal) */
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-modal: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+```
+
+### Ghi chú kiểu chữ & bố cục
+
+- Tối đa **1 `h1`** mỗi màn, dùng `--text-heading-page`; tiêu đề khối/thẻ dùng `--text-heading-sm`.
 - Số tiền & số lượng dùng `font-variant-numeric: tabular-nums` để thẳng cột khi đối chiếu.
+- Ô `<input>`/`<select>` trên mobile tối thiểu **`16px`** để iOS không tự zoom (dù `--text-body` là `14px`).
+- Bề rộng nội dung tối đa **`1200px`**.
+- Màu không có token riêng (cảnh báo, thông tin) dùng sắc độ suy ra từ 7 màu trên — không thêm biến mới khi chưa cập nhật Mục này.
 
 ### Font thương hiệu (tên thương hiệu cạnh logo)
 
@@ -68,22 +87,8 @@
   - Ở Giai đoạn 4 (`src/web`), nạp bằng `next/font/google` với `subsets: ["vietnamese", "latin"]`, `weight: ["400", "700"]`, class dùng chung `font-script`.
 - **Nội dung:** viết dạng Title Case **`Những Cô Gái`** — **không** viết in hoa toàn bộ; có thể kèm dòng phụ `SỮA CHUA NẾP CẨM THỦ CÔNG` bên dưới.
 - **Cỡ chữ:** **`26px`** mặc định trên mobile (`text-[26px]`) → **`30px`** trên desktop `≥ lg` (`lg:text-[30px]`), `line-height: 1`, độ đậm `400`.
-- **Màu sắc:** `--color-primary` (`#5E2346`) trên nền kem `--sc-cream` — độ tương phản `10.88` (đạt WCAG AAA).
+- **Màu sắc:** `--color-primary` (`#5e2346`) trên nền kem ấm `#faf7f2` (dùng cho storefront như ghi chú ở token `--color-bg`) — độ tương phản `10.88` (đạt WCAG AAA).
 - **Phạm vi dùng:** **chỉ** cho tên thương hiệu bên cạnh logo (Header/Sidebar và màn đăng nhập `SCR-01`). Không dùng cho tiêu đề trang `h1`, bảng số liệu hay biểu mẫu.
-
-### Khoảng cách (4 mức)
-
-- **`4px`** · **`8px`** · **`16px`** · **`24px`** (bội số `4px`). Bề rộng nội dung tối đa `1200px`.
-
-### Bo góc (2 mức)
-
-- **`8px`** — ô nhập, nút bấm.
-- **`12px`** — thẻ, hộp thoại.
-
-### Đổ bóng (2 mức)
-
-- Nhẹ (thẻ): `--shadow-card: 0 1px 3px rgba(28, 25, 23, 0.08), 0 1px 2px rgba(28, 25, 23, 0.04)`.
-- Đậm (hộp thoại): `--shadow-dialog: 0 12px 32px rgba(28, 25, 23, 0.18), 0 4px 12px rgba(28, 25, 23, 0.08)`.
 
 ### Breakpoint (mobile-first)
 
@@ -100,7 +105,7 @@ Mỗi màn quản trị gồm đúng **4 thành phần**:
 1. **Thanh tiêu đề:** Tên màn hình + nhãn chi nhánh đang xem (`Sài Gòn` / `Bảo Lộc` / `Toàn hệ thống`) + **tối đa 1 nút chính**.
 2. **Hàng tìm kiếm và lọc:** Ô tìm kiếm nhanh + bộ lọc theo chi nhánh/trạng thái/ngày (có thể kèm thẻ chỉ số tóm tắt KPI).
 3. **Bảng dữ liệu có phân trang:** Bảng hiển thị dữ liệu kèm điều khiển phân trang rõ ràng (trên màn nhỏ cuộn ngang được, hoặc chuyển danh sách thẻ dọc khi mật độ phù hợp).
-4. **Hộp thoại thêm/sửa:** Modal/drawer dùng chung cho thêm mới và chỉnh sửa bản ghi (bo góc `12px`, `--shadow-dialog`), tự khóa nút lưu khi đang gửi.
+4. **Hộp thoại thêm/sửa:** Modal/drawer dùng chung cho thêm mới và chỉnh sửa bản ghi (bo góc `14px` — `var(--radius-card)`, `var(--shadow-modal)`), tự khóa nút lưu khi đang gửi.
 
 ---
 
