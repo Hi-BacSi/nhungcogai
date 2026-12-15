@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Đã hoàn tất trọn vẹn thiết kế Giai đoạn 3 và đồng bộ chéo toàn bộ bộ tài liệu (`docs/api.md`, `docs/phan-quyen.md`, `docs/bang-ma-loi.md` v1.2 — 30 mã, `docs/man-hinh.md`, `docs/quy-uoc-giao-dien.md`, `docs/database/so-do.md`, `docs/kien-truc.md`); giữ nguyên ADR 001.
+- **Đang dừng ở đâu:** Đã hoàn tất thiết kế Giai đoạn 3 và tạo xong 7 sơ đồ tuần tự Mermaid cho 7 API phức tạp Bản đầu tại `docs/so-do/`; giữ nguyên ADR 001.
 - **Việc tiếp theo:** Dựng khung Giai đoạn 4 (`src/` đang trống) — `src/api` (Express 4.21), `src/web` (Next.js 15), `docker-compose.yml` (`linux/arm64`), migration đầu tiên từ `docs/database/so-do.md`, `seed/` và điền lệnh vào Mục 3 ở trên.
 - **Lưu ý nóng:** `src/` còn trống và [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay/`seed/` (nên `/kiem-truy-van` chưa chạy được); `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; tác vụ DB mặc định **chỉ báo cáo**, không tự sửa tệp hay chạy lệnh trên dữ liệu thật.
