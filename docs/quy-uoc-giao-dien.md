@@ -11,19 +11,26 @@
 
 ## 1. Đặt tên & Cấu trúc thư mục
 
-### Thư mục màn hình
+### Thư mục màn hình (`app/`)
 
-- `src/web/app/(auth)/` — đăng nhập (`SCR-01`).
-- `src/web/app/(admin)/<feature>/page.tsx` — các màn quản trị (`SCR-02`..`SCR-10`).
-- **Tên thư mục màn hình:** tiếng Việt không dấu, chữ thường, nối gạch ngang (`kebab-case`), **trùng URL ở [man-hinh.md](man-hinh.md)**: `san-pham`, `me-nau`, `ton-kho`, `don-hang`, `giao-hang`, `bao-cao`, `ban-tai-quay`.
+- `src/web/app/(auth)/login/page.tsx` — đăng nhập (`SCR-01`).
+- `src/web/app/(admin)/<man-hinh>/page.tsx` — các màn quản trị (`SCR-02`..`SCR-10`).
+- **Tên thư mục màn hình:** giữ **tiếng Việt không dấu, chữ thường, nối gạch ngang (`kebab-case`)**, **trùng URL ở [man-hinh.md](man-hinh.md)**: `san-pham`, `me-nau`, `ton-kho`, `don-hang`, `giao-hang`, `bao-cao`, `ban-tai-quay` (đăng nhập: `login`).
+- **Tên thư mục/tệp kỹ thuật** trong `components/`, `api/`, `hooks/`, `lib/`: **tiếng Anh không dấu, chữ thường, nối gạch ngang (`kebab-case`)**.
 
-### Cấu trúc component (Next.js)
+### Cấu trúc component, lớp gọi API & hooks (Next.js)
 
-- `components/ui/` — thành phần dùng chung (`Button.tsx`, `Badge.tsx`, `MoneyText.tsx`, `StateView.tsx`).
-- `components/features/<feature>/` — thành phần nghiệp vụ riêng từng màn.
-- `lib/api` — **nơi duy nhất gọi API**; màn hình và component không được gọi `fetch`/URL API trực tiếp.
-- `lib/` — hàm định dạng tiền, kiểu dữ liệu; hook dùng tiền tố `use-*.ts`.
-- **Tên file:** component `PascalCase.tsx`; route/thư mục/utility `kebab-case`.
+- `src/web/app/` — định tuyến và trang (`page.tsx`, `layout.tsx`); chỉ ghép component và lấy dữ liệu **qua `hooks/`**.
+- `src/web/components/ui/` — thành phần dùng chung thuần giao diện (`Button.tsx`, `Badge.tsx`, `MoneyText.tsx`, `StateView.tsx`).
+- `src/web/components/features/<feature>/` — thành phần nghiệp vụ riêng từng màn (`<feature>` tiếng Anh không dấu, `kebab-case`).
+- `src/web/api/` — **mỗi nhóm endpoint một tệp** (`auth.ts`, `products.ts`, `orders.ts`...), **chỉ chứa hàm gọi HTTP**; mọi request đi qua lớp gọi API dùng chung `api/client.ts`; **không** chứa logic hiển thị, không giữ state React.
+- `src/web/hooks/` — tầng kết nối dữ liệu (`use-<ten>.ts`): lo **cache**, **chống gọi trùng (deduplication)** và quản lý **3 trạng thái: tải (`loading`) – lỗi (`error`) – dữ liệu (`data`)**.
+- `src/web/lib/` — hàm tiện ích thuần: định dạng tiền/ngày giờ, kiểm tra dữ liệu, kiểu TypeScript.
+- **Bắt buộc gọi qua `hooks/`:** mọi component và màn hình chỉ lấy dữ liệu qua `hooks/`; **tuyệt đối không gọi `fetch` trực tiếp rải rác** hay hardcode URL API trong component/màn hình.
+- **Xử lý lỗi tập trung trong `api/client.ts`** — một chỗ duy nhất, **không lặp lại ở từng màn hình**:
+  - **Lỗi mạng (mất mạng/timeout):** chuẩn hóa thành một dạng lỗi thống nhất để UI hiện đúng câu tiếng Việt từ [bang-ma-loi.md](bang-ma-loi.md) kèm nút `Thử lại`.
+  - **Lỗi `401` (hết phiên/chưa đăng nhập):** tự làm mới token/phiên rồi thử lại request; nếu không làm mới được thì tự chuyển về `/login` kèm mã `AUTH-001`.
+- **Tên file:** component `PascalCase.tsx`; hook `use-<ten>.ts`; thư mục, route, tệp trong `api/` và `lib/` dùng `kebab-case`.
 
 ### Lớp CSS tùy biến (ngoài Tailwind)
 
