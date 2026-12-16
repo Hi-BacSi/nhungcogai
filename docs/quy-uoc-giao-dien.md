@@ -124,7 +124,7 @@ Mỗi màn quản trị gồm đúng **4 thành phần**:
 
 ### Thiết bị thật (iOS 1 tay, 4G/5G & laptop)
 
-- **Vùng chạm:** mọi phần tử tương tác (nút bấm, nút nhận soạn, nút thu tiền, tab chuyển trạng thái, liên kết hành động, ô chọn) đạt tối thiểu **`44px × 44px`** (`min-h-[44px] min-w-[44px]`); khoảng cách giữa 2 nút cạnh nhau trên mobile tối thiểu **`8px`** để tránh bấm nhầm khi tay ướt hoặc thao tác ngoài đường.
+- **Vùng chạm:** mọi phần tử tương tác (nút bấm, nút nhận soạn, nút thu tiền, tab chuyển trạng thái, liên kết hành động, ô chọn) đạt tối thiểu **`44px × 44px`** (`min-h-[44px] min-w-[44px]`); các nút bấm cách nhau đủ rộng để tránh bấm nhầm (khoảng cách giữa 2 nút cạnh nhau trên mobile tối thiểu **`8px`** khi tay ướt hoặc thao tác ngoài đường).
 - **Cỡ chữ:** nội dung tối thiểu **`14px`**; riêng ô `<input>`/`<select>` trên mobile tối thiểu **`16px`** để iOS không tự zoom.
 - **Luồng chính ≤ 3 lần bấm** để bếp và shipper thao tác nhanh.
 - **Bảng cuộn ngang được trên màn nhỏ** (`overflow-x-auto`), hoặc chuyển sang danh sách thẻ dọc ở `< md`.
@@ -135,3 +135,12 @@ Mỗi màn quản trị gồm đúng **4 thành phần**:
 
 - **Tiền tệ:** hiển thị dạng **`35.000 đ`** — dấu chấm ngăn cách hàng nghìn + 1 khoảng trắng + chữ `đ`, **không số thập phân**; không viết liền `35000`, không dùng `₫` dính liền hay `,00`.
 - **Thời gian:** múi giờ Việt Nam (`Asia/Ho_Chi_Minh`), dạng `DD/MM/YYYY HH:mm` (hoặc `DD/MM/YYYY` cho ngày hết hạn).
+
+---
+
+## 6. Biểu mẫu (Form) & Kiểm tra dữ liệu 2 tầng
+
+- **Kiểm tra 2 tầng:** Frontend kiểm tra trước khi gửi để người dùng biết sớm (nhưng **không thay thế** kiểm tra DTO ở backend).
+- **Báo lỗi đúng chỗ, đúng lúc:** Báo lỗi tiếng Việt **ngay dưới ô sai** (không gom hết lên đầu trang); chỉ báo sau khi **rời ô (blur) hoặc bấm gửi**, không báo khi vừa gõ ký tự đầu tiên.
+- **Chống bấm đúp & giữ dữ liệu:** Khóa nút gửi kèm trạng thái *"Đang lưu..."* trong lúc chờ API; **nếu gửi lỗi phải giữ nguyên toàn bộ dữ liệu đã nhập** và hiện đúng `message` từ backend (không xóa trắng form).
+- **Sau khi lưu thành công:** Tự động đóng hộp thoại, làm mới danh sách và hiện thông báo ngắn.
