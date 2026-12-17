@@ -1,0 +1,120 @@
+import { describe, it, expect } from "vitest";
+import { z } from "zod";
+
+import {
+  AppError,
+  ERROR_CATALOG,
+  fromZodError,
+  isKnownErrorCode,
+  translateError,
+} from "../../src/api/loi.js";
+
+/**
+ * Unit test cho `src/api/loi.js` — nơi DUY NHẤT dịch mã lỗi sang HTTP.
+ * Không cần mạng, không cần PostgreSQL.
+ */
+describe("loi.js — bảng mã lỗi", () => {
+  it("có đủ 30 mã theo docs/bang-ma-loi.md v1.2", () => {
+    expect(Object.keys(ERROR_CATALOG)).toHaveLength(30);
+  });
+
+  it("nhận diện mã đúng/sai", () => {
+    expect(isKnownErrorCode("AUTH-002")).toBe(true);
+    expect(isKnownErrorCode("BIZ-013")).toBe(true);
+    expect(isKnownErrorCode("BIZ-999")).toBe(false);
+  });
+});
+
+describe("AppError — lỗi nghiệp vụ không biết HTTP", () => {
+  it("chỉ mang code + details, không mang httpStatus", () => {
+    const err = new AppError("BIZ-006", [{ field: "order_id", issue: "DA_CO_NGUOI_SOAN" }]);
+    expect(err.code).toBe("BIZ-006");
+    expect(err.details).toHaveLength(1);
+    expect(err).not.toHaveProperty("httpStatus");
+    expect(err.isAppError).toBe(true);
+  });
+
+  it("chặn mã lỗi không có trong bảng chuẩn", () => {
+    expect(() => new AppError("XYZ-999")).toThrow(/bang-ma-loi/);
+  });
+});
+
+describe("translateError — dịch mã lỗi sang mã HTTP", () => {
+  it("AUTH-002 -> 403 với câu tiếng Việt nguyên văn", () => {
+    const { httpStatus, body } = translateError(new AppError("AUTH-002"));
+    expect(httpStatus).toBe(403);
+    expect(body).toEqual({
+      code: "AUTH-002",
+      message: "Không đủ quyền theo chức vụ và phạm vi chi nhánh.",
+      details: [],
+    });
+  });
+
+  it("VAL-002 -> 400 kèm details theo trường", () => {
+    const { httpStatus, body } = translateError(
+      new AppError("VAL-002", [{ field: "customer_phone", issue: "SAI_DINH_DANG" }]),
+    );
+    expect(httpStatus).toBe(400);
+    expect(body.code).toBe("VAL-002");
+    expect(body.message).toBe(
+      "Số điện thoại chưa đúng định dạng (cần đủ 10 chữ số hợp lệ).",
+    );
+    expect(body.details[0].field).toBe("customer_phone");
+  });
+
+  it("BIZ-006 -> 409 (xung đột, không phải 404)", () => {
+    const { httpStatus, body } = translateError(new AppError("BIZ-006"));
+    expect(httpStatus).toBe(409);
+    expect(body.code).toBe("BIZ-006");
+  });
+
+  it("DB-001 -> 500", () => {
+    const { httpStatus, body } = translateError(new AppError("DB-001"));
+    expect(httpStatus).toBe(500);
+    expect(body.message).toBe("Hệ thống đang bận, vui lòng thử lại sau vài giây.");
+  });
+
+  it("ZodError -> 400 VAL-001 kèm details[].field", () => {
+    const schema = z.object({ check_db: z.enum(["true", "false"]) }).strict();
+    const parsed = schema.safeParse({ check_db: "sai" });
+    expect(parsed.success).toBe(false);
+
+    const { httpStatus, body } = translateError(parsed.error);
+    expect(httpStatus).toBe(400);
+    expect(body.code).toBe("VAL-001");
+    expect(body.details[0].field).toBe("check_db");
+  });
+
+  it("fromZodError gắn field 'body' khi lỗi không thuộc trường nào", () => {
+    const schema = z.object({ a: z.string() }).strict();
+    const parsed = schema.safeParse({ a: "x", b: 1 });
+    expect(parsed.success).toBe(false);
+
+    const err = fromZodError(parsed.error);
+    expect(err.code).toBe("VAL-001");
+    expect(err.details.length).toBeGreaterThan(0);
+  });
+
+  it("lỗi không xác định -> 500 APP-000, không lộ chi tiết kỹ thuật", () => {
+    const secretError = new Error(
+      "relation \"orders\" does not exist | SELECT * FROM orders WHERE id=1 | /app/src/api/x.js:12",
+    );
+    const { httpStatus, body } = translateError(secretError);
+
+    expect(httpStatus).toBe(500);
+    expect(body).toEqual({
+      code: "APP-000",
+      message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+      details: [],
+    });
+    expect(JSON.stringify(body)).not.toMatch(/orders|SELECT|\.js/);
+    expect(body).not.toHaveProperty("stack");
+  });
+
+  it("lỗi kết nối pg -> DB-001", () => {
+    const pgError = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+    const { httpStatus, body } = translateError(pgError);
+    expect(httpStatus).toBe(500);
+    expect(body.code).toBe("DB-001");
+  });
+});

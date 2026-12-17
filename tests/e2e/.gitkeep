@@ -1,0 +1,2 @@
+# tests/e2e — kịch bản Playwright qua trình duyệt thật (web + api).
+# Dựng ở Giai đoạn 5, trọng tâm luồng UC-14 → UC-16. Chạy chậm: `npm run test:e2e`.

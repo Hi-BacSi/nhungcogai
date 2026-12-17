@@ -1,0 +1,30 @@
+{
+  "name": "nhungcogai-final",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Những Cô Gái — hệ thống quản lý vận hành sữa chua nếp cẩm (API Express + Web Next.js + PostgreSQL)",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "src/api",
+    "src/web"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace src/api run dev",
+    "start:api": "npm --workspace src/api run start",
+    "dev:web": "npm --workspace src/web run dev",
+    "build": "npm --workspace src/web run build",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "supertest": "^7.0.0",
+    "vitest": "^3.0.0"
+  }
+}
