@@ -16,7 +16,7 @@
 ## 2. Cấu trúc thư mục
 - `.agents/` — rules, workflows, skills cho Google Antigravity.
 - `docs/` — bộ nhớ dài hạn: PRD, use case, kiến trúc, ADR, DB, nhật ký.
-- `src/` — `src/api` (Express: `routes/` → `services/` → `repositories/`, `loi.js`), `src/web` (Next.js), `docker-compose.yml`.
+- `src/` — `src/api/` (`routes/`, `services/`, `repositories/`, `middlewares/`, `db/migrations/`, `docs/`, `loi.js`, `app.js`, `index.js`), `src/web/` (`app/`, `api/`, `components/`, `hooks/`, `lib/`). *(Chưa có `docker-compose.yml`.)*
 - `tests/` — `unit/`, `integration/`, `e2e/`. `data/` — dữ liệu cục bộ khi dev (volume PostgreSQL). `seed/` — dữ liệu mẫu. `scripts/` — script tiện ích.
 
 ## 3. Các lệnh thường dùng
