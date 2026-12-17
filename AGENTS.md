@@ -9,7 +9,7 @@
 - **Backend API:** Express 4.21+ — REST API thuần JSON; nơi duy nhất chứa nghiệp vụ và kiểm tra quyền `AUTH-002`. Tài liệu tự sinh OpenAPI/Swagger tại `/docs`. Log JSON bằng `pino`, lỗi 5xx gửi Sentry (`@sentry/node`), kiểm tra biến môi trường fail-fast khi khởi động.
 - **Frontend:** Next.js 15 (App Router, React 19, Tailwind CSS) — SSR/ISR + SPA.
 - **Cơ sở dữ liệu:** PostgreSQL 16 (`postgres:16-alpine`, `linux/arm64`). Số tiền lưu `INTEGER` VND.
-- **Đóng gói:** Docker Compose 3 container (`web` + `api` + `postgres`) + Caddy chung domain (`/api/*` → `api`, còn lại → `web`). Đợt này mới có [docker-compose.staging.yml](docker-compose.staging.yml) (`api` + `postgres` + `caddy`) cho bản rỗng.
+- **Đóng gói:** Docker Compose 3 container (`web` + `api` + `postgres`) + Caddy chung domain (`/api/*` → `api`, còn lại → `web`). Đợt này mới có [docker-compose.staging.yml](docker-compose.staging.yml) (`api` + `postgres`, bind `127.0.0.1:3001`, proxy ngoài compose) cho bản rỗng.
 - **Kiểm thử:** Unit · Vitest — Integration/API · Vitest + Supertest — E2E · Playwright (cấm tự cài thêm thư viện test ngoài bộ này).
 - **Ràng buộc phần cứng:** mọi image/binary phải hỗ trợ `linux/arm64` (VPS Oracle Cloud 4 Core ARM64 – 24GB RAM).
 
@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong **Chặng A** CI/CD staging — commit `7285ea6` trên `feat/khoi-tao-khung` (fail-fast `src/api/config/env.js`, `pino`, Sentry, `src/api/Dockerfile` non-root, `docker-compose.staging.yml`, `ci.yml`, `deploy-staging.yml`, lint/typecheck, test 42/42 xanh) + nghiệm thu Docker thật (4 lần build `11.78s/0.82s/0.84s/7.27s`, image `385MB`/`86.9MB`, `appuser`); còn `README.md`, `docs/ket-qua-ci-cd-staging.md`, nhật ký Phiên 5 **chưa commit** và `docs/ket-qua-khoi-tao-khung.md` đang `D` chờ chốt.
-- **Việc tiếp theo:** chốt khôi phục hay xoá `docs/ket-qua-khoi-tao-khung.md` rồi `/soat-truoc-khi-day` + commit tài liệu; sau đó **Chặng B** theo [van-hanh.md](docs/van-hanh.md) Mục 3.1 (remote GitHub, Secrets, `.env` VPS ARM64, Sentry DSN, rollback thử) → Giai đoạn 5 `UC-01`.
-- **Lưu ý nóng:** `git remote -v` trống; `npm test` phải chạy **ngoài sandbox**; `npm audit` còn 6 lỗ hổng có sẵn (nâng major) nên `ci.yml` để `continue-on-error`; `HEALTHCHECK` phải dùng `node -e fetch` (alpine không có `curl`) và build `linux/arm64` chỉ ở `deploy-staging.yml` (cần QEMU); **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**.
+- **Đang dừng ở đâu:** Đã điều chỉnh cấu hình staging khớp VPS ARM64 thật trên `feat/khoi-tao-khung` (nền `ad6fbee`): bỏ `caddy` & xoá `Caddyfile.staging`, `api` bind `127.0.0.1:3001`, mạng `staging_internal`, `deploy-staging.yml` dùng Tailscale OAuth + health check 2 tầng, cập nhật `van-hanh.md` v0.3 & `ket-qua-ci-cd-staging.md` + nhật ký Phiên 6 — **chưa commit**; `npm test` 42/42 xanh.
+- **Việc tiếp theo:** chốt giữ cục bộ hay commit `docs/vps-staging-survey-2026-12-17.md`, commit mốc xanh đợt điều chỉnh staging + Phiên 6; sau đó chạy **Chặng B** theo [van-hanh.md](docs/van-hanh.md) Mục 3.1 (GitHub remote, Tailscale ACL/OAuth, 7 Secrets, `/srv/nhungcogai-staging`, Traefik/1Panel, Sentry, rollback) → GĐ 5 `UC-01`.
+- **Lưu ý nóng:** `git remote -v` trống; `npm test`, `docker compose config`, ghi `.git` phải chạy **ngoài sandbox**; `vps-staging-survey-2026-12-17.md` chứa topology VPS thật (cân nhắc không đẩy Git); `npm audit` còn 6 lỗ hổng major; `HEALTHCHECK` alpine dùng `node -e fetch`; **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**.

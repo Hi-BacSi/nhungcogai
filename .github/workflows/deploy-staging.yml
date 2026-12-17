@@ -2,6 +2,9 @@ name: Deploy staging
 
 # Triển khai bản rỗng (walking skeleton) lên VPS staging khi merge vào `main`,
 # hoặc chạy tay từ tab Actions. Build image linux/arm64 (VPS Oracle Cloud ARM64).
+#
+# Đường vào VPS: cổng 22 bị `iptables` chặn từ Internet, nên runner kết nối
+# Tailscale trước rồi SSH tới Tailscale IP (`ts-input`).
 on:
   push:
     branches: [main]
@@ -17,7 +20,7 @@ concurrency:
 
 env:
   IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/nhungcogai-api
-  APP_DIR: ${{ secrets.STAGING_APP_DIR }}
+  # Đường dẫn thư mục app trên VPS lấy trực tiếp từ secrets.STAGING_APP_DIR bên dưới.
 
 jobs:
   build-and-push:
@@ -56,20 +59,33 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
   deploy:
-    name: SSH → docker compose up
+    name: Tailscale + SSH → docker compose up
     needs: build-and-push
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
+      # VPS chặn cổng 22 từ Internet (iptables) — chỉ vào được qua Tailscale.
+      # OAuth client gắn `tag:ci-deploy` là ephemeral: node tự dọn sau khi job xong
+      # (khác auth key tĩnh phải thu hồi tay sau 90 ngày).
+      - name: Kết nối Tailscale (ephemeral)
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci-deploy
+          ping: ${{ secrets.STAGING_HOST }}
+
       - name: Triển khai lên VPS staging
         uses: appleboy/ssh-action@v1.2.0
         env:
           IMAGE_TAG: ${{ github.sha }}
           REPO_OWNER: ${{ github.repository_owner }}
         with:
+          # STAGING_HOST là Tailscale IP (100.x.y.z) của VPS, KHÔNG phải IP công cộng.
           host: ${{ secrets.STAGING_HOST }}
           username: ${{ secrets.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
+          command_timeout: 10m
           script_stop: true
           envs: IMAGE_TAG,REPO_OWNER
           script: |
@@ -90,15 +106,31 @@ jobs:
             docker pull "ghcr.io/$REPO_OWNER/nhungcogai-api:$IMAGE_TAG"
             IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml up -d api
 
-            # 3) Kiểm tra sức khỏe: thất bại thì in lệnh quay lui và dừng job.
-            sleep 6
-            if curl -fsS "https://${{ secrets.STAGING_DOMAIN }}/api/health" > /tmp/health.json; then
-              echo "$IMAGE_TAG" > .current_image_tag
-              echo "Deploy OK: $IMAGE_TAG"
-              cat /tmp/health.json
-            else
-              echo "HEALTH CHECK THẤT BẠI cho tag $IMAGE_TAG"
+            print_rollback() {
               echo "Quay lui bằng lệnh:"
               echo "  cd $PWD && IMAGE_TAG=${PREVIOUS_TAG:-staging-latest} docker compose -f docker-compose.staging.yml up -d api"
+            }
+
+            # 3) Kiểm tra sức khỏe TẦNG 1 — container API sống chưa?
+            #    (gọi qua loopback vì compose bind 127.0.0.1:3001)
+            if ! curl -fsS --retry 5 --retry-delay 2 --retry-connrefused \
+                 "http://127.0.0.1:3001/api/health" > /tmp/health-local.json; then
+              echo "HEALTH CHECK TẦNG 1 (127.0.0.1:3001) THẤT BẠI cho tag $IMAGE_TAG"
+              echo "→ Container API chưa lên hoặc crash; xem: docker compose -f docker-compose.staging.yml logs --tail 50 api"
+              print_rollback
               exit 1
             fi
+            echo "Tầng 1 OK: $(cat /tmp/health-local.json)"
+
+            # 4) Kiểm tra sức khỏe TẦNG 2 — trọn tuyến Traefik → OpenResty → api?
+            if ! curl -fsS --retry 5 --retry-delay 2 --retry-connrefused \
+                 "https://${{ secrets.STAGING_DOMAIN }}/api/health" > /tmp/health-public.json; then
+              echo "HEALTH CHECK TẦNG 2 (https://${{ secrets.STAGING_DOMAIN }}/api/health) THẤT BẠI"
+              echo "→ Container API sống nhưng tuyến Traefik/1Panel OpenResty lỗi (router/upstream/header)."
+              print_rollback
+              exit 1
+            fi
+
+            echo "$IMAGE_TAG" > .current_image_tag
+            echo "Deploy OK: $IMAGE_TAG"
+            cat /tmp/health-public.json

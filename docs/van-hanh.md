@@ -5,9 +5,9 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 0.2 |
+| **Phiên bản** | 0.3 |
 | **Cập nhật lần cuối** | 2026-12-17 |
-| **Phạm vi đợt này** | Bản rỗng (walking skeleton): `src/api` + `GET /api/health` lên **staging** qua CI/CD |
+| **Phạm vi đợt này** | Bản rỗng (walking skeleton): `src/api` + `GET /api/health` lên **staging** qua CI/CD. Compose chỉ có `api` + `postgres`; reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → `127.0.0.1:3001`) |
 
 ## 1. Môi trường
 
@@ -53,14 +53,18 @@ npm run dev:api               # API :3001 + /docs
 #   merge vào `main` (hoặc Actions → Deploy staging → Run workflow)
 #   .github/workflows/deploy-staging.yml:
 #     docker build --platform linux/arm64 → GHCR (ghcr.io/<owner>/nhungcogai-api:<git-sha>)
-#     → SSH VPS → lưu PREVIOUS_TAG → docker compose -f docker-compose.staging.yml up -d api
-#     → curl -f https://<staging-domain>/api/health
+#     → runner vào Tailscale (tag:ci-deploy) → SSH qua Tailscale IP → lưu PREVIOUS_TAG
+#     → docker compose -f docker-compose.staging.yml up -d api
+#     → health check 2 tầng:
+#         1) http://127.0.0.1:3001/api/health        (container sống?)
+#         2) https://<staging-domain>/api/health     (trọn tuyến Traefik → OpenResty?)
 
-# Staging — chạy tay trên VPS
-cd ~/nhungcogai-final
+# Staging — chạy tay trên VPS (cổng 22 bị iptables chặn, chỉ vào qua Tailscale SSH)
+cd /srv/nhungcogai-staging
 docker pull ghcr.io/<owner>/nhungcogai-api:<git-sha>
 IMAGE_TAG=<git-sha> docker compose -f docker-compose.staging.yml up -d api
-curl -fsS https://<staging-domain>/api/health
+curl -fsS http://127.0.0.1:3001/api/health        # container sống?
+curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
 ```
 
 **Thứ tự an toàn:** sao lưu → migration → triển khai → kiểm tra → nếu lỗi thì quay lui (Mục 7).
@@ -72,28 +76,80 @@ curl -fsS https://<staging-domain>/api/health
    git remote add origin git@github.com:<owner>/<repo>.git
    git push -u origin main
    ```
-   Bật Branch Protection cho `main` (bắt buộc PR + status check `CI`), tắt force push & delete.
-2. **GitHub Secrets** (Settings → Secrets and variables → Actions):
-   `STAGING_HOST`, `STAGING_USER`, `STAGING_SSH_KEY` (khóa riêng dạng PEM),
-   `STAGING_DOMAIN`, `STAGING_APP_DIR` (ví dụ `/home/ubuntu/nhungcogai-final`).
-3. **VPS Oracle Cloud ARM64**
-   - Cài Docker Engine + Docker Compose plugin.
-   - `git clone` repo vào `STAGING_APP_DIR`; `git pull` mỗi lần deploy.
-   - Tạo `.env` trên máy chủ (quyền `600`), điền: `POSTGRES_DB`, `POSTGRES_USER`,
-     `POSTGRES_PASSWORD`, `DATABASE_URL` (host = `postgres`), `JWT_SECRET` (≥ 32 ký tự,
-     `openssl rand -hex 32`), `SENTRY_DSN`, `SENTRY_ENVIRONMENT=staging`, `SENTRY_RELEASE`,
-     `STAGING_DEBUG_TOKEN` (`openssl rand -hex 24`), `STAGING_DOMAIN`.
-   - Mở cổng 80/443; trỏ DNS `STAGING_DOMAIN` về IP VPS (Caddy tự xin TLS).
-4. **Sentry**: tạo project Node.js → copy DSN vào `.env` của VPS (không vào repo).
+   Bật Branch Protection cho `main`: bắt buộc PR + status check `CI`, `Required approvals = 0`
+   (dự án 1 người), tắt force push & delete.
+
+2. **Tailscale — ACL + OAuth client cho CI**
+   - Admin console → **Access controls**: khai báo `tagOwners` cho `tag:ci-deploy`
+     (ví dụ `"tag:ci-deploy": ["autogroup:admin"]`) và tag của VPS.
+   - ACL **chỉ** cho `tag:ci-deploy` đi tới VPS ở cổng `22`, không mở cổng khác:
+     ```json
+     { "action": "accept", "src": ["tag:ci-deploy"], "dst": ["tag:staging-vps:22"] }
+     ```
+   - Settings → **OAuth clients** → tạo client scope **Devices: Core: Write**, gắn
+     `tag:ci-deploy`. Node CI là **ephemeral**: tự dọn sau khi job xong (khác auth key tĩnh
+     phải thu hồi tay sau 90 ngày).
+
+3. **GitHub Secrets** (Settings → Secrets and variables → Actions) — **7 secret**:
+
+   | Secret | Giá trị |
+   |---|---|
+   | `STAGING_HOST` | **Tailscale IP** của VPS (`100.x.y.z`) — **không** phải IP công cộng |
+   | `STAGING_USER` | `ubuntu` |
+   | `STAGING_SSH_KEY` | khóa riêng dạng PEM |
+   | `STAGING_DOMAIN` | tên miền staging (dùng cho health check tầng 2) |
+   | `STAGING_APP_DIR` | `/srv/nhungcogai-staging` |
+   | `TS_OAUTH_CLIENT_ID` | OAuth client ID ở bước 2 |
+   | `TS_OAUTH_SECRET` | OAuth client secret ở bước 2 |
+
+4. **VPS Oracle Cloud ARM64** (Ubuntu 24.04, `aarch64`, 4 vCPU · `15Gi` RAM trống · `44G` đĩa)
+
+   ```bash
+   sudo mkdir -p /srv/nhungcogai-staging && sudo chown ubuntu:docker /srv/nhungcogai-staging
+   git clone <repo> /srv/nhungcogai-staging && cd /srv/nhungcogai-staging
+   docker login ghcr.io          # chỉ khi package GHCR là private
+   chmod 600 .env                # tạo .env rồi điền các biến liệt kê dưới đây
+   docker compose -f docker-compose.staging.yml up -d
+   ```
+
+   - `.env` trên máy chủ (quyền `600`) gồm: `POSTGRES_DB`, `POSTGRES_USER`,
+     `POSTGRES_PASSWORD`, `DATABASE_URL` (host = `postgres`), `JWT_SECRET`
+     (`openssl rand -hex 32`, ≥ 32 ký tự), `SENTRY_DSN`, `SENTRY_ENVIRONMENT=staging`,
+     `SENTRY_RELEASE`, `STAGING_DEBUG_TOKEN` (`openssl rand -hex 24`).
+     **Không cần** `STAGING_DOMAIN` trong `.env` (chỉ dùng ở GitHub Secrets và proxy).
+   - **Tường lửa:** VPS dùng `iptables` + `netfilter-persistent` (+ `fail2ban`), **không cài
+     `ufw`** (sẽ xung đột). `INPUT` mặc định `REJECT`; **không mở** `22`, `3001`, `5432` ra
+     Internet — `22` chỉ vào qua `ts-input`, `3001` bind loopback, `5432` chỉ trong network
+     `staging_internal`.
+   - Kiểm chứng cô lập:
+     ```bash
+     ss -tlnp | grep -E ':(3001|5432)'
+     # Kỳ vọng: chỉ có tcp 127.0.0.1:3001 (docker-proxy); KHÔNG có dòng 5432
+     ```
+
+5. **Reverse proxy: `traefik` v3.6 → 1Panel OpenResty `:8088` → `127.0.0.1:3001`**
+   - Trỏ bản ghi DNS `<STAGING_DOMAIN>` về IP công cộng của VPS.
+   - **Traefik** (`traefik:v3.6`, network `openclaw`): thêm router HTTPS cho `<STAGING_DOMAIN>`
+     chuyển tiếp về `1panel-traefik-bridge` → `1Panel-openresty-4Rof:8088` (cùng mô hình đang
+     chạy cho `scnc-app`). Không đụng router của site khác.
+   - **1Panel OpenResty** (host network, cổng `8088`): panel → Websites → tạo site Reverse proxy
+     cho `<STAGING_DOMAIN>`, upstream `http://127.0.0.1:3001`, bật TLS.
+     Giữ đủ header: `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`, `Set-Cookie`,
+     `X-Trace-Id`, `X-Debug-Token`.
+     **Không đổi tên cookie** `ncg_access` / `ncg_refresh` (ADR 002 phụ thuộc `Path`).
+
+6. **Sentry**: tạo project Node.js → copy DSN vào `.env` của VPS (không vào repo).
 
 ## 4. Kiểm tra sức khoẻ
 
 | Hạng mục | Cách kiểm tra | Ngưỡng cảnh báo |
 |---|---|---|
-| Ứng dụng sống | `GET /api/health` trả `200` + `{ status: "ok" }` | Mất 2 lần liên tiếp |
+| Ứng dụng sống (nội bộ) | `curl -fsS http://127.0.0.1:3001/api/health` trên VPS → `200` + `{ status: "ok" }` | Mất 2 lần liên tiếp |
+| Ứng dụng sống (qua proxy) | `curl -fsS https://<staging-domain>/api/health` → `200`; đối chiếu header `X-Trace-Id` với log container | Lệch traceId hoặc `502/503` |
 | Cơ sở dữ liệu | `GET /api/health?check_db=true` trả `200` (`database: "up"`) hoặc truy vấn `SELECT 1` | Lỗi kết nối |
 | Tài liệu API | `GET /docs` trả `200 text/html` | Không mở được |
 | Docker health | `docker ps` cột `STATUS` ghi `(healthy)` | Rơi về `unhealthy` |
+| Cổng không lộ | `ss -tlnp \| grep -E ':(3001\|5432)'` trên VPS | Có `0.0.0.0:3001` hoặc bất kỳ dòng `5432` |
 | Dung lượng đĩa | `df -h` | < 15% trống |
 | Thời gian phản hồi | log JSON `durationMs` | p95 > 300 ms |
 
@@ -112,7 +168,10 @@ curl -fsS https://<staging-domain>/api/health
 
 - **Log có cấu trúc (JSON)** bằng `pino` — mỗi dòng một JSON, gồm `traceId`, `method`, `path`,
   `statusCode`, `durationMs`. Xem bằng `docker compose -f docker-compose.staging.yml logs -f api`.
-- **Log xoay vòng**: mọi service đặt `max-size: "10m"`, `max-file: "3"` (tối đa ~30 MB/service).
+- **Log xoay vòng**: `api` và `postgres` đặt `max-size: "10m"`, `max-file: "3"` (tối đa ~30 MB
+  mỗi service).
+- **Log TLS / truy cập của proxy** nằm ở **Traefik** và **1Panel OpenResty**, **không** trong
+  compose — tra ở panel 1Panel (Websites → Logs) hoặc `docker logs traefik`.
 - **Che dữ liệu nhạy cảm**: `redact` tự thay cookie, header `Authorization`, `password`, `token`,
   `secret` bằng `[REDACTED]`. Không log dữ liệu cá nhân, mật khẩu, token.
 - **Sentry**: chỉ bật khi có `SENTRY_DSN`; mọi lỗi `5xx` gửi kèm `traceId`, `environment`,
@@ -133,6 +192,7 @@ curl -fsS https://<staging-domain>/api/health
 | Triệu chứng | Nguyên nhân thường gặp | Việc cần làm |
 |---|---|---|
 | Ứng dụng không lên | Thiếu biến môi trường | Xem log: dòng `- <TÊN_BIẾN>: ...` chỉ đúng biến thiếu rồi đối chiếu `.env.example` |
+| `127.0.0.1:3001` xanh nhưng `https://…` đỏ | Router Traefik hoặc upstream OpenResty sai | Kiểm 1Panel → site Reverse proxy (upstream `127.0.0.1:3001`) và router Traefik cho domain |
 | 502/503 | Ứng dụng chết hoặc quá tải | Xem log, khởi động lại |
 | Dữ liệu sai | Migration lỗi / bug nghiệp vụ | **Dừng lại**, không tự sửa dữ liệu thật, báo người phụ trách |
 | Chậm bất thường | Truy vấn nặng | Xem [database/truy-van.md](database/truy-van.md) |
@@ -142,7 +202,7 @@ curl -fsS https://<staging-domain>/api/health
 Mỗi image được gắn tag **git-sha**, nên quay lui chỉ là bật lại tag cũ:
 
 ```bash
-cd <STAGING_APP_DIR>
+cd /srv/nhungcogai-staging
 
 # 1) Xem tag đang chạy và tag trước đó
 cat .current_image_tag .previous_image_tag
@@ -152,13 +212,15 @@ PREVIOUS="$(cat .previous_image_tag)"
 docker pull ghcr.io/<owner>/nhungcogai-api:$PREVIOUS
 IMAGE_TAG="$PREVIOUS" docker compose -f docker-compose.staging.yml up -d api
 
-# 3) Kiểm chứng đã lùi đúng
+# 3) Kiểm chứng đã lùi đúng — cả 2 tầng
+curl -fsS http://127.0.0.1:3001/api/health
 curl -fsS https://<staging-domain>/api/health
 echo "$PREVIOUS" > .current_image_tag
 ```
 
 - Rollback **không** đụng CSDL: `docker compose ... up -d api` chỉ thay container API,
   volume `postgres_staging_data` giữ nguyên.
+- Rollback **không** đụng proxy: router Traefik và site OpenResty giữ nguyên, chỉ đổi image.
 - Chỉ quay lui migration **khi có kế hoạch đã viết và bản sao lưu mới nhất**.
 - **Thực hành rollback 1 lần trên staging** (làm ngay khi Chặng B sẵn sàng):
   deploy `v1` → `curl /api/health` xanh → deploy `v2` → chạy 3 lệnh trên về `v1` →
