@@ -71,10 +71,13 @@ jobs:
       - name: Cài thư viện (npm ci)
         run: npm ci
 
+      # Repo thuộc Organization nên không dùng gitleaks/gitleaks-action@v2 (đòi GITLEAKS_LICENSE).
+      # Chạy trực tiếp binary Gitleaks CLI (MIT, miễn phí) để quét toàn bộ lịch sử commit.
       - name: Quét bí mật (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.0/gitleaks_8.24.0_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source=. --redact --verbose
 
       # Hiện còn 6 lỗ hổng có sẵn (vitest/tinypool, next/postcss, zod) — bản sửa đều là
       # nâng MAJOR, ngoài phạm vi Chặng A. Bước này báo cảnh báo trên PR, không chặn nhầm;
