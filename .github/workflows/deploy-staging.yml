@@ -1,0 +1,104 @@
+name: Deploy staging
+
+# Triển khai bản rỗng (walking skeleton) lên VPS staging khi merge vào `main`,
+# hoặc chạy tay từ tab Actions. Build image linux/arm64 (VPS Oracle Cloud ARM64).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/nhungcogai-api
+  APP_DIR: ${{ secrets.STAGING_APP_DIR }}
+
+jobs:
+  build-and-push:
+    name: Build linux/arm64 → GHCR
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: QEMU (để build linux/arm64 trên runner x86_64)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Đăng nhập GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:staging-latest
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+  deploy:
+    name: SSH → docker compose up
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Triển khai lên VPS staging
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script_stop: true
+          envs: IMAGE_TAG,REPO_OWNER
+          script: |
+            set -eu
+            cd "${{ secrets.STAGING_APP_DIR }}"
+
+            # 1) Ghi nhận tag đang chạy để có đường lùi.
+            PREVIOUS_TAG="$(cat .previous_image_tag 2>/dev/null || echo "")"
+            CURRENT_TAG="$(cat .current_image_tag 2>/dev/null || echo "")"
+            if [ -n "$CURRENT_TAG" ]; then
+              echo "$CURRENT_TAG" > .previous_image_tag
+              PREVIOUS_TAG="$CURRENT_TAG"
+            fi
+            echo "Tag trước đó: ${PREVIOUS_TAG:-<không có>}"
+
+            # 2) Kéo image mới rồi bật lại đúng container API.
+            export GITHUB_REPOSITORY_OWNER="$REPO_OWNER"
+            docker pull "ghcr.io/$REPO_OWNER/nhungcogai-api:$IMAGE_TAG"
+            IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml up -d api
+
+            # 3) Kiểm tra sức khỏe: thất bại thì in lệnh quay lui và dừng job.
+            sleep 6
+            if curl -fsS "https://${{ secrets.STAGING_DOMAIN }}/api/health" > /tmp/health.json; then
+              echo "$IMAGE_TAG" > .current_image_tag
+              echo "Deploy OK: $IMAGE_TAG"
+              cat /tmp/health.json
+            else
+              echo "HEALTH CHECK THẤT BẠI cho tag $IMAGE_TAG"
+              echo "Quay lui bằng lệnh:"
+              echo "  cd $PWD && IMAGE_TAG=${PREVIOUS_TAG:-staging-latest} docker compose -f docker-compose.staging.yml up -d api"
+              exit 1
+            fi

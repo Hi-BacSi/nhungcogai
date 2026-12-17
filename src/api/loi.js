@@ -6,9 +6,14 @@
  *  - Tệp này (tầng xử lý lỗi chung) là nơi DUY NHẤT dịch mã lỗi nghiệp vụ
  *    thành mã trạng thái HTTP + khuôn phẳng `{ code, message, details }`.
  *
+ * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
+ *
  * Nguồn sự thật: docs/bang-ma-loi.md v1.2 — 30 mã (AUTH 6 · VAL 6 · BIZ 13 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
+
+import { logger } from "./config/logger.js";
+import { captureApiException } from "./config/sentry.js";
 
 /**
  * Bảng mã lỗi: code -> { httpStatus, message }.
@@ -288,9 +293,10 @@ export function errorHandler(err, req, res, _next) {
     path: req?.originalUrl,
   };
   if (httpStatus >= 500) {
-    console.error("[loi] Lỗi máy chủ", { ...logPayload, stack: err?.stack, meta: err?.meta });
+    logger.error({ ...logPayload, stack: err?.stack, meta: err?.meta }, "Lỗi máy chủ");
+    captureApiException(err, logPayload);
   } else {
-    console.warn("[loi] Yêu cầu bị từ chối", logPayload);
+    logger.warn(logPayload, "Yêu cầu bị từ chối");
   }
 
   if (traceId && !res.headersSent) {

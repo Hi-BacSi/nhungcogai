@@ -4,41 +4,41 @@
 - **Những Cô Gái**: hệ thống quản lý vận hành đa sản phẩm sữa chua nếp cẩm cho 2 chi nhánh độc lập (Sài Gòn & Bảo Lộc) — sản xuất/nhập lô, tồn kho FEFO, đơn hàng & bán tại quầy, giao hàng thu tiền, báo cáo lãi lỗ — phục vụ đội ngũ vận hành nội bộ (5 vai trò) và 5 founder.
 
 ## 1. Stack và phiên bản
-- **Đã chốt theo [ADR 001](docs/adr/001-chon-cong-nghe.md) & [ADR 002](docs/adr/002-doi-co-che-xac-thuc-jwt.md) — trạng thái `Accepted` (Mức 3: tách Frontend & Backend qua REST API; xác thực JWT qua Cookie `HttpOnly`).**
+- **Đã chốt theo [ADR 001](docs/adr/001-chon-cong-nghe.md) & [ADR 002](docs/adr/002-doi-co-che-xac-thuc-jwt.md) — `Accepted` (Mức 3: tách Frontend & Backend qua REST API; xác thực JWT qua Cookie `HttpOnly`).**
 - **Runtime:** Node.js 22 LTS (image `linux/arm64`).
-- **Backend API:** Express 4.21+ — REST API thuần JSON; nơi duy nhất chứa nghiệp vụ và kiểm tra quyền `AUTH-002`. Tài liệu tự sinh OpenAPI/Swagger tại `/docs`.
+- **Backend API:** Express 4.21+ — REST API thuần JSON; nơi duy nhất chứa nghiệp vụ và kiểm tra quyền `AUTH-002`. Tài liệu tự sinh OpenAPI/Swagger tại `/docs`. Log JSON bằng `pino`, lỗi 5xx gửi Sentry (`@sentry/node`), kiểm tra biến môi trường fail-fast khi khởi động.
 - **Frontend:** Next.js 15 (App Router, React 19, Tailwind CSS) — SSR/ISR + SPA.
 - **Cơ sở dữ liệu:** PostgreSQL 16 (`postgres:16-alpine`, `linux/arm64`). Số tiền lưu `INTEGER` VND.
-- **Đóng gói:** Docker Compose 3 container (`web` + `api` + `postgres`) + Caddy/Nginx reverse proxy chung domain (`/api/*` → `api`, còn lại → `web`).
+- **Đóng gói:** Docker Compose 3 container (`web` + `api` + `postgres`) + Caddy chung domain (`/api/*` → `api`, còn lại → `web`). Đợt này mới có [docker-compose.staging.yml](docker-compose.staging.yml) (`api` + `postgres` + `caddy`) cho bản rỗng.
 - **Kiểm thử:** Unit · Vitest — Integration/API · Vitest + Supertest — E2E · Playwright (cấm tự cài thêm thư viện test ngoài bộ này).
 - **Ràng buộc phần cứng:** mọi image/binary phải hỗ trợ `linux/arm64` (VPS Oracle Cloud 4 Core ARM64 – 24GB RAM).
 
 ## 2. Cấu trúc thư mục
-- `.agents/` — rules, workflows, skills cho Google Antigravity.
-- `docs/` — bộ nhớ dài hạn: PRD, use case, kiến trúc, ADR, DB, nhật ký.
-- `src/` — `src/api/` (`routes/`, `services/`, `repositories/`, `middlewares/`, `db/migrations/`, `docs/`, `loi.js`, `app.js`, `index.js`), `src/web/` (`app/`, `api/`, `components/`, `hooks/`, `lib/`). *(Chưa có `docker-compose.yml`.)*
-- `tests/` — `unit/`, `integration/`, `e2e/`. `data/` — dữ liệu cục bộ khi dev (volume PostgreSQL). `seed/` — dữ liệu mẫu. `scripts/` — script tiện ích.
+- `.agents/` — rules/workflows/skills · `.github/workflows/` — `ci.yml`, `deploy-staging.yml` · `docs/` — bộ nhớ dài hạn (PRD, use case, kiến trúc, ADR, DB, nhật ký, vận hành).
+- `src/` — `src/api/` (`routes/`, `services/`, `repositories/`, `middlewares/`, `config/`, `db/migrations/`, `docs/`, `loi.js`, `app.js`, `index.js`, `Dockerfile`), `src/web/` (`app/`, `api/`, `components/`, `hooks/`, `lib/`).
+- `tests/` — `unit/`, `integration/`, `e2e/`. `data/` — dữ liệu cục bộ khi dev. `seed/` — dữ liệu mẫu. `scripts/` — script tiện ích.
 
 ## 3. Các lệnh thường dùng
 | Việc | Lệnh |
 |---|---|
 | Cài đặt | `npm install` |
 | Chạy dev | `npm run dev:api` (API :3001 + `/docs`) · `npm run dev:web` (Web :3000) |
+| Kiểm tra | Lint `npm run lint` · Kiểu `npm run typecheck` |
 | Test | Nhanh (Unit+Int): `npm test` · Chậm (E2E): `npm run test:e2e` · Tất cả: `npm run test:all` |
 | Build | `npm run build` |
 
 ## 4. Quy tắc bắt buộc khi code
-- Đọc trước khi sửa: `docs/PRD.md`, `docs/usecase/use-case.md`, `docs/kien-truc.md`, `docs/api.md`, `docs/phan-quyen.md`, `docs/bang-ma-loi.md`, `docs/man-hinh.md`, `docs/quy-uoc-giao-dien.md`, `docs/database/so-do.md`, mọi ADR `Accepted`.
+- Đọc trước khi sửa: `docs/PRD.md`, `docs/usecase/use-case.md`, `docs/kien-truc.md`, `docs/api.md`, `docs/phan-quyen.md`, `docs/bang-ma-loi.md`, `docs/man-hinh.md`, `docs/quy-uoc-giao-dien.md`, `docs/database/so-do.md`, `docs/van-hanh.md`, mọi ADR `Accepted`.
 - Đặt tên DB tiếng Anh `snake_case`, không bắt đầu bằng số, không trùng từ khóa SQL: bảng số nhiều (`orders`), PK `id`, FK `<bảng_số_ít>_id`, cột mốc thời gian đuôi `_at`, cột đúng/sai `is_`/`has_`, ràng buộc `pk_`/`fk_`/`uq_`/`ck_`, chỉ mục `idx_`.
-- Cấm tự ý đổi cơ sở dữ liệu trái với ADR; mọi thay đổi phải có ADR mới.
-- Cấm sửa đè ADR cũ — chỉ tạo ADR mới để thay thế.
-- Mọi kiểm tra phân quyền (`AUTH-002`) và mọi giao dịch tồn kho (FEFO) chỉ được đặt trong `src/api` + PostgreSQL; frontend không truy cập CSDL trực tiếp.
+- Cấm tự ý đổi cơ sở dữ liệu trái với ADR (phải có ADR mới, cấm sửa đè ADR cũ); mọi kiểm tra `AUTH-002` và giao dịch tồn kho (FEFO) chỉ đặt trong `src/api` + PostgreSQL, frontend không truy cập CSDL.
 - Ranh giới 3 lớp: `routes/` chỉ validate DTO + gọi service; `services/` ném `AppError` (không biết HTTP); `repositories/` chỉ đọc/ghi CSDL. Chỉ `loi.js` dịch mã lỗi sang HTTP.
+- Biến môi trường: tên `CHỮ_HOA_GẠCH_DƯỚI`, gom theo tiền tố (`APP_`, `DATABASE_`, `JWT_`, `LOG_`, `SENTRY_`, `STAGING_`); mọi biến mới phải có trong `.env.example` (**chỉ tên, không giá trị thật**).
 
 ## 5. Điều cấm
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật; cấm tự cài thêm thư viện test lạ (Jest/Mocha/Cypress...).
+- Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong Bước 4.2 (khung `src/api` 3 lớp + OpenAPI `/docs`, `src/web` App Router, `npm test` 21/21 xanh) và chốt [ADR 002](docs/adr/002-doi-co-che-xac-thuc-jwt.md) — đổi xác thực sang JWT qua Cookie `HttpOnly` (Access `15m` `ncg_access` + Refresh Token hash trong `user_sessions`, cookie `ncg_refresh`), đã đồng bộ tài liệu + `.env.example` + OpenAPI; **chưa commit**.
-- **Việc tiếp theo:** chạy `/soat-truoc-khi-day` commit mốc xanh đợt JWT (`ADR 002`), rồi Giai đoạn 5 Đợt 1 — `UC-01` (cài thư viện JWT, `middlewares/authn.js` đọc `ncg_access` + `POST /api/auth/refresh`, migration `users`/`user_branch_roles`/`user_sessions`, phân quyền 2 trục `AUTH-002`) → `UC-02`.
-- **Lưu ý nóng:** `git remote -v` trống (chưa bật Branch Protection); `npm test` phải chạy **ngoài sandbox** (tránh `EPERM 127.0.0.1`); `JWT_SECRET` ≥ 32 ký tự và riêng từng môi trường; thiếu `--color-surface`/`--color-warning`/`--color-info`; [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay & `seed/` trống; **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**.
+- **Đang dừng ở đâu:** xong **Chặng A** của [ke-hoach-ci-cd-staging.md](docs/ke-hoach-ci-cd-staging.md) — fail-fast `src/api/config/env.js`, log JSON `pino`, Sentry, `src/api/Dockerfile` multi-stage non-root, `docker-compose.staging.yml`, `ci.yml`, `deploy-staging.yml`, lint/typecheck, test 42/42 xanh; cùng `ADR 002` + [van-hanh.md](docs/van-hanh.md) v0.2 — **tất cả chưa commit**.
+- **Việc tiếp theo:** chạy `/soat-truoc-khi-day` để commit mốc xanh (JWT `ADR 002` + Chặng A), rồi **Chặng B** theo [van-hanh.md](docs/van-hanh.md) Mục 3.1 (gắn remote GitHub, GitHub Secrets, `.env` trên VPS, Sentry DSN), sau đó Giai đoạn 5 Đợt 1 — `UC-01`.
+- **Lưu ý nóng:** `git remote -v` trống; `npm test` phải chạy **ngoài sandbox** (tránh `EPERM 127.0.0.1`); `npm audit` còn 6 lỗ hổng có sẵn cần nâng major; thiếu `--color-surface`/`--color-warning`/`--color-info`; `seed/` trống; **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**.

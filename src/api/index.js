@@ -1,30 +1,46 @@
 import "dotenv/config";
 
+import { loadEnvOrExit } from "./config/env.js";
+import { logger } from "./config/logger.js";
+import { initSentry, flushSentry } from "./config/sentry.js";
 import { createApp } from "./app.js";
 import { closePool } from "./db/pool.js";
 
 /**
  * Điểm khởi động máy chủ API (Express 4.21).
- * Cổng mặc định 3001 để không đụng Next.js (3000) — đổi bằng biến `PORT`.
+ *
+ * Thứ tự bắt buộc:
+ *  1. Kiểm tra biến môi trường (fail-fast) — thiếu `DATABASE_URL`/`JWT_SECRET` thì
+ *     in rõ TÊN biến thiếu rồi thoát mã 1, không chạy nửa vời.
+ *  2. Bật Sentry (nếu có `SENTRY_DSN`).
+ *  3. Tạo app rồi mở cổng.
  */
 
-const port = Number(process.env.PORT ?? 3001);
-const app = createApp();
+const env = loadEnvOrExit();
+initSentry(env);
 
-const server = app.listen(port, () => {
-  const base = `http://localhost:${port}`;
-  console.log("─────────────────────────────────────────────");
-  console.log("Những Cô Gái — API đang chạy");
-  console.log(`  Kiểm tra sống : ${base}/api/health`);
-  console.log(`  Tài liệu API  : ${base}/docs`);
-  console.log(`  OpenAPI JSON  : ${base}/docs.json`);
-  console.log("─────────────────────────────────────────────");
+const app = createApp({ appEnv: env.APP_ENV, stagingDebugToken: env.STAGING_DEBUG_TOKEN });
+
+const server = app.listen(env.PORT, () => {
+  const base = `http://localhost:${env.PORT}`;
+  logger.info(
+    {
+      port: env.PORT,
+      appEnv: env.APP_ENV,
+      nodeEnv: env.NODE_ENV,
+      healthUrl: `${base}/api/health`,
+      docsUrl: `${base}/docs`,
+      openApiUrl: `${base}/docs.json`,
+    },
+    "Những Cô Gái — API đang chạy",
+  );
 });
 
-// Tắt êm: đóng server rồi đóng pool PostgreSQL.
+// Tắt êm: đóng server, gửi nốt sự kiện Sentry rồi đóng pool PostgreSQL.
 async function shutdown(signal) {
-  console.log(`\n[api] Nhận ${signal}, đang tắt máy chủ…`);
+  logger.info({ signal }, "Nhận tín hiệu tắt, đang dừng máy chủ");
   server.close(async () => {
+    await flushSentry();
     await closePool();
     process.exit(0);
   });

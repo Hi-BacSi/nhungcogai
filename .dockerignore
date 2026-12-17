@@ -46,3 +46,11 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# --- Bổ sung khi dựng Dockerfile sản xuất (Chặng A) ---
+seed/
+*.dump
+*.sql.gz
+src/web/next-env.d.ts
+vitest.config.mjs
+playwright.config.mjs

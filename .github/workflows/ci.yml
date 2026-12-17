@@ -1,0 +1,84 @@
+name: CI
+
+# Chạy trên mỗi Pull Request vào `main` và mỗi lần push lên `main`.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Quyền tối thiểu: chỉ đọc mã nguồn (gitleaks cần đọc lịch sử commit của PR).
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint · Typecheck · Test · Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cài Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Cài thư viện (npm ci)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Kiểm tra kiểu
+        run: npm run typecheck
+
+      - name: Unit + Integration test (Vitest + Supertest)
+        run: npm test
+
+      - name: Build (Next.js 15)
+        run: npm run build
+
+      # Build kiểm tra Dockerfile ở kiến trúc của runner (CI không cài QEMU).
+      # Build linux/arm64 thật nằm ở deploy-staging.yml (có setup-qemu).
+      - name: Kiểm tra Dockerfile API
+        run: docker build -f src/api/Dockerfile -t nhungcogai-api:ci .
+
+  security:
+    name: Quét bí mật · Lỗ hổng phụ thuộc
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cài Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Cài thư viện (npm ci)
+        run: npm ci
+
+      - name: Quét bí mật (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Hiện còn 6 lỗ hổng có sẵn (vitest/tinypool, next/postcss, zod) — bản sửa đều là
+      # nâng MAJOR, ngoài phạm vi Chặng A. Bước này báo cảnh báo trên PR, không chặn nhầm;
+      # xử lý dứt điểm ở phiên riêng rồi bỏ continue-on-error.
+      - name: Kiểm tra lỗ hổng phụ thuộc (npm audit)
+        continue-on-error: true
+        run: npm audit --audit-level=high
