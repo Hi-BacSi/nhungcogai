@@ -78,3 +78,29 @@ npm run dev:web    # Web  → http://localhost:3000
 ## 5. Biến môi trường
 
 Xem `.env.example` để biết danh sách biến cần khai báo. Không bao giờ commit `.env`.
+
+---
+
+## 6. Đóng gói Docker (API)
+
+```bash
+# Build image sản xuất (multi-stage, node:22-alpine, chạy bằng appuser)
+docker build -f src/api/Dockerfile -t nhungcogai-api:local .
+
+# Chạy thử (bí mật nạp lúc chạy, KHÔNG nằm trong image)
+docker run --rm -p 3001:3001 --env-file .env nhungcogai-api:local
+```
+
+| Số đo (đo thật ngày 2026-12-17) | Giá trị |
+|---|---|
+| Kích thước image — `docker images` (DISK USAGE) | **385 MB** |
+| Kích thước image — CONTENT SIZE | **86.9 MB** |
+| `docker image inspect` → `Size` | `385474446` bytes |
+| Kiến trúc | `arm64` / `linux` (Apple Silicon; `node:22-alpine` cũng có `amd64`) |
+| User trong image | `appuser` (`uid=100`) · nhóm `appgroup` (`gid=101`) — **không phải `root`** |
+| Build sạch (`--no-cache`) | `11.78s` |
+| Build lại không sửa gì | `0.82s` (toàn bộ tầng `CACHED`) |
+| Sửa 1 dòng mã nguồn `src/api/` | `0.84s` (`npm ci` vẫn `CACHED`) |
+| Thêm 1 thư viện vào `src/api/package.json` | `7.27s` (`npm ci` chạy lại) |
+
+> Chi tiết cơ chế build cache và bằng chứng: [docs/ket-qua-ci-cd-staging.md](docs/ket-qua-ci-cd-staging.md) Mục 1 và Mục 4.

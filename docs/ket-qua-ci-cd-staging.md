@@ -26,7 +26,11 @@
 | 6 | `npm run build` | `✓ Compiled successfully in 937ms` · `✓ Generating static pages (4/4)` | ✅ |
 | 7 | `wc -l AGENTS.md` | `44` (< 45) | ✅ |
 | 8 | Parse YAML 3 tệp hạ tầng | `docker-compose.staging.yml OK -> x-logging, x-restart, services, volumes` · `ci.yml OK -> name, on, permissions, concurrency, jobs` · `deploy-staging.yml OK -> name, on, permissions, concurrency, env, jobs` | ✅ |
-| 9 | `docker info` (cục bộ) | `Cannot connect to the Docker daemon at unix:///Users/…/.docker/run/docker.sock` | ⚠️ **Không có Docker daemon** ⇒ chưa `docker build` cục bộ được; việc build image do CI/`deploy-staging.yml` đảm nhiệm |
+| 9 | `docker info` | `ServerVersion=29.9.3 OSType=linux Architecture=aarch64` | ✅ |
+| 10 | `docker images nhungcogai-api:bench` | `DISK USAGE 385MB` · `CONTENT SIZE 86.9MB` | ✅ |
+| 11 | `docker run --rm --entrypoint id` | `uid=100(appuser) gid=101(appgroup)` — không phải root | ✅ |
+| 12 | `docker exec ncg-api-check ps -o pid,user,group,comm` | `1 appuser appgroup node` | ✅ |
+| 13 | `curl http://127.0.0.1:13001/api/health` (trong container) | `HTTP/1.1 200 OK` · `{"status":"ok","database":"down",…}` | ✅ |
 
 **Quét bí mật:** `.env.example` chỉ có tên biến + chú thích, giá trị bí mật để trống
 (`JWT_SECRET=`, `DATABASE_URL=`, `SENTRY_DSN=`, `STAGING_DEBUG_TOKEN=`,
@@ -86,6 +90,24 @@ wc -l AGENTS.md
 
 ## 4. Giải trình cơ chế `src/api/Dockerfile`
 
+### 4.0 Số đo thực nghiệm build cache (đo thật ngày 2026-12-17)
+
+Môi trường: Docker `29.9.3`, `linux/arm64`. Lệnh đo: `/usr/bin/time -p docker build …`.
+
+| Lần | Thao tác | Thời gian thật (`real`) | Hành vi cache quan sát được |
+|---|---|---|---|
+| 1 | Build sạch `--no-cache` | **`11.78s`** | `RUN npm ci` chạy mới: `added 135 packages, and audited 137 packages in 3s` (`DONE 3.4s`) |
+| 2 | Build lại ngay, không sửa gì | **`0.82s`** | Toàn bộ 17 bước `CACHED`, kể cả `COPY … src/api ./src/api` |
+| 3 | Sửa 1 dòng comment trong `src/api/app.js` | **`0.84s`** | `RUN npm ci` vẫn `CACHED`; **chỉ** `#16 COPY … src/api ./src/api` chạy lại (`DONE 0.0s`) rồi export image |
+| 4 | Thêm thư viện `ms` vào `src/api/package.json` | **`7.27s`** | Cache gãy từ `COPY package*.json`: `RUN npm ci` chạy lại (`DONE 3.2s`, `added 135 packages`) + export layer `2.7s` |
+
+Kích thước image: `docker images` → **DISK USAGE `385MB`**, **CONTENT SIZE `86.9MB`**;
+`docker image inspect` → `Size=385474446 bytes | Arch=arm64 | OS=linux | ConfigUser=appuser`.
+
+> Đối chứng tỉ lệ: sửa mã nguồn `0.84s` ≈ **14%** so với thêm thư viện `7.27s` ≈ **62%** của
+> build sạch `11.78s` — đúng mục tiêu “tầng nặng đặt trên, tầng hay đổi đặt dưới”.
+
+
 ### 4.1 Thứ tự dòng & build cache
 
 ```text
@@ -141,6 +163,10 @@ chạy tay, hoặc GitHub Secrets trên VPS). `.dockerignore` (`.env`, `.env.*`,
 > chặn nhầm; cần xử lý ở phiên riêng rồi bỏ cờ này.
 
 > [!NOTE]
+> - **Docker daemon đã bật & đã nghiệm thu đầy đủ** (2026-12-17): `docker info` → `29.9.3 /
+>   linux / arm64`; 4 lần build cache đo thật ở Mục 4.0; image `385 MB` (kiểu đĩa) / `86.9 MB`
+>   (kiểu nội dung); container chạy bằng `appuser` (`uid=100`), `curl /api/health` trả `200`.
+>   Số đo cũng đã ghi vào [README.md](../README.md) Mục 6.
 > - **Docker daemon cục bộ chưa bật** ⇒ chưa `docker build`/`docker run` được ở máy này.
 >   Bước build image thật đã nằm trong `ci.yml` (bước "Kiểm tra Dockerfile API", kiến trúc
 >   runner) và `deploy-staging.yml` (`linux/arm64` + QEMU).
