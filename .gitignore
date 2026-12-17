@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 # --- Phụ thuộc ---
 node_modules/
@@ -9,18 +11,30 @@ node_modules/
 vendor/
 
 # --- Cơ sở dữ liệu cục bộ (không commit dữ liệu) ---
+data/*
+!data/.gitkeep
 data/*.db
 data/*.db-journal
 data/*.sqlite
 data/*.sqlite3
+backup/
+*.sql.gz
+*.dump
 
 # --- Kết quả build / cache ---
+.next/
+next-env.d.ts
+*.tsbuildinfo
 build/
 dist/
 out/
 coverage/
 .cache/
 .tmp/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
 
 # --- Hệ điều hành & trình soạn thảo ---
 .DS_Store

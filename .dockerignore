@@ -3,10 +3,17 @@
 .gitignore
 .gitattributes
 .github
+.dockerignore
+Dockerfile*
+docker-compose*.yml
 
 # --- Bí mật (không bao giờ đưa vào image) ---
 .env
 .env.*
+**/.env
+**/.env.*
+*.pem
+*.key
 
 # --- Tài liệu & kiểm thử (không cần trong image) ---
 docs/
@@ -16,16 +23,26 @@ backup/
 .agents/
 .claude/
 *.md
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
 
 # --- Phụ thuộc & kết quả build cũ ---
-node_modules/
-build/
-dist/
-out/
-coverage/
+**/node_modules
+**/.next
+**/build
+**/dist
+**/out
+**/coverage
+**/*.tsbuildinfo
 
 # --- Log & hệ điều hành ---
 *.log
-npm-debug.log
+npm-debug.log*
+yarn-error.log*
 logs/
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
