@@ -4,7 +4,7 @@
 - **Những Cô Gái**: hệ thống quản lý vận hành đa sản phẩm sữa chua nếp cẩm cho 2 chi nhánh độc lập (Sài Gòn & Bảo Lộc) — sản xuất/nhập lô, tồn kho FEFO, đơn hàng & bán tại quầy, giao hàng thu tiền, báo cáo lãi lỗ — phục vụ đội ngũ vận hành nội bộ (5 vai trò) và 5 founder.
 
 ## 1. Stack và phiên bản
-- **Đã chốt theo [ADR 001](docs/adr/001-chon-cong-nghe.md) — trạng thái `Accepted` (Mức 3: tách Frontend & Backend qua REST API).**
+- **Đã chốt theo [ADR 001](docs/adr/001-chon-cong-nghe.md) & [ADR 002](docs/adr/002-doi-co-che-xac-thuc-jwt.md) — trạng thái `Accepted` (Mức 3: tách Frontend & Backend qua REST API; xác thực JWT qua Cookie `HttpOnly`).**
 - **Runtime:** Node.js 22 LTS (image `linux/arm64`).
 - **Backend API:** Express 4.21+ — REST API thuần JSON; nơi duy nhất chứa nghiệp vụ và kiểm tra quyền `AUTH-002`. Tài liệu tự sinh OpenAPI/Swagger tại `/docs`.
 - **Frontend:** Next.js 15 (App Router, React 19, Tailwind CSS) — SSR/ISR + SPA.
@@ -39,6 +39,6 @@
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật; cấm tự cài thêm thư viện test lạ (Jest/Mocha/Cypress...).
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Xong Bước 4.2 — đã dựng khung `src/api` (3 lớp + `loi.js` + OpenAPI `/docs`) và `src/web` (App Router + `globals.css` chép `:root` + `api/client.ts`), có `GET /api/health` và test mẫu Unit + Integration (`npm test` xanh, không cần PostgreSQL).
-- **Việc tiếp theo:** Giai đoạn 5 Đợt 1 — `UC-01` (đăng nhập, phân quyền 2 trục `AUTH-002`) → `UC-02` (danh mục SP + combo 5/10/20), thêm middleware AuthN/AuthZ, migration đầu tiên từ `docs/database/so-do.md`, `docker-compose.yml` (`linux/arm64`), `seed/`.
-- **Lưu ý nóng:** `git remote -v` trống — cần tạo repo GitHub & đẩy `main` mới bật được Branch Protection; thiếu `--color-surface`/`--color-warning`/`--color-info`; [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay & `seed/` trống; `docs/yeu-cau.md` còn 2 ý `[CẦN HỎI KHÁCH]`; **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**.
+- **Đang dừng ở đâu:** Xong Bước 4.2 (khung `src/api` 3 lớp + OpenAPI `/docs`, `src/web` App Router, `npm test` 21/21 xanh) và chốt [ADR 002](docs/adr/002-doi-co-che-xac-thuc-jwt.md) — đổi xác thực sang JWT qua Cookie `HttpOnly` (Access `15m` `ncg_access` + Refresh Token hash trong `user_sessions`, cookie `ncg_refresh`), đã đồng bộ tài liệu + `.env.example` + OpenAPI; **chưa commit**.
+- **Việc tiếp theo:** chạy `/soat-truoc-khi-day` commit mốc xanh đợt JWT (`ADR 002`), rồi Giai đoạn 5 Đợt 1 — `UC-01` (cài thư viện JWT, `middlewares/authn.js` đọc `ncg_access` + `POST /api/auth/refresh`, migration `users`/`user_branch_roles`/`user_sessions`, phân quyền 2 trục `AUTH-002`) → `UC-02`.
+- **Lưu ý nóng:** `git remote -v` trống (chưa bật Branch Protection); `npm test` phải chạy **ngoài sandbox** (tránh `EPERM 127.0.0.1`); `JWT_SECRET` ≥ 32 ký tự và riêng từng môi trường; thiếu `--color-surface`/`--color-warning`/`--color-info`; [truy-van.md](docs/database/truy-van.md) chưa có số đếm tay & `seed/` trống; **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**.

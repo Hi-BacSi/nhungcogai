@@ -39,9 +39,9 @@ export const openApiDocument = {
       cookieAuth: {
         type: "apiKey",
         in: "cookie",
-        name: "ncg_session",
+        name: "ncg_access",
         description:
-          "Cookie phiên `HttpOnly; Secure; SameSite=Lax` do API phát (trượt 7 ngày, tối đa 30 ngày).",
+          "Access JWT (15 phút, ký HS256 bằng `JWT_SECRET`) trong cookie `HttpOnly; Secure; SameSite=Lax`, `Path=/api` — theo `ADR 002`. Gia hạn bằng `POST /api/auth/refresh`: cookie `ncg_refresh` (trượt 7 ngày, tối đa 30 ngày, hash SHA-256 lưu trong `user_sessions`).",
       },
     },
     schemas: {
@@ -154,7 +154,7 @@ export const openApiDocument = {
         summary: "Kiểm tra sống của API và cơ sở dữ liệu",
         operationId: "getHealth",
         description: [
-          "**Vai trò được gọi:** `Công khai` — không cần đăng nhập, không cần cookie phiên.",
+          "**Vai trò được gọi:** `Công khai` — không cần đăng nhập, không cần cookie JWT `ncg_access`.",
           "",
           "Dùng cho health check của reverse proxy và cho người mới clone repo xác nhận API đã lên.",
           "",

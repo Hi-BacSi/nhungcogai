@@ -11,10 +11,10 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-15 |
+| **Cập nhật lần cuối** | 2026-12-17 |
 | **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + log nền `UC-34` |
-| **Số endpoint** | **32 dòng quyền ↔ 31 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền) |
-| **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) |
+| **Số endpoint** | **33 dòng quyền ↔ 32 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md)) |
+| **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | Base URL | `/api` | Reverse proxy chung domain: `/api/*` → `api`, còn lại → `web` ([ADR 001](adr/001-chon-cong-nghe.md)) |
 | Định dạng | **JSON thuần** (`Content-Type: application/json; charset=utf-8`) | Ngoại lệ duy nhất: `GET /api/reports/pnl/exports` trả tệp nhị phân (`text/csv`, `application/pdf`) |
-| Xác thực | Cookie phiên `HttpOnly; Secure; SameSite=Lax` | Trượt 7 ngày, tối đa 30 ngày; **không** dùng `Authorization: Bearer` ở v1.0 |
+| Xác thực | Cookie JWT `HttpOnly; Secure; SameSite=Lax` ([ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md)) | Access JWT **15 phút** (`ncg_access`, `Path=/api`) + Refresh Token trượt **7 ngày** / tối đa **30 ngày** (`ncg_refresh`, `Path=/api/auth`, hash lưu `user_sessions`); **không** dùng `Authorization: Bearer` ở v1.0 |
 | Tiền | **`INTEGER` VND**, đơn vị đồng, không phần thập phân | Không dùng chuỗi số, không dùng `float` |
 | Thời gian | Lưu `timestamptz` (UTC); mọi phép tính ngày/giờ chạy theo `Asia/Ho_Chi_Minh` | Tham số `from`/`to` nhận `YYYY-MM-DD` |
 | Thứ tự middleware | `AuthN → AuthZ → Validate → Service → DB` | Sai thứ tự = lỗi kiến trúc ([kien-truc.md](kien-truc.md)) |
@@ -80,7 +80,7 @@ Mọi đường dẫn trong tài liệu này **và** trong [phan-quyen.md](phan-
 |---|---|---|---|
 | **`400` vs `422`** | `400` = **yêu cầu sai**: thiếu trường bắt buộc, sai định dạng, sai kiểu, `limit` vượt ngưỡng — tức *hình thức hỏng* | Máy kiểm được **trước** khi chạm nghiệp vụ | `VAL-001`, `VAL-002`, `VAL-006` |
 | | `422` = **dữ liệu đúng định dạng nhưng sai luật nghiệp vụ**: giá ≤ 0, ngày nấu ở tương lai, số hộp không nguyên dương, `from > to` | Máy kiểm **sau** khi đã parse thành công, cần đọc luật ở `use-case.md` | `VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010`, `BIZ-013` |
-| **`401` vs `403`** | `401` = **chưa đăng nhập / phiên hết hạn / cookie không hợp lệ** | Không xác định được *ai* đang gọi | `AUTH-001` |
+| **`401` vs `403`** | `401` = **chưa đăng nhập / JWT hoặc phiên hết hạn / cookie không hợp lệ** | Không xác định được *ai* đang gọi | `AUTH-001` |
 | | `403` = **đã xác định được danh tính nhưng không đủ quyền** theo [phan-quyen.md](phan-quyen.md) | Xác định được *ai*, nhưng chức vụ/phạm vi chi nhánh chặn | `AUTH-002`, `AUTH-005`, `AUTH-006` |
 | **`404` vs `409`** | `404` = **`id` không tồn tại** (hoặc đã `deleted_at IS NOT NULL`) | Tài nguyên không có | `APP-002` |
 | | `409` = **xung đột dữ liệu**: trùng mã/trùng tên/trùng SĐT, xung đột trạng thái, hết tồn FEFO | Tài nguyên có, nhưng trạng thái hiện tại không cho phép | `BIZ-001`…`BIZ-009`, `BIZ-011`, `BIZ-012` |
@@ -169,9 +169,10 @@ Tra cứu khách hàng là **tìm kiếm có chủ đích**, không phải duy�
 
 | Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
 |---|---|---|---|---|---|---|---|
-| `UC-01` | `POST` | `/api/auth/login` | `{ username, password }` | `{ user: { id, username, full_name }, roles: [...], branches: [...] }` + `Set-Cookie: sid` | `200` | `400 VAL-001`, `401 AUTH-003`, `403 AUTH-005` `AUTH-006`, `429 AUTH-004` | Cả 5 chức vụ (đã có tài khoản) |
-| `UC-01` | `POST` | `/api/auth/logout` | *(cookie phiên)* | `{ revoked: true }` + `Set-Cookie: sid=; Max-Age=0` | `200` | `401 AUTH-001` | Cả 5 chức vụ (phiên của chính mình) |
-| `UC-01` | `GET` | `/api/auth/me` | *(cookie phiên)* | `{ user, roles: [...], allowed_branches: [...] }` | `200` | `401 AUTH-001`, `403 AUTH-005` `AUTH-006` | Cả 5 chức vụ (phiên của chính mình) |
+| `UC-01` | `POST` | `/api/auth/login` | `{ username, password }` | `{ user: { id, username, full_name }, roles: [...], branches: [...] }` + `Set-Cookie: ncg_access` (15m) + `Set-Cookie: ncg_refresh` (7d) | `200` | `400 VAL-001`, `401 AUTH-003`, `403 AUTH-005` `AUTH-006`, `429 AUTH-004` | Cả 5 chức vụ (đã có tài khoản) |
+| `UC-01` | `POST` | `/api/auth/refresh` | *(cookie `ncg_refresh`)* | `{ refreshed: true }` + `Set-Cookie: ncg_access` (15m) | `200` | `401 AUTH-001`, `403 AUTH-005` `AUTH-006` | Cả 5 chức vụ (phiên của chính mình) |
+| `UC-01` | `POST` | `/api/auth/logout` | *(cookie `ncg_access` / `ncg_refresh`)* | `{ revoked: true }` + xóa cả 2 cookie (`ncg_access=; Max-Age=0`, `ncg_refresh=; Max-Age=0`) và đặt `user_sessions.revoked_at` | `200` | `401 AUTH-001` | Cả 5 chức vụ (phiên của chính mình) |
+| `UC-01` | `GET` | `/api/auth/me` | *(cookie `ncg_access` — Access JWT)* | `{ user, roles: [...], allowed_branches: [...] }` | `200` | `401 AUTH-001`, `403 AUTH-005` `AUTH-006` | Cả 5 chức vụ (phiên của chính mình) |
 | `UC-01` | `GET` | `/api/branches` | `?status, sort, fields, page, limit` | `{ data: Branch[], meta }` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` CN |
 
 ### 2.2 `UC-02` — Danh mục Sản phẩm & Combo
@@ -260,7 +261,7 @@ Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn
 
 | Đường dẫn | Trông giống vi phạm | Vì sao **đúng** |
 |---|---|---|
-| `POST /api/auth/login`, `POST /api/auth/logout` | #1/#2: động từ `login`/`logout` | Nguyên tắc **#4**: đây là hành động **không phải CRUD** trên tài nguyên `auth` (không có "thực thể phiên" để tạo bằng `POST /api/sessions` ở v1.0 vì phiên gắn cookie). Nếu sau này cần liệt kê phiên đăng nhập, thêm `GET /api/sessions` riêng |
+| `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/refresh` | #1/#2: động từ `login`/`logout`/`refresh` | Nguyên tắc **#4**: đây là hành động **không phải CRUD** trên tài nguyên `auth`, không có "thực thể phiên" để tạo bằng `POST /api/sessions` ở v1.0 vì Access JWT + Refresh Token đi qua cookie `HttpOnly` ([ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md)). Nếu sau này cần liệt kê phiên đăng nhập, thêm `GET /api/sessions` riêng |
 | `GET /api/auth/me` | #1: `me` không phải số nhiều | Là **alias của phiên hiện tại**, không phải bộ sưu tập. Không có `GET /api/users/:id` cho tự xem ở v1.0 (tránh mở đường IDOR). `me` là quy ước phổ quát, không sinh danh sách |
 | `GET /api/products/options` | #3: quan hệ lồng không có `:id` | Đây là **route tĩnh** (danh sách rút gọn cho ô chọn), không phải tài nguyên con của 1 sản phẩm. Đặt số nhiều `options` để không đụng `:id`; **phải khai báo trước** `/api/products/:id` |
 | `PATCH /api/combos/:id` | #3: không lồng dưới `/api/products/:product_id/combos/:id` | **Lồng nông có chủ đích**: combo có PK riêng và được sửa trực tiếp từ `SCR-02`; client đã biết `combo_id` nên không cần `product_id` để định danh. Lồng sâu sẽ buộc client mang 2 khóa cho 1 bản ghi. *Tạo mới* vẫn lồng đúng: `POST /api/products/:id/combos` |
@@ -269,8 +270,8 @@ Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn
 
 ### 3.3 Kết luận tự soát
 
-- **32/32 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc. Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
-- **31 cặp `METHOD + PATH` duy nhất**, đúng bằng số dòng quyền trừ 1 (do `cancel` tách 2 nhánh).
+- **33/33 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc. Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
+- **32 cặp `METHOD + PATH` duy nhất**, đúng bằng số dòng quyền trừ 1 (do `cancel` tách 2 nhánh).
 - **Quyền không đổi 1 ô nào**: mọi dòng giữ nguyên chức vụ + phạm vi chi nhánh như [phan-quyen.md](phan-quyen.md). Chỉ **hình dạng đường dẫn** được chuẩn hóa, không thêm/bớt quyền, không lộ Use Case Bản sau (`UC-03`, `UC-05`, `UC-07`, `UC-08`, `UC-10`…`UC-33` trừ `UC-32` đều **không** xuất hiện).
 
 ### 3.4 Trạng thái đồng bộ với các tài liệu khác (đã xử lý ngày 2026-12-15)

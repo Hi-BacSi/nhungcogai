@@ -18,10 +18,10 @@ sequenceDiagram
     participant API as API (src/api · Express)
     participant DB as Cơ sở dữ liệu (PostgreSQL 16)
 
-    Browser->>API: POST /api/orders/:id/cancel (Cookie sid · JSON body reason?)
+    Browser->>API: POST /api/orders/:id/cancel (Cookie JWT ncg_access · JSON body reason?)
     Note over API: AuthN → AuthZ sơ bộ → Validate
 
-    API->>DB: Kiểm tra user_sessions (token_hash)
+    API->>DB: Xác thực JWT (JWT_SECRET) & kiểm tra trạng thái phiên/tài khoản
     alt Chưa đăng nhập hoặc phiên hết hạn
         API-->>Browser: 401 AUTH-001 (X-Trace-Id)
     else Chức vụ hoặc chi nhánh không hợp lệ

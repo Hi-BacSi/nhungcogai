@@ -12,16 +12,16 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-15 |
+| **Cập nhật lần cuối** | 2026-12-17 |
 | **Phạm vi** | 8 UC Must + log nền `UC-34` |
-| **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [ADR 001](adr/001-chon-cong-nghe.md) |
+| **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---
 
 ## 1. Nguyên tắc bắt buộc
 
 1. **Một nơi kiểm quyền duy nhất:** mọi kiểm tra phân quyền chạy ở `src/api` — middleware
-   **AuthN** (xác thực phiên cookie `HttpOnly` + trạng thái khóa tài khoản) rồi **AuthZ 2 trục**
+   **AuthN** (xác thực Access JWT trong cookie `HttpOnly` + trạng thái khóa/thu hồi tài khoản) rồi **AuthZ 2 trục**
    (`Chức vụ (Role)` × `Phạm vi chi nhánh (Branch Scope)`) **trước khi** chạm tầng service.
    `src/web` chỉ ẩn/hiện menu cho tiện dụng, **không** quyết định quyền.
 2. **Vi phạm = `AUTH-002` (`403`):** không trả dữ liệu, dùng đúng khuôn phẳng của
@@ -148,7 +148,7 @@
   đọc/ghi đều `Được`, gộp cả hai chi nhánh hoặc lọc tách theo `branch_id` (`SCR-04`, `SCR-09`).
 - Duy nhất được **hủy đơn đã thu tiền** (`UC-09` E9) và **duyệt ghi đè freeship** (`UC-09` E10) —
   cả hai bắt buộc nhập lý do (`BIZ-010` khi thiếu) và ghi `audit_logs`.
-- Trên `POST /api/auth/logout`, `GET /api/auth/me`: luôn lọc `user_sessions.user_id = req.user.id`.
+- Trên `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`: luôn lọc `user_sessions.user_id = req.user.id`.
 
 ### 3.2 Sale & CSKH
 
