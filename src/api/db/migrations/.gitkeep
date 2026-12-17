@@ -1,0 +1,3 @@
+// Thư mục migration SQL PostgreSQL 16 (theo docs/database/so-do.md).
+// Quy tắc: cấm sửa migration đã chạy; chỉ thêm tệp mới.
+// Tác vụ DB mặc định chỉ báo cáo — không tự chạy trên CSDL thật.

@@ -1,0 +1,2 @@
+# components/ui — thành phần dùng chung thuần giao diện (Button, Badge, MoneyText, StateView).
+# Quy ước: PascalCase.tsx, tiền tố class `ncg-`.

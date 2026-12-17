@@ -22,7 +22,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | 2 | `roles` | `UC-01` | 5 chức vụ chuẩn (`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `SHIPPER`, `ACCOUNTANT`) | 5 | Seed sẵn cố định |
 | 3 | `users` | `UC-01`, `UC-04`, `UC-09`, `UC-14`, `UC-16` | Tài khoản nhân sự / 5 founder | 5–20 | Mật khẩu băm, khóa tạm 15 phút nếu sai 5 lần |
 | 4 | `user_branch_roles` | `UC-01` | **Bảng trung gian `n-n`**: gán đa chức vụ (`multi-role`) × phạm vi chi nhánh | 5–40 | Thực thi phân quyền 2 trục (`GLOBAL` hoặc `BRANCH`) |
-| 5 | `user_sessions` | `UC-01` | Phiên đăng nhập cookie `HttpOnly` phía máy chủ | ~50/tháng | Thu hồi ngay khi tài khoản bị khóa |
+| 5 | `user_sessions` | `UC-01` | Phiên làm việc & Refresh Token (cookie `HttpOnly`, cặp với Access JWT 15 phút) | ~50/tháng | Thu hồi ngay khi tài khoản bị khóa |
 | 6 | `products` | `UC-02`, `UC-04`, `UC-09` | Danh mục sản phẩm (hạn chuẩn, giá bán, giá vốn tham chiếu) | 1–20 | Hỗ trợ đa sản phẩm về sau |
 | 7 | `product_combos` | `UC-02`, `UC-09` | Cấu hình combo theo sản phẩm (combo 5/10/20 & hộp tặng) | 3–30 | Tự cộng hộp tặng kèm khi lên đơn |
 | 8 | `production_batches` | `UC-04`, `UC-06`, `UC-14`, `UC-32` | Mẻ nấu & lô tồn tủ lạnh FEFO | 15–30/tháng | Chụp cứng chi phí nguyên liệu & giá vốn thực tế |
@@ -153,13 +153,13 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 
 - **Chỉ mục:** `idx_user_branch_roles_user_id`, `uq_user_branch_roles_assignment_active`.
 
-### 3.5 `user_sessions` — Phiên đăng nhập phía máy chủ
+### 3.5 `user_sessions` — Phiên đăng nhập & Refresh Token phía máy chủ
 
 | Cột | Kiểu | Null | Mặc định | Mô tả |
 |---|---|---|---|---|
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `user_id` | `BIGINT` | Không | — | Chủ phiên đăng nhập |
-| `token_hash` | `TEXT` | Không | — | Hash SHA-256 của session token trong cookie `HttpOnly` |
+| `token_hash` | `TEXT` | Không | — | Hash SHA-256 của Refresh Token trong cookie `HttpOnly` (`ncg_refresh`) — Access JWT `15m` (`ncg_access`) không lưu CSDL, chỉ lưu `sid` trỏ về dòng này ([ADR 002](../adr/002-doi-co-che-xac-thuc-jwt.md)) |
 | `expires_at` | `timestamptz` | Không | — | Thời điểm hết hạn phiên |
 | `revoked_at` | `timestamptz` | Có | `NULL` | Thời điểm thu hồi phiên (đăng xuất hoặc khóa tài khoản) |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo phiên |
@@ -501,7 +501,7 @@ erDiagram
 | `uq_users_phone_active` | `users(phone) WHERE phone IS NOT NULL AND deleted_at IS NULL` | Partial Unique | Seed nhân sự + `UC-33` E7: chặn trùng SĐT liên hệ giữa các tài khoản nhân sự khi seed 5 founder hoặc cấp mới/cập nhật tài khoản (bước 2) |
 | `idx_user_branch_roles_user_id` | `user_branch_roles(user_id) WHERE deleted_at IS NULL AND is_active = true` | Partial Index | `UC-01` / middleware `AUTH-002`: tổng hợp bộ quyền multi-role mỗi request |
 | `uq_user_branch_roles_assignment_active` | `user_branch_roles(user_id, role_id, COALESCE(branch_id, 0)) WHERE deleted_at IS NULL` | Partial Unique | Seed phân quyền + `UC-33` bước 3–5: chặn gán trùng cùng 1 cặp chức vụ + phạm vi chi nhánh cho 1 nhân sự khi gán multi-role, bảo đảm `UC-01` bước 2–3 tổng hợp bộ quyền không bị lặp dòng |
-| `uq_user_sessions_token_hash` | `user_sessions(token_hash)` | Unique Constraint | `UC-01` bước 4 / middleware `AUTH-002`: xác thực mỗi API call bằng cookie `HttpOnly` — tra đúng 1 phiên theo hash token |
+| `uq_user_sessions_token_hash` | `user_sessions(token_hash)` | Unique Constraint | `UC-01` / `POST /api/auth/refresh`: xác thực Refresh Token từ cookie `HttpOnly` (`ncg_refresh`) — tra đúng 1 phiên theo hash token |
 | `idx_user_sessions_user_id` | `user_sessions(user_id) WHERE revoked_at IS NULL AND deleted_at IS NULL` | Partial Index | `UC-01` / thu hồi mọi phiên khi tài khoản bị khóa |
 | `uq_products_name_active` | `products(LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-02` E1: chặn trùng tên sản phẩm không phân biệt hoa thường |
 | `idx_product_combos_product_id` | `product_combos(product_id) WHERE deleted_at IS NULL AND is_active = true` | Partial Index | `UC-02`, `UC-09`: lấy danh sách combo đang mở của sản phẩm |
@@ -535,7 +535,7 @@ erDiagram
 | # | Hạng mục | Phương án đã chốt | Trạng thái | Ghi chú áp dụng |
 |---|---|---|---|---|
 | 1 | Kiểu khóa chính (`id`) | **`BIGSERIAL`** | Đã chốt | Gọn nhẹ trên ARM64, dễ debug; URL/UI dùng mã hiển thị (`ORD-...`, `SG-...`) |
-| 2 | Cơ chế lưu phiên (`UC-01`) | **`user_sessions` + cookie `HttpOnly`** | Đã chốt | Khớp [ADR 001](../adr/001-chon-cong-nghe.md); thu hồi phiên tức thì khi khóa tài khoản |
+| 2 | Cơ chế lưu phiên (`UC-01`) | **Access JWT 15 phút + Refresh Token lưu `user_sessions` (cookie `HttpOnly`)** | Đã chốt | Khớp [ADR 002](../adr/002-doi-co-che-xac-thuc-jwt.md) (bổ sung/thay thế phần xác thực của [ADR 001](../adr/001-chon-cong-nghe.md)); thu hồi phiên tức thì khi khóa tài khoản |
 | 3 | Bảng `customers` (`UC-09`) | **Tách `customers` ngay từ Bản đầu** | Đã chốt | Định danh duy nhất theo SĐT chuẩn hóa (`0...`), vẫn chụp snapshot vào `orders` |
 | 4 | Số lần thu tiền / đơn (`UC-16`) | **Khóa 1 đơn = 1 bản ghi thu tiền** | Đã chốt | Giữ `uq_order_payments_order_id_active` để chống double-tap khi mạng 4G/5G yếu |
 | 5 | Trạng thái hạn dùng lô (`UC-06`) | **Tính động theo `expires_at` + ngưỡng theo sản phẩm (5B)** | Đã chốt | Dùng `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`) |
@@ -560,3 +560,4 @@ erDiagram
 | 2026-12-14 | Đổi cơ chế Thẻ tích điểm sang **auto đổi ở đơn thứ 5**: khách `4/5` mua ≥ 5 hũ trả tiền → tự gắn 2 hũ tặng, chỉ chốt điểm khi `UC-16`/POS (`EARN +1` + `REDEEM -5`, thẻ về `0`); đổi `ck_customers_loyalty_stamp_count_non_negative` thành `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)` — vẫn **16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_`** | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-15 | Rà soát chuẩn đặt tên: thêm `customer_loyalty_ledgers` vào danh sách bảng lịch sử bất biến ở Mục 2; đổi `idx_batch_allocations_batch_id` → `idx_batch_allocations_batch_allocated` cho khớp cặp cột `(production_batch_id, allocated_at)`; bổ sung nhãn Seed danh mục / UC cho 4 Partial Unique Index ở Mục 5 (`uq_branches_name_active`, `uq_roles_name_active`, `uq_users_phone_active`, `uq_user_branch_roles_assignment_active`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-15 | Rà soát chéo tài liệu cuối GĐ 3: bổ sung `'REPORT_EXPORTED'` vào `ck_audit_logs_action_type` (Mục 3.15) để khớp bước ghi nhật ký khi xuất báo cáo lãi lỗ của `UC-32` / `GET /api/reports/pnl/exports` | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-17 | Đổi cơ chế xác thực sang **JWT** ([ADR 002](../adr/002-doi-co-che-xac-thuc-jwt.md)): `user_sessions` đổi mục đích sang lưu **hash SHA-256 của Refresh Token** (cặp với Access JWT 15 phút), `token_hash` + `uq_user_sessions_token_hash` cập nhật mô tả; **vẫn 16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_` / 32 index** | [ADR 002](../adr/002-doi-co-che-xac-thuc-jwt.md) |

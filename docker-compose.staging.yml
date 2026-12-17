@@ -1,0 +1,90 @@
+# ============================================================
+# docker-compose.staging.yml — bản rỗng staging (walking skeleton)
+#
+# Thành phần: api (Express 4.21) + postgres (PostgreSQL 16).
+# Reverse proxy NẰM NGOÀI compose (VPS Oracle Cloud đã có sẵn):
+#   traefik:v3.6 -> 1Panel OpenResty :8088 -> 127.0.0.1:3001 (api)
+# Tất cả image đều hỗ trợ linux/arm64 (VPS Oracle Cloud 4 Core ARM64).
+# Bí mật KHÔNG nằm trong tệp này: nạp bằng `env_file: .env` trên máy chủ staging.
+#
+# Dùng:
+#   IMAGE_TAG=<git-sha> docker compose -f docker-compose.staging.yml up -d api
+#   curl -fsS http://127.0.0.1:3001/api/health       # trong VPS: container sống?
+#   curl -fsS https://<domain>/api/health            # từ ngoài: trọn tuyến proxy?
+# ============================================================
+
+# --- Log xoay vòng cho MỌI service: tránh đầy đĩa VPS (file này KHÔNG chứa bí mật) ---
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-restart: &default-restart
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *default-restart
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-local}/nhungcogai-api:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: src/api/Dockerfile
+    env_file:
+      - .env
+    environment:
+      APP_ENV: staging
+      NODE_ENV: production
+      PORT: "3001"
+      # Trong compose mạng nội bộ, host CSDL là tên service `postgres`.
+      # Giá trị thật (user/mật khẩu) nằm trong .env trên máy chủ, không nằm ở đây.
+    # Chỉ bind loopback: OpenResty của 1Panel chạy host-network gọi vào đây.
+    # KHÔNG bind 0.0.0.0 để cổng 3001 không lộ ra Internet.
+    ports:
+      - "127.0.0.1:3001:3001"
+    networks:
+      - staging_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+    # Non-root đã đặt trong Dockerfile (USER appuser) — không thêm `user:` ở đây.
+
+  postgres:
+    <<: *default-restart
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nhungcogai}
+      POSTGRES_USER: ${POSTGRES_USER:-nhungcogai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD phải có trong .env}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - postgres_staging_data:/var/lib/postgresql/data
+    # CHỈ `expose` trong mạng nội bộ — TUYỆT ĐỐI không thêm `ports:`,
+    # nếu không Docker tự chèn rule DOCKER-USER vượt qua `iptables INPUT REJECT`
+    # và cổng 5432 lộ ra Internet.
+    expose:
+      - "5432"
+    networks:
+      - staging_internal
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-nhungcogai} -d ${POSTGRES_DB:-nhungcogai}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *default-logging
+
+# --- Mạng nội bộ riêng của staging: cô lập khỏi `openclaw`, `1panel-network`,
+#     `nhungcogai_internal` và mọi stack khác trên VPS ---
+# KHÔNG đặt `internal: true`: `api` vẫn cần đường ra HTTPS để gửi lỗi lên Sentry.
+networks:
+  staging_internal:
+    driver: bridge
+
+volumes:
+  postgres_staging_data:

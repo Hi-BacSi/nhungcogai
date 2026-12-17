@@ -3,15 +3,16 @@
 > Mô tả **hệ thống được ghép từ những khối nào và chúng nói chuyện với nhau ra sao**.
 > Các quyết định lớn không viết ở đây — chúng thuộc về `adr/`.
 > Tài liệu này phản ánh đúng [ADR 001](adr/001-chon-cong-nghe.md) — trạng thái `Accepted`,
-> Mức 3: tách Frontend & Backend qua REST API.
+> Mức 3: tách Frontend & Backend qua REST API — và [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md)
+> (`Accepted`) về cơ chế xác thực JWT qua Cookie `HttpOnly`.
 
 | | |
 |---|---|
 | **Phiên bản** | 1.0 (Bản đầu v1.0) |
-| **Cập nhật lần cuối** | 2026-12-15 |
-| **Trạng thái** | Đã chốt (khớp `ADR 001`) |
+| **Cập nhật lần cuối** | 2026-12-17 |
+| **Trạng thái** | Đã chốt (khớp `ADR 001` + `ADR 002`) |
 | **Phạm vi** | 8 use case BẢN ĐẦU: `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` (+ ghi log nền `UC-34`) |
-| **Liên quan** | [PRD.md](PRD.md) · [usecase/use-case.md](usecase/use-case.md) · [usecase/pham-vi.md](usecase/pham-vi.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [api.md](api.md) · [phan-quyen.md](phan-quyen.md) |
+| **Liên quan** | [PRD.md](PRD.md) · [usecase/use-case.md](usecase/use-case.md) · [usecase/pham-vi.md](usecase/pham-vi.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) · [adr/002-doi-co-che-xac-thuc-jwt.md](adr/002-doi-co-che-xac-thuc-jwt.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [api.md](api.md) · [phan-quyen.md](phan-quyen.md) |
 
 ---
 
@@ -31,7 +32,7 @@ Hệ thống chạy trên **một VPS Oracle Cloud 4 Core ARM64 – 24GB RAM**, 
 Một **Cloudflare Free** đứng trước làm CDN/TLS và một **Reverse Proxy Caddy**
 (`caddy:2-alpine`, `linux/arm64`) giữ **chung một domain**: `/api/*` → `api`, mọi route còn
 lại → `web`. Caddy tự cấp và gia hạn TLS nên khớp cấu hình Cloudflare **Full (Strict)**,
-không cần certbot. Nhờ vậy không có CORS và cookie phiên `HttpOnly` đi cùng domain.
+không cần certbot. Nhờ vậy không có CORS và cookie JWT `HttpOnly` (`ncg_access`) đi cùng domain.
 
 **Luồng bắt buộc của mọi thao tác: Giao diện → Route → Service → Database → ngược lại.**
 Frontend không bao giờ đọc/ghi CSDL trực tiếp; mọi con số sổ sách (tồn kho, doanh thu,
@@ -62,7 +63,7 @@ flowchart TB
     subgraph L1["Tầng Giao diện - web - Next.js 15 App Router"]
         W1["Landing Page SSR/ISR - trang tĩnh"]
         W2["Màn hình nội bộ SPA - React 19 + Tailwind"]
-        W3["Gọi fetch JSON tới /api/* kèm Cookie HttpOnly"]
+        W3["Gọi fetch JSON tới /api/* kèm Cookie JWT HttpOnly"]
         W1 --- W3
         W2 --- W3
     end
@@ -110,7 +111,7 @@ flowchart TB
     RP -->|"/api/*"| R1
     RP -->|"còn lại"| W1
     RP -->|"còn lại"| W2
-    W3 -->|"HTTP JSON + Cookie HttpOnly"| R1
+    W3 -->|"HTTP JSON + Cookie JWT HttpOnly"| R1
     R4 --> S0
     R4 --> S1
     R4 --> S2
@@ -136,8 +137,8 @@ flowchart TB
 1. **Một nguồn quyền duy nhất:** mọi kiểm tra `AUTH-002` và mọi giao dịch tồn kho
    (`UC-14`, `UC-16`) chỉ nằm trong `api` + PostgreSQL, chạy trong transaction.
    `web` **không** có chuỗi kết nối CSDL và **không** bao giờ truy vấn trực tiếp.
-2. **Một domain qua reverse proxy:** `/api/*` → `api`, còn lại → `web`; cookie phiên là
-   `HttpOnly` + `Secure` + `SameSite=Lax`; Cloudflare Free cache trang công khai/ảnh tĩnh
+2. **Một domain qua reverse proxy:** `/api/*` → `api`, còn lại → `web`; cookie JWT `ncg_access`
+   là `HttpOnly` + `Secure` + `SameSite=Lax`; Cloudflare Free cache trang công khai/ảnh tĩnh
    để traffic B2C không chạm vào server nội bộ.
 3. **Sao lưu trước khi chạy dữ liệu thật:** cron `pg_dump` hằng đêm đẩy bản sao ra ngoài
    VPS. Không có backup thì không được ghi dữ liệu sổ sách thật.
@@ -150,8 +151,8 @@ flowchart TB
 
 | Tầng | Đầu vào | Xử lý chính | Đầu ra | Quy tắc bảo vệ dữ liệu |
 |---|---|---|---|---|
-| **1. Giao diện** (`src/web`) | Thao tác người dùng trên form/màn hình | Kiểm tra UX sơ bộ, định dạng hiển thị, ẩn/hiện theo quyền | Yêu cầu HTTP JSON tới `/api/*` kèm cookie phiên | **Không** quyết định quyền, **không** tính tiền/tồn kho; ẩn nút chỉ là tiện dụng |
-| **2. Route & Middleware** (`src/api`) | JSON + cookie phiên + `branchId`/`role` suy ra từ phiên | Xác thực phiên, kiểm tra 2 trục quyền, validate kiểu dữ liệu | `req.user` (multi-role + branch scope) hoặc lỗi `AUTH-002`/`VAL-001` | Chặn **trước** khi chạm nghiệp vụ; **không** chứa SQL hay luật nghiệp vụ |
+| **1. Giao diện** (`src/web`) | Thao tác người dùng trên form/màn hình | Kiểm tra UX sơ bộ, định dạng hiển thị, ẩn/hiện theo quyền | Yêu cầu HTTP JSON tới `/api/*` kèm cookie JWT `ncg_access` | **Không** quyết định quyền, **không** tính tiền/tồn kho; ẩn nút chỉ là tiện dụng |
+| **2. Route & Middleware** (`src/api`) | JSON + cookie JWT `ncg_access` + `branchId`/`role` suy ra từ `req.user` | Xác thực Access JWT, kiểm tra 2 trục quyền, validate kiểu dữ liệu | `req.user` (multi-role + branch scope) hoặc lỗi `AUTH-002`/`VAL-001` | Chặn **trước** khi chạm nghiệp vụ; **không** chứa SQL hay luật nghiệp vụ |
 | **3. Service** (`src/api/services`) | Payload đã validate + `req.user` | Áp luật nghiệp vụ của 8 UC, mở transaction, tính toán VND nguyên | Kết quả nghiệp vụ (đơn, lô, số dư) + bản ghi `audit_logs` | Mọi thay đổi trạng thái **phải** qua service; không có lối tắt từ route |
 | **4. Database** (`postgres`) | Câu lệnh tham số hóa trong transaction | Ràng buộc kiểu dữ liệu, khóa dòng, commit/rollback | Dữ liệu bền vững + snapshot backup | `INTEGER` VND, `CHECK` số lượng ≥ 0, `audit_logs` chỉ `INSERT` |
 
@@ -162,8 +163,9 @@ flowchart TB
 - **Dữ liệu xử lý:** form `UC-04` (số hộp, chi phí nguyên liệu), `UC-09` (khách hàng, combo
   và số lượng), `UC-14` (bấm `Nhận soạn đơn`), `UC-16` (số tiền thực thu, hình thức
   thanh toán), bộ lọc kỳ báo cáo `UC-32`.
-- **Dữ liệu ra:** một yêu cầu HTTP JSON duy nhất tới `/api/<module>`; cookie phiên
-  `HttpOnly` do `api` phát được trình duyệt tự gửi kèm (Server Component đọc qua header).
+- **Dữ liệu ra:** một yêu cầu HTTP JSON duy nhất tới `/api/<module>`; Access JWT
+  (`ncg_access`) do `api` phát trong cookie `HttpOnly` được trình duyệt tự gửi kèm
+  (Server Component chuyển tiếp cookie qua header).
 - **Ranh giới:** giao diện ẩn menu/nút theo quyền chỉ để dễ dùng — **không** phải lớp bảo
   mật. Ví dụ `Sale & CSKH` không hiển thị giá vốn (`unit_ref_cost_vnd` ở sản phẩm,
   `unit_actual_cost_vnd` / `ingredient_cost_vnd` ở lô — `UC-02` TC-08) **chỉ là che ở UI**.
@@ -178,9 +180,12 @@ flowchart TB
 
 Thứ tự xử lý cố định cho **mọi** endpoint nghiệp vụ:
 
-1. **AuthN — xác thực phiên:** đọc cookie `HttpOnly`, tra phiên còn hiệu lực, tài khoản
-   chưa bị khóa (`UC-01` E4), chưa ngưng hoạt động. Thiếu/hết hạn → `401 AUTH-001`;
-   tài khoản bị thu hồi phiên khi khóa (`UC-33` E9) → buộc về trang đăng nhập.
+1. **AuthN — xác thực Access JWT:** đọc cookie `ncg_access`, xác thực chữ ký + hạn bằng
+   `JWT_SECRET`; từ `sid` trong payload tra `user_sessions` còn hiệu lực (`revoked_at IS NULL`)
+   và tài khoản chưa bị khóa (`UC-01` E4), chưa ngưng hoạt động. Thiếu/chữ ký sai/hết hạn →
+   `401 AUTH-001`; phiên bị thu hồi khi khóa (`UC-33` E9) → buộc về trang đăng nhập. Hết hạn
+   `15m` giữa phiên: client gọi `POST /api/auth/refresh` bằng cookie `ncg_refresh` (đối chiếu
+   hash SHA-256 trong `user_sessions.token_hash`) để nhận `ncg_access` mới.
 2. **Dựng `req.user`:** tổng hợp **multi-role** thành một bộ quyền duy nhất, mỗi quyền
    gắn `branchScope` (`Toàn hệ thống` hoặc đúng 1 chi nhánh). Đây là dữ liệu gốc cho mọi
    lần kiểm quyền phía sau.
@@ -267,7 +272,7 @@ tủ còn lô L01 (5 hộp, hạn 15/12) và L02 (60 hộp, hạn 18/12). Kỳ v
 
 | Bước | Tầng | Dữ liệu cụ thể |
 |---|---|---|
-| 1 | **Giao diện — bước A `Nhận soạn`** | `POST /api/orders/42/claim-prep` kèm cookie phiên, **không body** — UI không quyết số hộp |
+| 1 | **Giao diện — bước A `Nhận soạn`** | `POST /api/orders/42/claim-prep` kèm cookie JWT `ncg_access`, **không body** — UI không quyết số hộp |
 | 2 | **Route** | AuthN xác nhận phiên Bếp & Kho; AuthZ cho `BRANCH_OPS` với `branchScope = Sài Gòn`; gắn `req.user` |
 | 3 | **Service — khóa đơn chống soạn trùng** | `BEGIN`; `SELECT ... FROM orders WHERE id = 42 FOR UPDATE` → nếu đã có `assigned_picker_user_id` khác thì trả `409 BIZ-006` (E1, "Đang được [tên] soạn"); ngược lại gán `assigned_picker_user_id`, ghi `order_status_histories`, `COMMIT` |
 | 4 | **Giao diện — bước B `Xuất kho FEFO`** | `POST /api/orders/42/allocate-fefo` với body `snake_case`: `{ "delivery_method": "INTERNAL_BIKE", "assigned_shipper_user_id": 7 }` — vẫn không gửi số hộp |
@@ -294,7 +299,7 @@ VPS **4 Core ARM64 – 24GB RAM**, ngân sách **~0 đ/tháng**.
 
 | # | Tầng bị cắt | Vì sao chưa cần ở v1.0 | Cái gì thay thế đủ dùng ngay | Khi nào mở lại |
 |---|---|---|---|---|
-| 1 | **Redis Cache / Session Store phân tán** | Dữ liệu nóng rất nhỏ (tồn kho 1 chi nhánh ~ vài trăm dòng), PostgreSQL có sẵn shared buffer + OS page cache đủ nhanh cho vài chục request/phút. Session lưu trong PostgreSQL cho phép **thu hồi tức thì** khi khóa tài khoản (`UC-33` E9) — Redis phân tán còn làm việc này khó hơn | Next.js ISR + Cloudflare Free cache cho Landing Page/ảnh tĩnh; index đúng cho truy vấn nội bộ | Ngưỡng 1 ở Mục 4 |
+| 1 | **Redis Cache / Session Store phân tán** | Dữ liệu nóng rất nhỏ (tồn kho 1 chi nhánh ~ vài trăm dòng), PostgreSQL có sẵn shared buffer + OS page cache đủ nhanh cho vài chục request/phút. Refresh Token lưu trong PostgreSQL (`user_sessions`) cho phép **thu hồi tức thì** khi khóa tài khoản (`UC-33` E9) — Redis phân tán còn làm việc này khó hơn | Next.js ISR + Cloudflare Free cache cho Landing Page/ảnh tĩnh; index đúng cho truy vấn nội bộ | Ngưỡng 1 ở Mục 4 |
 | 2 | **Message Queue / Event Broker (RabbitMQ, Kafka, BullMQ)** | 8 UC Bản đầu đều **đồng bộ và cần kết quả ngay** (bếp bấm soạn phải biết đã trừ kho xong); chưa có tác vụ dài. Không có queue nghĩa là không có trạng thái "đang chờ xử lý" thứ hai để debug | Transaction đồng bộ trong `api`; cron nhẹ chạy `node-cron` gọi thẳng hàm service (đủ cho `UC-08`, `UC-24`, `UC-25` ở Bản sau) | Ngưỡng 2 ở Mục 4 |
 | 3 | **Microservices (tách nhiều backend)** | Giao dịch FEFO `UC-14` và ghi `audit_logs` cần **ACID một CSDL**; tách service là chia transaction thành saga — cực dễ lệch tồn kho với đúng loại đơn hàng nhỏ, lặp lại hằng ngày. Đội 1 người phải gánh thêm service discovery, gọi mạng, deploy nhiều thành phần | **Modular Monolith**: một `api` Express nhưng thư mục `src/api/modules/<uc>` tách rõ ranh giới để sau này cắt ra nếu thật cần | Khi một tiến trình `api` không còn đủ (Ngưỡng 5–7 ở Mục 4) **và** đã có ranh giới module ổn định để cắt |
 | 4 | **Read Replica / Data Warehouse cho báo cáo** | `UC-32` chỉ quét dữ liệu vài tháng gần nhất; vài chục nghìn dòng/năm với `SUM/GROUP BY` có index chỉ tốn vài ms — chưa đáng để thêm một node DB phải đồng bộ | Index theo `(branch_id, created_at)`; nếu chậm thì `MATERIALIZED VIEW` làm mới mỗi đêm là bước đệm trước khi mở replica | Ngưỡng 3 ở Mục 4 |
@@ -326,7 +331,7 @@ index, tách cron, viết ADR nháp). **Vượt ngưỡng đỏ** → nâng cấ
 | 7 | **Lưu lượng B2C (Landing Page / khách đặt hàng)** | **> 10.000 lượt truy cập/ngày** | **> 50.000 lượt truy cập/ngày** hoặc **> 1.000 đơn/ngày**; traffic công khai làm p95 màn hình nội bộ tăng **> 2 lần** | Tách luồng public/private rõ hơn: cache CDN sâu, đọc qua replica, tách `web` public khỏi API nội bộ |
 | 8 | **Số chi nhánh** | **3 chi nhánh** đang hoạt động | **≥ 5 chi nhánh** song song, hoặc cần chuyển hàng liên chi nhánh | Rà lại mô hình tách chi nhánh, index theo `branch_id`, có thể tách báo cáo sang kho riêng |
 | 9 | **Dung lượng sao lưu & thời gian khôi phục** | Bản `pg_dump` **> 200 MB** hoặc backup chạy **> 10 phút** | **> 1 GB** hoặc backup **> 30 phút**, hoặc RPO/RTO chấp nhận được không còn đạt (RPO **> 24 giờ**) | Chuyển sang backup gia tăng (WAL archiving / PITR), đẩy ra object storage |
-| 10 | **Số người dùng nội bộ hoạt động** | **> 20 tài khoản hoạt động** | **> 50 tài khoản** hoặc > 10 người đồng thời ở giờ cao điểm | Rà lại session store, cân nhắc Redis + tách đọc/ghi |
+| 10 | **Số người dùng nội bộ hoạt động** | **> 20 tài khoản hoạt động** | **> 50 tài khoản** hoặc > 10 người đồng thời ở giờ cao điểm | Rà lại kho Refresh Token (`user_sessions`), cân nhắc Redis + tách đọc/ghi |
 
 ### Quy tắc quản trị nâng cấp
 
@@ -349,9 +354,11 @@ index, tách cron, viết ADR nháp). **Vượt ngưỡng đỏ** → nâng cấ
       lưu `INTEGER` VND (ví dụ `250.000 / 64 = 3.906 VND/hộp`, khớp TC-23). Sổ quỹ `UC-04`
       vẫn ghi nguyên `production_batches.ingredient_cost_vnd`; báo cáo `UC-32` tính giá vốn
       hàng bán từ `batch_allocations` theo `SUM(quantity × unit_actual_cost_vnd)`.
-- [x] **Thời hạn phiên & cookie:** sliding **7 ngày**, tối đa tuyệt đối **30 ngày**, tự gia
-      hạn +7 ngày khi còn dưới 3 ngày; phiên lưu trong bảng `user_sessions` trên PostgreSQL để
-      thu hồi tức thì khi khóa/đổi quyền (`UC-33` E9); cookie `HttpOnly; Secure; SameSite=Lax`.
+- [x] **Thời hạn token & cookie (ADR 002):** Access JWT **15 phút** trong cookie `ncg_access`
+      (`Path=/api`), ký HS256 bằng `JWT_SECRET`; Refresh Token trượt **7 ngày**, tối đa tuyệt đối
+      **30 ngày**, lưu hash SHA-256 trong bảng `user_sessions` và đi cookie `ncg_refresh`
+      (`Path=/api/auth`) — nhờ vậy **thu hồi tức thì** khi khóa/đổi quyền (`UC-33` E9) mà không
+      phải chờ Access JWT hết hạn. Cả hai cookie `HttpOnly; Secure; SameSite=Lax`.
       *(Dự phòng: rút xuống 12 giờ nếu bếp dùng máy tính bảng chung.)*
 - [x] **Ngưỡng "sắp hết hạn":** tính **động theo sản phẩm** bằng cột
       `products.expiring_soon_days` (mặc định `2` ngày) so với `expires_at` (`timestamptz`),
@@ -362,5 +369,5 @@ index, tách cron, viết ADR nháp). **Vượt ngưỡng đỏ** → nâng cấ
       dòng, tự cấp và gia hạn SSL/TLS khớp Cloudflare Full (Strict), không cần certbot.
 - [x] **Chi tiết bảng & index:** đã đồng bộ hoàn toàn với [database/so-do.md](database/so-do.md)
       — **16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_` / 32 index** (4/4 `/soat-schema`), khớp
-      hợp đồng REST [api.md](api.md) (**32 dòng quyền ↔ 31 endpoint**) và
+      hợp đồng REST [api.md](api.md) (**33 dòng quyền ↔ 32 endpoint**) và
       [bang-ma-loi.md](bang-ma-loi.md) **v1.2 — 30 mã**.

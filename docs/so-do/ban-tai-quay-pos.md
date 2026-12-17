@@ -18,10 +18,10 @@ sequenceDiagram
     participant API as API (src/api · Express)
     participant DB as Cơ sở dữ liệu (PostgreSQL 16)
 
-    Browser->>API: POST /api/orders/counter-sales (Cookie sid · JSON body)
+    Browser->>API: POST /api/orders/counter-sales (Cookie JWT ncg_access · JSON body)
     Note over API: AuthN → AuthZ → Validate
 
-    API->>DB: Kiểm tra user_sessions (token_hash)
+    API->>DB: Xác thực JWT (JWT_SECRET) & kiểm tra trạng thái phiên/tài khoản
     alt Chưa đăng nhập hoặc phiên hết hạn
         API-->>Browser: 401 AUTH-001 (X-Trace-Id)
     else Không phải ADMIN và không kiêm đồng thời SALE_CSKH + BRANCH_OPS cùng chi nhánh

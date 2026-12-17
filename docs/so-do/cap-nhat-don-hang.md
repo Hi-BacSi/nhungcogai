@@ -18,10 +18,10 @@ sequenceDiagram
     participant API as API (src/api · Express)
     participant DB as Cơ sở dữ liệu (PostgreSQL 16)
 
-    Browser->>API: PATCH /api/orders/:id (Cookie sid · JSON body sửa một phần)
+    Browser->>API: PATCH /api/orders/:id (Cookie JWT ncg_access · JSON body sửa một phần)
     Note over API: AuthN → AuthZ → Validate
 
-    API->>DB: Kiểm tra user_sessions (token_hash)
+    API->>DB: Xác thực JWT (JWT_SECRET) & kiểm tra trạng thái phiên/tài khoản
     alt Chưa đăng nhập hoặc phiên hết hạn
         API-->>Browser: 401 AUTH-001 (X-Trace-Id)
     else Không đủ quyền theo chức vụ hoặc chi nhánh

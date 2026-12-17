@@ -1,0 +1,1 @@
+# hooks/ — tầng kết nối dữ liệu (use-<ten>.ts): cache, chống gọi trùng, 3 trạng thái loading/data/error.
