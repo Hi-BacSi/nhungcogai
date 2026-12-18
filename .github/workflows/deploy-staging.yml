@@ -18,9 +18,7 @@ concurrency:
   group: deploy-staging
   cancel-in-progress: false
 
-env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/nhungcogai-api
-  # Đường dẫn thư mục app trên VPS lấy trực tiếp từ secrets.STAGING_APP_DIR bên dưới.
+# Đường dẫn thư mục app trên VPS lấy trực tiếp từ secrets.STAGING_APP_DIR bên dưới.
 
 jobs:
   build-and-push:
@@ -44,6 +42,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Chuẩn hóa tên chủ kho sang chữ thường (GHCR yêu cầu lowercase)
+        id: meta
+        run: |
+          OWNER_LOWER="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_name=ghcr.io/${OWNER_LOWER}/nhungcogai-api" >> "$GITHUB_OUTPUT"
+
       - name: Build & push
         uses: docker/build-push-action@v6
         with:
@@ -52,8 +56,8 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
-            ${{ env.IMAGE_NAME }}:staging-latest
+            ${{ steps.meta.outputs.image_name }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image_name }}:staging-latest
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -101,14 +105,15 @@ jobs:
             fi
             echo "Tag trước đó: ${PREVIOUS_TAG:-<không có>}"
 
-            # 2) Kéo image mới rồi bật lại đúng container API.
-            export GITHUB_REPOSITORY_OWNER="$REPO_OWNER"
-            docker pull "ghcr.io/$REPO_OWNER/nhungcogai-api:$IMAGE_TAG"
+            # 2) Kéo image mới rồi bật lại đúng container API (GHCR bắt buộc lowercase).
+            OWNER_LOWER="$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')"
+            export GITHUB_REPOSITORY_OWNER="$OWNER_LOWER"
+            docker pull "ghcr.io/$OWNER_LOWER/nhungcogai-api:$IMAGE_TAG"
             IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml up -d api
 
             print_rollback() {
               echo "Quay lui bằng lệnh:"
-              echo "  cd $PWD && IMAGE_TAG=${PREVIOUS_TAG:-staging-latest} docker compose -f docker-compose.staging.yml up -d api"
+              echo "  cd $PWD && GITHUB_REPOSITORY_OWNER=${OWNER_LOWER} IMAGE_TAG=${PREVIOUS_TAG:-staging-latest} docker compose -f docker-compose.staging.yml up -d api"
             }
 
             # 3) Kiểm tra sức khỏe TẦNG 1 — container API sống chưa?

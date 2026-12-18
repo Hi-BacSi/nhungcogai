@@ -86,9 +86,11 @@ curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
      ```json
      { "action": "accept", "src": ["tag:ci-deploy"], "dst": ["tag:staging-vps:22"] }
      ```
-   - Settings → **OAuth clients** → tạo client scope **Devices: Core: Write**, gắn
-     `tag:ci-deploy`. Node CI là **ephemeral**: tự dọn sau khi job xong (khác auth key tĩnh
-     phải thu hồi tay sau 90 ngày).
+   - Settings → **Trust credentials** → tạo credential loại **OAuth**, chọn **Custom scopes**
+     → **Keys → Auth Keys → Write**, gắn `tag:ci-deploy`. Node CI là **ephemeral**: tự dọn
+     sau khi job xong (khác auth key tĩnh phải thu hồi tay sau 90 ngày). *(Lưu ý: nếu VPS bật
+     Tailscale SSH, bổ sung rule `"ssh"` cho `autogroup:member` và `tag:ci-deploy` tới
+     `tag:staging-vps` trước khi chuyển VPS sang tagged machine.)*
 
 3. **GitHub Secrets** (Settings → Secrets and variables → Actions) — **7 secret**:
 
