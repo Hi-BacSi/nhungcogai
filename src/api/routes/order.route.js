@@ -56,6 +56,9 @@ const ALLOWED_LIST_FIELDS = new Set([
   "assigned_shipper_user_id",
   "created_at",
   "updated_at",
+  "picker_name",
+  "items_summary",
+  "total_quantity",
 ]);
 
 function parseSort(raw) {
