@@ -4,6 +4,9 @@ import { createHealthRouter } from "./health.route.js";
 import { createDebugRouter } from "./debug.route.js";
 import { createAuthRouter } from "./auth.route.js";
 import { createBranchRouter } from "./branch.route.js";
+import { createProductRouter } from "./product.route.js";
+import { createCustomerRouter } from "./customer.route.js";
+import { createOrderRouter } from "./order.route.js";
 
 /**
  * Gắn mọi router con dưới tiền tố `/api` (theo docs/api.md Mục 1.1).
@@ -13,9 +16,13 @@ import { createBranchRouter } from "./branch.route.js";
  *   healthService?: object,
  *   authService?: object,
  *   branchService?: object,
+ *   productService?: object,
+ *   customerService?: object,
+ *   orderService?: object,
  *   authn?: import("express").RequestHandler,
  *   authz?: object,
  *   loginRateLimiters?: object,
+ *   customerSearchRateLimiter?: import("express").RequestHandler,
  *   appEnv?: string,
  *   stagingDebugToken?: string,
  * }} deps
@@ -48,12 +55,49 @@ export function createApiRouter(deps = {}) {
     );
   }
 
+  if (deps.productService && deps.authn && deps.authz) {
+    router.use(
+      "/products",
+      createProductRouter({
+        productService: deps.productService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (
+    deps.customerService &&
+    deps.authn &&
+    deps.authz &&
+    deps.customerSearchRateLimiter
+  ) {
+    router.use(
+      "/customers",
+      createCustomerRouter({
+        customerService: deps.customerService,
+        authn: deps.authn,
+        authz: deps.authz,
+        customerSearchRateLimiter: deps.customerSearchRateLimiter,
+      }),
+    );
+  }
+
+  if (deps.orderService && deps.authn && deps.authz) {
+    router.use(
+      "/orders",
+      createOrderRouter({
+        orderService: deps.orderService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  // Chỉ gắn khi APP_ENV = staging và có STAGING_DEBUG_TOKEN (xem debug.route.js).
   router.use(
     "/debug",
-    createDebugRouter({
-      appEnv: deps.appEnv,
-      stagingDebugToken: deps.stagingDebugToken,
-    }),
+    createDebugRouter({ appEnv: deps.appEnv, stagingDebugToken: deps.stagingDebugToken }),
   );
 
   return router;

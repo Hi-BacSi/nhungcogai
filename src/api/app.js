@@ -7,7 +7,10 @@ import { traceIdMiddleware } from "./middlewares/trace-id.js";
 import { requestLoggerMiddleware } from "./middlewares/request-logger.js";
 import { createAuthnMiddleware } from "./middlewares/authn.js";
 import { createAuthz } from "./middlewares/authz.js";
-import { createLoginRateLimiters } from "./middlewares/rate-limit.js";
+import {
+  createCustomerSearchRateLimiter,
+  createLoginRateLimiters,
+} from "./middlewares/rate-limit.js";
 import { notFoundHandler, errorHandler } from "./loi.js";
 import { createApiRouter } from "./routes/index.js";
 import { openApiDocument } from "./docs/openapi.js";
@@ -15,9 +18,15 @@ import { createHealthRepository } from "./repositories/health.repository.js";
 import { createAuthRepository } from "./repositories/auth.repository.js";
 import { createBranchRepository } from "./repositories/branch.repository.js";
 import { createAuditLogRepository } from "./repositories/audit-log.repository.js";
+import { createProductRepository } from "./repositories/product.repository.js";
+import { createCustomerRepository } from "./repositories/customer.repository.js";
+import { createOrderRepository } from "./repositories/order.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
 import { createBranchService } from "./services/branch.service.js";
+import { createProductService } from "./services/product.service.js";
+import { createCustomerService } from "./services/customer.service.js";
+import { createOrderService } from "./services/order.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
   "dev-test-only-jwt-secret-must-be-replaced-in-env-32-chars";
@@ -36,6 +45,9 @@ const DEV_TEST_FALLBACK_JWT_SECRET =
  *   authRepository?: object,
  *   branchRepository?: object,
  *   auditLogRepository?: object,
+ *   productRepository?: object,
+ *   customerRepository?: object,
+ *   orderRepository?: object,
  *   appEnv?: string,
  *   stagingDebugToken?: string,
  *   jwtSecret?: string,
@@ -43,6 +55,7 @@ const DEV_TEST_FALLBACK_JWT_SECRET =
  *   jwtRefreshExpiresIn?: string,
  *   passwordRounds?: number,
  *   loginRateLimitOptions?: object,
+ *   customerSearchRateLimitOptions?: object,
  *   extraRoutes?: (ctx: { router: import("express").Router, authn: Function, authz: object }) => void,
  * }} [deps] cho phép tiêm repository/cấu hình giả khi kiểm thử
  */
@@ -58,6 +71,9 @@ export function createApp(deps = {}) {
   const authRepository = deps.authRepository ?? createAuthRepository();
   const branchRepository = deps.branchRepository ?? createBranchRepository();
   const auditLogRepository = deps.auditLogRepository ?? createAuditLogRepository();
+  const productRepository = deps.productRepository ?? createProductRepository();
+  const customerRepository = deps.customerRepository ?? createCustomerRepository();
+  const orderRepository = deps.orderRepository ?? createOrderRepository();
 
   const healthService = createHealthService({ healthRepository });
   const authService = createAuthService({
@@ -69,10 +85,21 @@ export function createApp(deps = {}) {
     passwordRounds: deps.passwordRounds,
   });
   const branchService = createBranchService({ branchRepository });
+  const productService = createProductService({ productRepository });
+  const customerService = createCustomerService({ customerRepository });
+  const orderService = createOrderService({
+    orderRepository,
+    customerRepository,
+    productRepository,
+    auditLogRepository,
+  });
 
   const authn = createAuthnMiddleware({ authService });
   const authz = createAuthz({ auditLogRepository });
   const loginRateLimiters = createLoginRateLimiters(deps.loginRateLimitOptions);
+  const customerSearchRateLimiter = createCustomerSearchRateLimiter(
+    deps.customerSearchRateLimitOptions,
+  );
 
   const app = express();
   app.disable("x-powered-by");
@@ -104,9 +131,13 @@ export function createApp(deps = {}) {
     healthService,
     authService,
     branchService,
+    productService,
+    customerService,
+    orderService,
     authn,
     authz,
     loginRateLimiters,
+    customerSearchRateLimiter,
     appEnv,
     stagingDebugToken: deps.stagingDebugToken ?? process.env.STAGING_DEBUG_TOKEN ?? "",
   });

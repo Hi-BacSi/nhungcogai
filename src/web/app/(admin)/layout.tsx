@@ -1,0 +1,278 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { getMe, logout, type MeResponse } from "../../api/auth";
+import { Button } from "../../components/ui/Button";
+
+interface SidebarItem {
+  id: string;
+  label: string;
+  href?: string;
+  roles: string[];
+  comingSoon?: boolean;
+}
+
+const SIDEBAR_ITEMS: SidebarItem[] = [
+  {
+    id: "SCR-05",
+    label: "Đơn hàng",
+    href: "/don-hang",
+    roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS", "ACCOUNTANT", "SHIPPER"],
+  },
+  {
+    id: "SCR-10",
+    label: "Bán tại quầy (POS)",
+    roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS"],
+    comingSoon: true,
+  },
+  {
+    id: "SCR-04",
+    label: "Tồn kho tủ lạnh FEFO",
+    roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS", "ACCOUNTANT"],
+    comingSoon: true,
+  },
+  {
+    id: "SCR-03",
+    label: "Mẻ nấu & Nhập lô",
+    roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+    comingSoon: true,
+  },
+  {
+    id: "SCR-08",
+    label: "Giao hàng & Thu tiền",
+    roles: ["ADMIN", "SHIPPER", "BRANCH_OPS", "ACCOUNTANT"],
+    comingSoon: true,
+  },
+  {
+    id: "SCR-02",
+    label: "Sản phẩm & Combo",
+    roles: ["ADMIN", "SALE_CSKH", "ACCOUNTANT"],
+    comingSoon: true,
+  },
+  {
+    id: "SCR-09",
+    label: "Báo cáo Lãi lỗ",
+    roles: ["ADMIN", "ACCOUNTANT"],
+    comingSoon: true,
+  },
+];
+
+/**
+ * Khung giao diện vận hành nội bộ sau đăng nhập (Sidebar trái khớp wireframe).
+ * Ẩn nút/menu chỉ giúp gọn mắt — mọi chặn quyền thật nằm tại `src/api`.
+ */
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getMe()
+      .then((res) => {
+        if (active) setMe(res);
+      })
+      .catch(() => {
+        // Nếu 401 thì `apiRequest` tự điều hướng về `/login`.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      // Bỏ qua lỗi mạng khi đăng xuất, vẫn chuyển về màn hình đăng nhập.
+    } finally {
+      setLoggingOut(false);
+      router.push("/login");
+    }
+  }
+
+  const userRoleCodes = new Set<string>((me?.roles ?? []).map((r) => r.role_code));
+  const visibleItems = SIDEBAR_ITEMS.filter(
+    (item) => userRoleCodes.size === 0 || item.roles.some((code) => userRoleCodes.has(code)),
+  );
+
+  const scopeLabel = me
+    ? me.roles.some((r) => r.scope_type === "GLOBAL")
+      ? "Toàn hệ thống (SG / BL)"
+      : me.allowed_branches.map((b) => b.name).join(", ") || "Chưa gán chi nhánh"
+    : "";
+
+  return (
+    <div
+      className="min-h-screen lg:flex"
+      style={{ backgroundColor: "#f5f5f4" }}
+    >
+      {/* Sidebar trái trên desktop / Thanh gọn trên mobile */}
+      <aside
+        className="flex flex-col justify-between lg:min-h-screen lg:w-64 lg:shrink-0"
+        style={{
+          backgroundColor: "var(--color-bg)",
+          borderRight: "1px solid var(--color-border)",
+          borderBottom: "1px solid var(--color-border)",
+        }}
+      >
+        <div className="flex flex-col p-4" style={{ gap: "var(--space-md)" }}>
+          <Link
+            href="/don-hang"
+            className="flex items-center pb-3"
+            style={{
+              gap: "var(--space-md)",
+              borderBottom: "1px solid var(--color-border)",
+            }}
+          >
+            <img
+              src="/logo.jpg"
+              alt="Logo Những Cô Gái"
+              className="h-10 w-10 rounded-full object-cover"
+              style={{ border: "1px solid var(--color-border)" }}
+            />
+            <div>
+              <p
+                className="font-script text-[24px] leading-none"
+                style={{ color: "var(--color-primary)" }}
+              >
+                Những Cô Gái
+              </p>
+              <p
+                style={{
+                  color: "var(--color-text-muted)",
+                  fontSize: "var(--text-caption)",
+                }}
+              >
+                Vận hành Nội bộ · Bản đầu
+              </p>
+            </div>
+          </Link>
+
+          <p
+            className="px-2 pt-1 font-semibold uppercase tracking-wide"
+            style={{
+              color: "var(--color-text-muted)",
+              fontSize: "11px",
+            }}
+          >
+            Phân hệ Bản đầu
+          </p>
+
+          <nav
+            aria-label="Điều hướng chính"
+            className="flex flex-wrap gap-1.5 lg:flex-col"
+          >
+            {visibleItems.map((item) => {
+              const isActive =
+                Boolean(item.href) &&
+                (pathname === item.href || pathname.startsWith(`${item.href}/`));
+
+              if (item.comingSoon || !item.href) {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    className="ncg-touch-target flex items-center justify-between px-3 py-2 text-left opacity-60"
+                    style={{
+                      borderRadius: "var(--radius-control)",
+                      color: "var(--color-text-muted)",
+                      backgroundColor: "transparent",
+                      cursor: "not-allowed",
+                    }}
+                  >
+                    <span className="text-sm font-medium">{item.label}</span>
+                    <span
+                      className="ml-2 rounded px-1.5 py-0.5 text-[11px]"
+                      style={{
+                        border: "1px solid var(--color-border)",
+                        color: "var(--color-text-muted)",
+                      }}
+                    >
+                      Sắp mở
+                    </span>
+                  </button>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="ncg-touch-target flex items-center justify-between px-3 py-2 text-sm"
+                  style={{
+                    borderRadius: "var(--radius-control)",
+                    color: isActive ? "var(--color-primary)" : "var(--color-text)",
+                    backgroundColor: isActive ? "#faf7f2" : "transparent",
+                    border: isActive ? "1px solid #fdba74" : "1px solid transparent",
+                    fontWeight: isActive ? 600 : 500,
+                  }}
+                >
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div
+          className="flex flex-col gap-3 p-4"
+          style={{ borderTop: "1px solid var(--color-border)" }}
+        >
+          {me && (
+            <div
+              className="rounded p-3"
+              style={{
+                backgroundColor: "#faf7f2",
+                border: "1px solid var(--color-border)",
+                borderRadius: "var(--radius-control)",
+              }}
+            >
+              <p
+                className="font-semibold"
+                style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
+              >
+                {me.user.full_name}
+              </p>
+              <p
+                className="mt-1"
+                style={{
+                  color: "var(--color-text-muted)",
+                  fontSize: "var(--text-caption)",
+                }}
+              >
+                Chức vụ: {me.roles.map((r) => r.role_name).join(" + ")}
+              </p>
+              <p
+                style={{
+                  color: "var(--color-text-muted)",
+                  fontSize: "var(--text-caption)",
+                }}
+              >
+                Phạm vi: {scopeLabel}
+              </p>
+            </div>
+          )}
+
+          <Button
+            variant="secondary"
+            loading={loggingOut}
+            loadingText="Đang thoát..."
+            onClick={handleLogout}
+          >
+            Đăng xuất
+          </Button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">{children}</main>
+    </div>
+  );
+}
