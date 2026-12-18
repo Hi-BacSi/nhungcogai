@@ -117,8 +117,9 @@ jobs:
             }
 
             # 3) Kiểm tra sức khỏe TẦNG 1 — container API sống chưa?
-            #    (gọi qua loopback vì compose bind 127.0.0.1:3001)
-            if ! curl -fsS --retry 5 --retry-delay 2 --retry-connrefused \
+            #    (đợi Node.js kịp mở socket listen; dùng --retry-all-errors để thử lại cả lỗi 56/502)
+            sleep 2
+            if ! curl -fsS --retry 8 --retry-delay 2 --retry-all-errors \
                  "http://127.0.0.1:3001/api/health" > /tmp/health-local.json; then
               echo "HEALTH CHECK TẦNG 1 (127.0.0.1:3001) THẤT BẠI cho tag $IMAGE_TAG"
               echo "→ Container API chưa lên hoặc crash; xem: docker compose -f docker-compose.staging.yml logs --tail 50 api"
@@ -128,7 +129,7 @@ jobs:
             echo "Tầng 1 OK: $(cat /tmp/health-local.json)"
 
             # 4) Kiểm tra sức khỏe TẦNG 2 — trọn tuyến Traefik → OpenResty → api?
-            if ! curl -fsS --retry 5 --retry-delay 2 --retry-connrefused \
+            if ! curl -fsS --retry 8 --retry-delay 2 --retry-all-errors \
                  "https://${{ secrets.STAGING_DOMAIN }}/api/health" > /tmp/health-public.json; then
               echo "HEALTH CHECK TẦNG 2 (https://${{ secrets.STAGING_DOMAIN }}/api/health) THẤT BẠI"
               echo "→ Container API sống nhưng tuyến Traefik/1Panel OpenResty lỗi (router/upstream/header)."
