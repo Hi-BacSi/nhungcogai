@@ -46,9 +46,10 @@ jobs:
         id: meta
         run: |
           OWNER_LOWER="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
-          echo "image_name=ghcr.io/${OWNER_LOWER}/nhungcogai-api" >> "$GITHUB_OUTPUT"
+          echo "api_image=ghcr.io/${OWNER_LOWER}/nhungcogai-api" >> "$GITHUB_OUTPUT"
+          echo "web_image=ghcr.io/${OWNER_LOWER}/nhungcogai-web" >> "$GITHUB_OUTPUT"
 
-      - name: Build & push
+      - name: Build & push API
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -56,8 +57,22 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: |
-            ${{ steps.meta.outputs.image_name }}:${{ github.sha }}
-            ${{ steps.meta.outputs.image_name }}:staging-latest
+            ${{ steps.meta.outputs.api_image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.api_image }}:staging-latest
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+      - name: Build & push Web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/web/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.web_image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.web_image }}:staging-latest
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -105,19 +120,19 @@ jobs:
             fi
             echo "Tag trước đó: ${PREVIOUS_TAG:-<không có>}"
 
-            # 2) Kéo image mới rồi bật lại đúng container API (GHCR bắt buộc lowercase).
+            # 2) Kéo image mới rồi bật lại cả container API và Web (GHCR bắt buộc lowercase).
             OWNER_LOWER="$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')"
             export GITHUB_REPOSITORY_OWNER="$OWNER_LOWER"
             docker pull "ghcr.io/$OWNER_LOWER/nhungcogai-api:$IMAGE_TAG"
-            IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml up -d api
+            docker pull "ghcr.io/$OWNER_LOWER/nhungcogai-web:$IMAGE_TAG"
+            IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml up -d api web
 
             print_rollback() {
               echo "Quay lui bằng lệnh:"
-              echo "  cd $PWD && GITHUB_REPOSITORY_OWNER=${OWNER_LOWER} IMAGE_TAG=${PREVIOUS_TAG:-staging-latest} docker compose -f docker-compose.staging.yml up -d api"
+              echo "  cd $PWD && GITHUB_REPOSITORY_OWNER=${OWNER_LOWER} IMAGE_TAG=${PREVIOUS_TAG:-staging-latest} docker compose -f docker-compose.staging.yml up -d api web"
             }
 
-            # 3) Kiểm tra sức khỏe TẦNG 1 — container API sống chưa?
-            #    (đợi Node.js kịp mở socket listen; dùng --retry-all-errors để thử lại cả lỗi 56/502)
+            # 3) Kiểm tra sức khỏe TẦNG 1 — container API & Web sống chưa?
             sleep 2
             if ! curl -fsS --retry 8 --retry-delay 2 --retry-all-errors \
                  "http://127.0.0.1:3001/api/health" > /tmp/health-local.json; then
@@ -126,7 +141,16 @@ jobs:
               print_rollback
               exit 1
             fi
-            echo "Tầng 1 OK: $(cat /tmp/health-local.json)"
+            echo "Tầng 1 API OK: $(cat /tmp/health-local.json)"
+
+            if ! curl -fsS --retry 8 --retry-delay 2 --retry-all-errors \
+                 "http://127.0.0.1:3003/login" > /dev/null; then
+              echo "HEALTH CHECK TẦNG 1 WEB (127.0.0.1:3003/login) THẤT BẠI cho tag $IMAGE_TAG"
+              echo "→ Container Web chưa lên hoặc crash; xem: docker compose -f docker-compose.staging.yml logs --tail 50 web"
+              print_rollback
+              exit 1
+            fi
+            echo "Tầng 1 Web OK (127.0.0.1:3003/login)"
 
             # 4) Kiểm tra sức khỏe TẦNG 2 — trọn tuyến Traefik → OpenResty → api?
             if ! curl -fsS --retry 8 --retry-delay 2 --retry-all-errors \

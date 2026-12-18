@@ -52,6 +52,9 @@ jobs:
       - name: Kiểm tra Dockerfile API
         run: docker build -f src/api/Dockerfile -t nhungcogai-api:ci .
 
+      - name: Kiểm tra Dockerfile Web
+        run: docker build -f src/web/Dockerfile -t nhungcogai-web:ci .
+
   security:
     name: Quét bí mật · Lỗ hổng phụ thuộc
     runs-on: ubuntu-latest

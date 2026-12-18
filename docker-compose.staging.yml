@@ -50,6 +50,26 @@ services:
     logging: *default-logging
     # Non-root đã đặt trong Dockerfile (USER appuser) — không thêm `user:` ở đây.
 
+  web:
+    <<: *default-restart
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-local}/nhungcogai-web:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: src/web/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      API_URL: "http://api:3001"
+      NEXT_PUBLIC_API_URL: "/api"
+    # Cổng 3000 đang có obsidian-web trên VPS, nên map loopback 127.0.0.1:3003 -> 3000.
+    ports:
+      - "127.0.0.1:3003:3000"
+    networks:
+      - staging_internal
+    depends_on:
+      - api
+    logging: *default-logging
+
   postgres:
     <<: *default-restart
     image: postgres:16-alpine
