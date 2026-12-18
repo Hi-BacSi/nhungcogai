@@ -53,3 +53,28 @@ body {
 .ncg-num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Font thương hiệu bên cạnh logo (docs/quy-uoc-giao-dien.md Mục 2). */
+.font-script {
+  font-family: "Corinthia", "Corinthia Fallback", cursive;
+}
+
+/* Vùng chạm tối thiểu 44px x 44px cho thao tác 1 tay trên iOS. */
+.ncg-touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.ncg-card {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.ncg-loading,
+.ncg-data,
+.ncg-empty,
+.ncg-error {
+  width: 100%;
+}
