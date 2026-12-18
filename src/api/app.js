@@ -5,33 +5,79 @@ import swaggerUi from "swagger-ui-express";
 
 import { traceIdMiddleware } from "./middlewares/trace-id.js";
 import { requestLoggerMiddleware } from "./middlewares/request-logger.js";
+import { createAuthnMiddleware } from "./middlewares/authn.js";
+import { createAuthz } from "./middlewares/authz.js";
+import { createLoginRateLimiters } from "./middlewares/rate-limit.js";
 import { notFoundHandler, errorHandler } from "./loi.js";
 import { createApiRouter } from "./routes/index.js";
 import { openApiDocument } from "./docs/openapi.js";
 import { createHealthRepository } from "./repositories/health.repository.js";
+import { createAuthRepository } from "./repositories/auth.repository.js";
+import { createBranchRepository } from "./repositories/branch.repository.js";
+import { createAuditLogRepository } from "./repositories/audit-log.repository.js";
 import { createHealthService } from "./services/health.service.js";
+import { createAuthService } from "./services/auth.service.js";
+import { createBranchService } from "./services/branch.service.js";
+
+const DEV_TEST_FALLBACK_JWT_SECRET =
+  "dev-test-only-jwt-secret-must-be-replaced-in-env-32-chars";
 
 /**
  * Tạo Express app (không listen) để cả máy chủ thật và Supertest dùng chung.
  *
- * Thứ tự middleware bắt buộc theo docs/api.md: TraceId → AuthN → AuthZ → Validate → Service → DB.
- * (Ở Bước 4.2 mới có TraceId + Validate; AuthN/AuthZ bổ sung ở GĐ 5 theo Use Case.)
+ * Thứ tự middleware bắt buộc theo docs/api.md:
+ *   TraceId → AuthN → AuthZ → Validate → Service → DB.
  *
  * KHÔNG gọi `loadEnvOrExit()` ở đây: chỉ tiến trình thật (`index.js`) kiểm tra biến
  * môi trường, nhờ vậy bộ test không bị chặn và không cần dựng `.env`.
  *
  * @param {{
  *   healthRepository?: object,
+ *   authRepository?: object,
+ *   branchRepository?: object,
+ *   auditLogRepository?: object,
  *   appEnv?: string,
  *   stagingDebugToken?: string,
- * }} [deps] cho phép tiêm repository giả khi kiểm thử
+ *   jwtSecret?: string,
+ *   jwtExpiresIn?: string,
+ *   jwtRefreshExpiresIn?: string,
+ *   passwordRounds?: number,
+ *   loginRateLimitOptions?: object,
+ *   extraRoutes?: (ctx: { router: import("express").Router, authn: Function, authz: object }) => void,
+ * }} [deps] cho phép tiêm repository/cấu hình giả khi kiểm thử
  */
 export function createApp(deps = {}) {
+  const appEnv = deps.appEnv ?? process.env.APP_ENV ?? "development";
+  const jwtSecret =
+    deps.jwtSecret ?? process.env.JWT_SECRET ?? DEV_TEST_FALLBACK_JWT_SECRET;
+  const jwtExpiresIn = deps.jwtExpiresIn ?? process.env.JWT_EXPIRES_IN ?? "15m";
+  const jwtRefreshExpiresIn =
+    deps.jwtRefreshExpiresIn ?? process.env.JWT_REFRESH_EXPIRES_IN ?? "7d";
+
   const healthRepository = deps.healthRepository ?? createHealthRepository();
+  const authRepository = deps.authRepository ?? createAuthRepository();
+  const branchRepository = deps.branchRepository ?? createBranchRepository();
+  const auditLogRepository = deps.auditLogRepository ?? createAuditLogRepository();
+
   const healthService = createHealthService({ healthRepository });
+  const authService = createAuthService({
+    authRepository,
+    branchRepository,
+    jwtSecret,
+    jwtExpiresIn,
+    jwtRefreshExpiresIn,
+    passwordRounds: deps.passwordRounds,
+  });
+  const branchService = createBranchService({ branchRepository });
+
+  const authn = createAuthnMiddleware({ authService });
+  const authz = createAuthz({ auditLogRepository });
+  const loginRateLimiters = createLoginRateLimiters(deps.loginRateLimitOptions);
 
   const app = express();
   app.disable("x-powered-by");
+  // Tin cậy reverse proxy (Traefik / OpenResty) 1 lớp để rate-limit đọc đúng IP thật.
+  app.set("trust proxy", 1);
 
   // Bảo mật header; tắt CSP để Swagger UI hiển thị được tài nguyên nội tuyến.
   app.use(helmet({ contentSecurityPolicy: false }));
@@ -54,14 +100,22 @@ export function createApp(deps = {}) {
   );
 
   // --- Toàn bộ endpoint nghiệp vụ nằm dưới /api ---
-  app.use(
-    "/api",
-    createApiRouter({
-      healthService,
-      appEnv: deps.appEnv ?? process.env.APP_ENV ?? "development",
-      stagingDebugToken: deps.stagingDebugToken ?? process.env.STAGING_DEBUG_TOKEN ?? "",
-    }),
-  );
+  const apiRouter = createApiRouter({
+    healthService,
+    authService,
+    branchService,
+    authn,
+    authz,
+    loginRateLimiters,
+    appEnv,
+    stagingDebugToken: deps.stagingDebugToken ?? process.env.STAGING_DEBUG_TOKEN ?? "",
+  });
+
+  if (typeof deps.extraRoutes === "function") {
+    deps.extraRoutes({ router: apiRouter, authn, authz });
+  }
+
+  app.use("/api", apiRouter);
 
   // --- Chuẩn hóa lỗi: 404 APP-002 + khuôn phẳng { code, message, details } ---
   app.use(notFoundHandler);

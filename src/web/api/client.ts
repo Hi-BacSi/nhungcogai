@@ -4,7 +4,8 @@
  * Quy ước (docs/quy-uoc-giao-dien.md Mục 1):
  *  - Mọi request đi qua đây; component/màn hình KHÔNG tự gọi fetch, KHÔNG hardcode URL.
  *  - `api/<nhom>.ts` chỉ chứa hàm gọi HTTP, dùng lại `apiRequest`.
- *  - Xử lý lỗi tập trung: lỗi mạng → APP-001, hết phiên 401 → AUTH-001.
+ *  - Xử lý lỗi tập trung: lỗi mạng → APP-001; 401 tự gọi POST /api/auth/refresh
+ *    (gom 1 lần duy nhất) rồi thử lại; thất bại mới chuyển /login kèm AUTH-001.
  */
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -45,19 +46,16 @@ const SESSION_EXPIRED: ApiErrorBody = {
   details: [],
 };
 
-/**
- * Gọi API và trả JSON đã parse.
- * Tự ném `ApiError` đã chuẩn hóa — nơi gọi chỉ cần bắt `err.code`.
- */
-export async function apiRequest<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const url = `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+let pendingRefresh: Promise<boolean> | null = null;
 
-  let response: Response;
+function isAuthFlowPath(path: string): boolean {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return normalized === "/auth/login" || normalized === "/auth/refresh";
+}
+
+async function performFetch(url: string, options: RequestInit): Promise<Response> {
   try {
-    response = await fetch(url, {
+    return await fetch(url, {
       ...options,
       credentials: "include",
       headers: {
@@ -67,16 +65,51 @@ export async function apiRequest<T>(
       },
     });
   } catch {
-    // Mất mạng / timeout: không có phản hồi HTTP.
     throw new ApiError(NETWORK_ERROR, null);
   }
+}
 
-  if (response.status === 401) {
-    // Hết phiên: một chỗ duy nhất xử lý, không lặp lại ở từng màn hình.
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
+/** Gom mọi lượt refresh 401 đồng thời về một request `POST /api/auth/refresh` duy nhất. */
+async function tryRefreshSession(): Promise<boolean> {
+  if (!pendingRefresh) {
+    pendingRefresh = performFetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        pendingRefresh = null;
+      });
+  }
+  return pendingRefresh;
+}
+
+/**
+ * Gọi API và trả JSON đã parse.
+ * Tự động làm mới token khi gặp `401` (ngoại trừ `/auth/login` và `/auth/refresh`)
+ * rồi phát lại request gốc đúng 1 lần; luôn ném `ApiError` đã chuẩn hóa.
+ */
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${API_BASE}${normalizedPath}`;
+
+  let response = await performFetch(url, options);
+
+  if (response.status === 401 && !isAuthFlowPath(normalizedPath)) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      response = await performFetch(url, options);
     }
-    throw new ApiError(SESSION_EXPIRED, 401);
+
+    if (response.status === 401) {
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+      throw new ApiError(SESSION_EXPIRED, 401);
+    }
   }
 
   const payload = (await response.json().catch(() => null)) as unknown;
