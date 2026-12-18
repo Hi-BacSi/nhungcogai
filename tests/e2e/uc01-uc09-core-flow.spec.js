@@ -24,6 +24,29 @@ test.describe("Checklist luồng sống còn UC-01 & UC-09", () => {
     }
   });
 
+  /**
+   * `getByRole("alert")` mặc định bắt cả announcer ẩn của Next.js
+   * (`#__next-route-announcer__`), nên chỉ xét các `[role="alert"]` của ứng dụng.
+   */
+  const appAlerts = (page) =>
+    page.locator('[role="alert"]').filter({ hasNot: page.locator("#__next-route-announcer__") });
+
+  test("Mở /login khi chưa đăng nhập: form sạch, không báo AUTH-001", async ({ page }) => {
+    await page.goto(`${baseUrl}/login`);
+    await expect(page.locator("#login-username")).toBeVisible();
+    await expect(page.locator("#login-password")).toBeVisible();
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
+  });
+
+  test("Mở trang nội bộ khi phiên hết hạn: đẩy về /login kèm AUTH-001", async ({ page }) => {
+    await page.goto(`${baseUrl}/don-hang`);
+    await expect(page).toHaveURL(/\/login\?reason=expired$/);
+    const alert = appAlerts(page).filter({ hasText: "AUTH-001" });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("Phiên đăng nhập đã hết hạn");
+    await expect(page.locator("#login-username")).toBeVisible();
+  });
+
   test("Đăng nhập sai mật khẩu", async ({ page }) => {
     await page.goto(`${baseUrl}/login`);
     await page.locator("#login-username").fill(SALE_USERNAME);
@@ -47,6 +70,20 @@ test.describe("Checklist luồng sống còn UC-01 & UC-09", () => {
     await expect(page.getByRole("heading", { name: "Danh sách Đơn hàng" })).toBeVisible();
     await expect(page.locator("tbody tr").first()).toBeVisible();
     await expect(page.getByText(/Trang 1 \/ \d+ · Tổng \d+ bản ghi/)).toBeVisible();
+  });
+
+  test("Đã đăng nhập mà mở lại /login thì tự chuyển về /don-hang", async ({ page }) => {
+    await page.goto(`${baseUrl}/login`);
+    await page.locator("#login-username").fill(SALE_USERNAME);
+    await page.locator("#login-password").fill(VALID_PASSWORD);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await expect(page).toHaveURL(/\/don-hang$/);
+
+    await page.goto(`${baseUrl}/login`);
+
+    await expect(page).toHaveURL(/\/don-hang$/);
+    await expect(page.getByRole("heading", { name: "Danh sách Đơn hàng" })).toBeVisible();
+    await expect(page.locator("#login-username")).toHaveCount(0);
   });
 
   test("Tạo đơn hàng mới hợp lệ (chọn sản phẩm/combo, nhập SĐT khách hàng)", async ({ page }) => {
