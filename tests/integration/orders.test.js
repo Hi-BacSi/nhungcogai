@@ -352,7 +352,16 @@ async function buildOrdersTestHarness() {
           name: p.name,
           unit_sale_price_vnd: p.unit_sale_price_vnd,
           is_loyalty_eligible: p.is_loyalty_eligible,
-          combos: state.combos.filter((c) => c.product_id === p.id && c.is_active),
+          combos: state.combos
+            .filter((c) => c.product_id === p.id && c.is_active)
+            .map((c) => ({
+              id: c.id,
+              product_id: c.product_id,
+              name: c.name,
+              paid_quantity: c.paid_quantity,
+              bonus_quantity: c.bonus_quantity,
+              combo_price_vnd: c.combo_price_vnd,
+            })),
         }));
     },
     async findProductsAndCombosByIds({ productIds = [], comboIds = [] }) {
@@ -742,6 +751,8 @@ describe("UC-09 Đơn hàng · API Integration", () => {
       // SHIPPER không được xem danh sách đơn tổng & không được xem đơn của shipper khác
       ["get", "/api/orders", shipperSg, undefined],
       ["get", "/api/orders/1", shipperSg, undefined],
+      // SHIPPER không được gọi /api/products/options
+      ["get", "/api/products/options", shipperSg, undefined],
       // BRANCH_OPS / SHIPPER / ACCOUNTANT không được tra cứu khách hay tạo/sửa đơn
       ["get", "/api/customers?q=0903", bepSg, undefined],
       ["post", "/api/orders", bepSg, { branch_id: 1 }],
@@ -788,6 +799,129 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     const listKeToan = await request(app).get("/api/orders").set("Cookie", keToan);
     expect(listKeToan.status).toBe(200);
     expect(listKeToan.body.data[0].customer_phone_snapshot).toBe("0901234567");
+  });
+
+  it("SCR-05: `?fields` nhận 3 trường mới và `/api/products/options` không lộ giá vốn, không `meta`", async () => {
+    const { app, loginAs } = await buildOrdersTestHarness();
+    const saleSg = await loginAs("sale.sg@local");
+
+    // `items_summary`, `total_quantity`, `picker_name` phải nằm trong danh sách trắng `fields`.
+    const ordersFields = await request(app)
+      .get("/api/orders?fields=id,order_code,items_summary,total_quantity,picker_name")
+      .set("Cookie", saleSg);
+    expect(ordersFields.status, JSON.stringify(ordersFields.body)).toBe(200);
+    expect(ordersFields.body.code).toBeUndefined();
+    expect(ordersFields.body.data[0]).toHaveProperty("items_summary");
+    expect(ordersFields.body.data[0]).toHaveProperty("total_quantity");
+    expect(ordersFields.body.data[0]).toHaveProperty("picker_name");
+
+    // Cột ngoài danh sách trắng vẫn phải bị chặn để không mở lỗ hổng `fields`.
+    const badField = await request(app)
+      .get("/api/orders?fields=unit_ref_cost_vnd")
+      .set("Cookie", saleSg);
+    expect(badField.status).toBe(400);
+    expect(badField.body.code).toBe("VAL-001");
+
+    // `/api/products/options`: chỉ `ACTIVE`, không `meta`, không giá vốn, combo không kèm `is_active`.
+    const opts = await request(app).get("/api/products/options").set("Cookie", saleSg);
+    expect(opts.status).toBe(200);
+    expect(opts.body.meta).toBeUndefined();
+    expect(opts.body.data).toHaveLength(1);
+    const [product] = opts.body.data;
+    expect(product).not.toHaveProperty("unit_ref_cost_vnd");
+    expect(product.combos).toHaveLength(2);
+    expect(product.combos[0]).not.toHaveProperty("unit_ref_cost_vnd");
+    expect(product.combos[0]).not.toHaveProperty("is_active");
+    expect(Object.keys(product.combos[0]).sort()).toEqual([
+      "bonus_quantity",
+      "combo_price_vnd",
+      "id",
+      "name",
+      "paid_quantity",
+      "product_id",
+    ]);
+  });
+
+  it("OpenAPI `/docs.json`: 13 endpoint nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
+    const { app } = await buildOrdersTestHarness();
+    const docs = await request(app).get("/docs.json");
+    expect(docs.status).toBe(200);
+
+    const { paths, components } = docs.body;
+    expect(Object.keys(paths)).toHaveLength(13);
+
+    const expectedErrorCodes = {
+      "200": /^2\d\d$/,
+      "400": /^VAL-00[126]$/,
+      "401": /^AUTH-00[13]$/,
+      "403": /^AUTH-00[256]$/,
+      "404": /^APP-002$/,
+      "409": /^BIZ-0(0\d|1[12])$/,
+      "422": /^(VAL-00[345]|BIZ-01[03])$/,
+      "429": /^(AUTH-004|APP-003)$/,
+      "500": /^(APP-000|DB-001)$/,
+    };
+
+    for (const [route, methods] of Object.entries(paths)) {
+      for (const [method, operation] of Object.entries(methods)) {
+        const label = `${method.toUpperCase()} ${route}`;
+        const responses = operation.responses ?? {};
+        expect(Object.keys(responses).length, `${label} thiếu responses`).toBeGreaterThan(0);
+
+        for (const [status, response] of Object.entries(responses)) {
+          const isSuccess = status.startsWith("2");
+          if (isSuccess) {
+            expect(
+              response.content?.["application/json"]?.schema,
+              `${label} ${status} thiếu schema`,
+            ).toBeDefined();
+            continue;
+          }
+          const ref = response.$ref ?? "";
+          const name = ref.split("/").pop();
+          // Kiểm tra: nếu là $ref -> tra component responses; nếu là object inline (không có $ref) -> dùng trực tiếp
+          let errorResponse;
+          if (ref) {
+            errorResponse = components.responses[name];
+            expect(errorResponse, `${label} ${status} tra component không tồn tại`).toBeDefined();
+          } else {
+            // Object inline (như login 401 khai báo trực tiếp thay vì $ref)
+            errorResponse = response;
+          }
+          expect(
+            errorResponse.content?.["application/json"]?.schema?.$ref,
+            `${label} ${status} phải dùng ErrorResponse`,
+          ).toBe("#/components/schemas/ErrorResponse");
+        }
+
+        // Mọi mã trong `x-error-codes` phải có HTTP status tương ứng trong `responses`.
+        const codes = operation["x-error-codes"] ?? [];
+        expect(codes.length, `${label} thiếu x-error-codes`).toBeGreaterThan(0);
+        for (const code of codes) {
+          const matched = Object.keys(responses).filter((status) =>
+            expectedErrorCodes[status]?.test(code),
+          );
+          expect(matched.length, `${label}: mã ${code} không khớp status nào trong responses`).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    // 5 endpoint ghi của `/api/orders*` phải có `requestBody`.
+    const writeOps = [
+      ["/api/orders", "post"],
+      ["/api/orders/counter-sales", "post"],
+      ["/api/orders/{id}", "patch"],
+      ["/api/orders/{id}/override-freeship", "post"],
+      ["/api/orders/{id}/cancel", "post"],
+    ];
+    for (const [route, method] of writeOps) {
+      expect(paths[route]?.[method]?.requestBody, `${method.toUpperCase()} ${route}`).toBeDefined();
+    }
+
+    // `GET /api/orders` phải có `sort` và `fields`.
+    const orderParams = (paths["/api/orders"].get.parameters ?? []).map((p) => p.name);
+    expect(orderParams).toContain("sort");
+    expect(orderParams).toContain("fields");
   });
 
   it("chặn đầu vào sai tại DTO & Service (VAL-001/002/003/004/005/006, BIZ-003/004/007/010/011/013)", async () => {

@@ -7,11 +7,81 @@
  * Nội dung viết bằng tiếng Việt; mọi mã lỗi tra theo docs/bang-ma-loi.md.
  */
 
+/** Khuôn chi tiết lỗi theo trường. */
+const ERROR_DETAILS_SCHEMA = {
+  type: "array",
+  description: "Chi tiết theo trường; mảng rỗng khi lỗi không gắn trường cụ thể.",
+  items: {
+    type: "object",
+    properties: {
+      field: { type: "string", example: "check_db" },
+      issue: { type: "string", example: "INVALID_ENUM" },
+    },
+  },
+  example: [{ field: "check_db", issue: "INVALID_ENUM" }],
+};
+
+/** Một dòng `order_items` khi trả về trong đơn. */
+const ORDER_ITEM_SCHEMA = {
+  type: "object",
+  properties: {
+    id: { type: "integer", example: 1 },
+    product_id: { type: "integer", example: 1 },
+    product_combo_id: { type: "integer", nullable: true, example: 10 },
+    product_name_snapshot: { type: "string", example: "Sữa chua nếp cẩm" },
+    paid_quantity: { type: "integer", example: 2 },
+    bonus_quantity: { type: "integer", example: 0 },
+    loyalty_bonus_quantity: { type: "integer", example: 0 },
+    total_quantity: { type: "integer", example: 2 },
+    unit_sale_price_vnd: { type: "integer", example: 9000 },
+    line_total_vnd: { type: "integer", example: 180000 },
+  },
+  example: {
+    id: 1,
+    product_id: 1,
+    product_combo_id: 10,
+    product_name_snapshot: "Sữa chua nếp cẩm",
+    paid_quantity: 2,
+    bonus_quantity: 0,
+    loyalty_bonus_quantity: 0,
+    total_quantity: 2,
+    unit_sale_price_vnd: 9000,
+    line_total_vnd: 180000,
+  },
+};
+
+/** Vai trò được gọi — chép lại nguyên văn theo `docs/api.md` Mục 2. */
+const ROLES_TEXT = {
+  public: "`Công khai` — không cần đăng nhập.",
+  authAny:
+    "Cả 5 chức vụ (`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `SHIPPER`, `ACCOUNTANT`) khi đã đăng nhập.",
+  productsOptions:
+    "`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `ACCOUNTANT` — **`SHIPPER` không được gọi** (`403 AUTH-002`).",
+  customers: "`ADMIN`, `SALE_CSKH` · còn lại `403 AUTH-002`.",
+  orderRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
+  orderDetail:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` Của mình.",
+  orderWrite: "`ADMIN` Được · `SALE_CSKH` CN · còn lại `403 AUTH-002`.",
+  counterSale:
+    "`ADMIN` Được · tài khoản **kiêm đồng thời** `SALE_CSKH` + `BRANCH_OPS` cùng 1 chi nhánh · vai trò đơn lẻ `403 AUTH-002`.",
+  adminOnly: "**Chỉ** `ADMIN` · còn lại `403 AUTH-002`.",
+  cancelUnpaid:
+    "`ADMIN` Được · `SALE_CSKH` CN · còn lại `403 AUTH-002` (nhánh `UNPAID`).",
+  cancelPaid:
+    "**Chỉ** `ADMIN` + bắt buộc `reason` · còn lại `403 AUTH-002` (nhánh `PAID`).",
+};
+
+/** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
+function describeWithRoles(roleText, ...rest) {
+  return [`**Vai trò được gọi:** ${roleText}`, "", ...rest].join("\n");
+}
+
 export const openApiDocument = {
   openapi: "3.0.3",
   info: {
     title: "Những Cô Gái — API nội bộ",
-    version: "0.1.0",
+    version: "0.2.0",
     description: [
       "REST API thuần JSON phục vụ vận hành sữa chua nếp cẩm (Sài Gòn · Bảo Lộc).",
       "",
@@ -19,7 +89,7 @@ export const openApiDocument = {
       "chứa nghiệp vụ và kiểm tra quyền `AUTH-002`; frontend không bao giờ truy cập CSDL trực tiếp.",
       "",
       "**Khuôn lỗi thống nhất** (mọi endpoint, không ngoại lệ):",
-      "`{ \"code\": \"AUTH-002\", \"message\": \"…\", \"details\": [] }` — xem `docs/bang-ma-loi.md` v1.2 (30 mã).",
+      '`{ "code": "AUTH-002", "message": "…", "details": [] }` — xem `docs/bang-ma-loi.md` v1.2 (30 mã).',
       "",
       "**Mã tương quan:** mọi phản hồi đều kèm header `X-Trace-Id` để tra log hệ thống.",
     ].join("\n"),
@@ -81,45 +151,675 @@ export const openApiDocument = {
             type: "string",
             description:
               "Câu tiếng Việt hiển thị cho người dùng cuối, chép nguyên văn từ bảng mã lỗi.",
-            example:
-              "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
+            example: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
           },
-          details: {
-            type: "array",
-            description: "Chi tiết theo trường; mảng rỗng khi lỗi không gắn trường cụ thể.",
-            items: {
-              type: "object",
-              properties: {
-                field: { type: "string", example: "check_db" },
-                issue: { type: "string", example: "INVALID_ENUM" },
-              },
-            },
-            example: [{ field: "check_db", issue: "INVALID_ENUM" }],
-          },
+          details: ERROR_DETAILS_SCHEMA,
         },
       },
       HealthResponse: {
         type: "object",
         required: ["status", "database", "checked_at"],
         properties: {
-          status: {
-            type: "string",
-            enum: ["ok"],
-            description: "Tiến trình API đang chạy.",
-            example: "ok",
-          },
+          status: { type: "string", enum: ["ok"], example: "ok" },
           database: {
             type: "string",
             enum: ["up", "down", "skipped"],
             description:
               "`up` = PostgreSQL trả lời; `down` = không kết nối được; `skipped` = DB chưa cấu hình.",
-            example: "skipped",
+            example: "up",
           },
           checked_at: {
             type: "string",
             format: "date-time",
-            description: "Thời điểm kiểm tra (ISO 8601, UTC).",
             example: "2026-12-17T09:45:00.000Z",
+          },
+        },
+      },
+      PaginationMeta: {
+        type: "object",
+        required: ["page", "limit", "total", "total_pages"],
+        properties: {
+          page: { type: "integer", example: 1 },
+          limit: { type: "integer", example: 20 },
+          total: { type: "integer", example: 42 },
+          total_pages: { type: "integer", example: 3 },
+        },
+      },
+      SafeUser: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          username: { type: "string", example: "admin@nhungcogai.local" },
+          full_name: { type: "string", example: "Chủ Shop" },
+        },
+      },
+      RoleSummary: {
+        type: "object",
+        properties: {
+          role_code: { type: "string", example: "ADMIN" },
+          role_name: { type: "string", example: "Chủ shop" },
+          scope_type: {
+            type: "string",
+            description: "`GLOBAL` = mọi chi nhánh; `BRANCH` = một chi nhánh cụ thể.",
+            example: "GLOBAL",
+          },
+          branch_id: { type: "integer", nullable: true, example: null },
+          branch_code: { type: "string", nullable: true, example: "SG" },
+          branch_name: { type: "string", nullable: true, example: "Sài Gòn" },
+        },
+      },
+      BranchSummary: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          code: { type: "string", example: "SG" },
+          name: { type: "string", example: "Sài Gòn" },
+          status: {
+            type: "string",
+            enum: ["ACTIVE", "NOT_OPENED", "PAUSED"],
+            example: "ACTIVE",
+          },
+        },
+      },
+      Branch: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          code: { type: "string", example: "SG" },
+          name: { type: "string", example: "Sài Gòn" },
+          address: { type: "string", example: "12 Nguyễn Trãi, Quận 1" },
+          status: {
+            type: "string",
+            enum: ["ACTIVE", "NOT_OPENED", "PAUSED"],
+            example: "ACTIVE",
+          },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      BranchListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/Branch" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      AuthLoginResponse: {
+        type: "object",
+        properties: {
+          user: { $ref: "#/components/schemas/SafeUser" },
+          roles: { type: "array", items: { $ref: "#/components/schemas/RoleSummary" } },
+          branches: { type: "array", items: { $ref: "#/components/schemas/BranchSummary" } },
+        },
+        example: {
+          user: { id: 1, username: "admin@nhungcogai.local", full_name: "Chủ Shop" },
+          roles: [
+            {
+              role_code: "ADMIN",
+              role_name: "Chủ shop",
+              scope_type: "GLOBAL",
+              branch_id: null,
+              branch_code: null,
+              branch_name: null,
+            },
+          ],
+          branches: [{ id: 1, code: "SG", name: "Sài Gòn", status: "ACTIVE" }],
+        },
+      },
+      AuthRefreshResponse: {
+        type: "object",
+        properties: { refreshed: { type: "boolean", example: true } },
+      },
+      AuthLogoutResponse: {
+        type: "object",
+        properties: { revoked: { type: "boolean", example: true } },
+      },
+      AuthMeResponse: {
+        type: "object",
+        properties: {
+          user: { $ref: "#/components/schemas/SafeUser" },
+          roles: { type: "array", items: { $ref: "#/components/schemas/RoleSummary" } },
+          allowed_branches: {
+            type: "array",
+            items: { $ref: "#/components/schemas/BranchSummary" },
+          },
+        },
+      },
+      ProductComboOption: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 10 },
+          product_id: { type: "integer", example: 1 },
+          name: { type: "string", example: "Combo 5" },
+          paid_quantity: { type: "integer", example: 5 },
+          bonus_quantity: { type: "integer", example: 0 },
+          combo_price_vnd: { type: "integer", example: 45000 },
+        },
+      },
+      ProductOption: {
+        type: "object",
+        description:
+          "Sản phẩm rút gọn cho ô chọn ở form tạo đơn. **Không bao giờ** chứa `unit_ref_cost_vnd`.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          name: { type: "string", example: "Sữa chua nếp cẩm" },
+          unit_sale_price_vnd: { type: "integer", example: 9000 },
+          is_loyalty_eligible: { type: "boolean", example: true },
+          combos: {
+            type: "array",
+            items: { $ref: "#/components/schemas/ProductComboOption" },
+            description: "Combo đang mở thuộc sản phẩm này.",
+          },
+        },
+      },
+      ProductOptionsResponse: {
+        type: "object",
+        description: "**Không** có `meta` — route không nhận `page`/`limit`.",
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: "#/components/schemas/ProductOption" },
+          },
+        },
+      },
+      CustomerSuggestion: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          phone: { type: "string", description: "SĐT đầy đủ.", example: "0903111222" },
+          phone_masked: {
+            type: "string",
+            description: "SĐT đã che, dùng khi chỉ được thấy bản che.",
+            example: "0912***678",
+          },
+          full_name: { type: "string", example: "Chị Thảo" },
+          default_address: {
+            type: "string",
+            example: "12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM",
+          },
+          loyalty_stamp_count: { type: "integer", example: 4 },
+          care_owner_user_id: { type: "integer", nullable: true, example: 2 },
+          last_order_at: {
+            type: "string",
+            format: "date-time",
+            description: "Thời điểm đơn gần nhất.",
+            example: "2026-12-15T07:30:00.000Z",
+          },
+          last_order_code: { type: "string", example: "ORD-SG-20261215-001" },
+        },
+      },
+      CustomerSearchResponse: {
+        type: "object",
+        description:
+          "**Tối đa 5 bản ghi**, **không** `meta.total` — ngoại lệ NĐ 13/2023 (docs/api.md Mục 1.8).",
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: "#/components/schemas/CustomerSuggestion" },
+          },
+        },
+      },
+      OrderItemInput: {
+        type: "object",
+        required: ["product_id", "paid_quantity"],
+        properties: {
+          product_id: { type: "integer", description: "Số nguyên dương." },
+          product_combo_id: {
+            type: "integer",
+            nullable: true,
+            description: "Số nguyên dương hoặc `null`.",
+          },
+          paid_quantity: {
+            type: "integer",
+            description:
+              "Số nguyên. Giá trị ≤ 0 vẫn qua DTO để service trả `422 VAL-003`.",
+          },
+        },
+      },
+      CreateOrderRequest: {
+        type: "object",
+        required: [
+          "branch_id",
+          "customer_phone",
+          "customer_name",
+          "delivery_method",
+          "delivery_scheduled_at",
+          "items",
+        ],
+        properties: {
+          branch_id: { type: "integer", description: "Số nguyên dương." },
+          customer_phone: {
+            type: "string",
+            description: "SĐT Việt Nam, tự chuẩn hóa `+84…` → `0…`.",
+            example: "0903111222",
+          },
+          customer_name: { type: "string", maxLength: 120, example: "Chị Thảo" },
+          delivery_method: {
+            type: "string",
+            enum: ["INTERNAL_BIKE", "SELF_PICKUP"],
+            example: "SELF_PICKUP",
+          },
+          delivery_address: {
+            type: "string",
+            maxLength: 300,
+            nullable: true,
+            description: "**Bắt buộc** khi `delivery_method = INTERNAL_BIKE`.",
+          },
+          delivery_scheduled_at: {
+            type: "string",
+            description: "ISO 8601 hoặc `YYYY-MM-DD`. Quá khứ → `422 VAL-004`.",
+            example: "2026-12-20T10:00:00.000Z",
+          },
+          care_owner_user_id: { type: "integer", nullable: true, example: 2 },
+          allow_wait_next_batch: {
+            type: "boolean",
+            default: false,
+            description: "Khách hẹn giao ngày sau → `WAITING_NEXT_BATCH`.",
+          },
+          force_loyalty_redeem: {
+            type: "boolean",
+            default: false,
+            description:
+              "Ép đổi thưởng; nếu chưa đủ 5 hũ trả tiền → `422 BIZ-013`.",
+          },
+          note: { type: "string", maxLength: 1000, nullable: true },
+          items: {
+            type: "array",
+            minItems: 1,
+            items: { $ref: "#/components/schemas/OrderItemInput" },
+          },
+        },
+      },
+      CounterSaleRequest: {
+        type: "object",
+        required: ["branch_id", "payment_method", "amount_paid_vnd", "items"],
+        properties: {
+          branch_id: { type: "integer", description: "Số nguyên dương." },
+          is_walk_in: {
+            type: "boolean",
+            default: false,
+            description: "Khách vãng lai — khi `true` thì không cần SĐT/tên.",
+          },
+          customer_phone: { type: "string", nullable: true },
+          customer_name: { type: "string", maxLength: 120, nullable: true },
+          payment_method: {
+            type: "string",
+            enum: ["CASH", "BANK_TRANSFER"],
+            example: "CASH",
+          },
+          amount_paid_vnd: {
+            type: "integer",
+            description: "≤ 0 → `422 VAL-003`.",
+            example: 45000,
+          },
+          force_loyalty_redeem: { type: "boolean", default: false },
+          note: { type: "string", maxLength: 1000, nullable: true },
+          items: {
+            type: "array",
+            minItems: 1,
+            items: { $ref: "#/components/schemas/OrderItemInput" },
+          },
+        },
+      },
+      UpdateOrderRequest: {
+        type: "object",
+        description:
+          "Sửa một phần. Phải có **ít nhất một trường** — body rỗng → `400 VAL-001`.",
+        properties: {
+          customer_name: { type: "string", maxLength: 120 },
+          delivery_address: { type: "string", maxLength: 300, nullable: true },
+          delivery_scheduled_at: { type: "string" },
+          delivery_method: {
+            type: "string",
+            enum: ["INTERNAL_BIKE", "SELF_PICKUP"],
+          },
+          allow_wait_next_batch: { type: "boolean" },
+          force_loyalty_redeem: { type: "boolean" },
+          note: { type: "string", maxLength: 1000, nullable: true },
+          items: {
+            type: "array",
+            minItems: 1,
+            items: { $ref: "#/components/schemas/OrderItemInput" },
+          },
+        },
+      },
+      OverrideFreeshipRequest: {
+        type: "object",
+        required: ["reason"],
+        properties: {
+          reason: {
+            type: "string",
+            description: "Thiếu/rỗng → `422 BIZ-010`.",
+            example: "Khách đặt lặp trong tuần",
+          },
+        },
+      },
+      CancelOrderRequest: {
+        type: "object",
+        properties: {
+          reason: {
+            type: "string",
+            nullable: true,
+            description:
+              "Tùy chọn với đơn `UNPAID`; **bắt buộc** với đơn `PAID` → thiếu thì `422 BIZ-010`.",
+          },
+        },
+      },
+      OrderTotals: {
+        type: "object",
+        properties: {
+          subtotal_vnd: { type: "integer", example: 90000 },
+          shipping_fee_customer_vnd: { type: "integer", example: 0 },
+          shipping_fee_shop_vnd: { type: "integer", example: 0 },
+          total_payable_vnd: { type: "integer", example: 90000 },
+          total_amount_vnd: {
+            type: "integer",
+            description:
+              "Alias của `total_payable_vnd` do service sinh ra để giữ tương thích frontend.",
+            example: 90000,
+          },
+        },
+      },
+      LoyaltyResult: {
+        type: "object",
+        properties: {
+          stamp_count: { type: "integer", example: 0 },
+          redeemed: { type: "boolean", example: true },
+        },
+      },
+      OrderSummary: {
+        type: "object",
+        description:
+          "Một dòng trong `GET /api/orders` (SCR-05). Có `items_summary`, `total_quantity`, `picker_name`.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          order_code: { type: "string", example: "ORD-SG-20261215-001" },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          customer_id: { type: "integer", nullable: true, example: 1 },
+          customer_name_snapshot: { type: "string", example: "Chị Thảo" },
+          customer_phone_snapshot: {
+            type: "string",
+            description: "Bị che với `BRANCH_OPS` đơn lẻ (dạng `0912***678`).",
+          },
+          delivery_address_snapshot: {
+            type: "string",
+            nullable: true,
+            description: "Bị rút gọn còn quận với `BRANCH_OPS` đơn lẻ.",
+          },
+          delivery_method: {
+            type: "string",
+            enum: ["INTERNAL_BIKE", "SELF_PICKUP"],
+          },
+          status: {
+            type: "string",
+            enum: [
+              "WAITING_PREP",
+              "WAITING_NEXT_BATCH",
+              "PREPARING",
+              "READY_FOR_DELIVERY",
+              "DELIVERING",
+              "COMPLETED",
+              "DELIVERY_FAILED",
+              "CANCELLED",
+            ],
+          },
+          payment_status: { type: "string", enum: ["UNPAID", "PAID"] },
+          delivery_scheduled_at: { type: "string", format: "date-time" },
+          subtotal_vnd: { type: "integer", example: 90000 },
+          shipping_fee_customer_vnd: { type: "integer", example: 0 },
+          total_payable_vnd: { type: "integer", example: 90000 },
+          is_first_order_freeship: { type: "boolean", example: false },
+          note: { type: "string", nullable: true },
+          assigned_picker_user_id: { type: "integer", nullable: true, example: 2 },
+          assigned_shipper_user_id: { type: "integer", nullable: true, example: null },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+          items_summary: {
+            type: "string",
+            description: 'Chuỗi gộp `tên × số_lượng`, ví dụ `"Sữa chua nếp cẩm × 2"`.',
+            example: "Sữa chua nếp cẩm × 2",
+          },
+          total_quantity: {
+            type: "integer",
+            description: "Tổng số hũ trong đơn.",
+            example: 2,
+          },
+          picker_name: {
+            type: "string",
+            nullable: true,
+            description: "Tên người soạn hàng (ghép từ `users.full_name`).",
+            example: "Lê Quốc Bảo",
+          },
+        },
+      },
+      OrderListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/OrderSummary" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      OrderDetail: {
+        type: "object",
+        description:
+          "Chi tiết đơn (SCR-07). Route **không** nhận `?fields`; luôn trả đủ khối lồng nhau.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          order_code: { type: "string", example: "ORD-SG-20261215-001" },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          customer_id: { type: "integer", nullable: true, example: 1 },
+          customer_name_snapshot: { type: "string", example: "Chị Thảo" },
+          customer_phone_snapshot: {
+            type: "string",
+            description: "Bị che với `BRANCH_OPS` đơn lẻ.",
+          },
+          delivery_address_snapshot: {
+            type: "string",
+            nullable: true,
+            description: "Bị rút gọn với `BRANCH_OPS` đơn lẻ.",
+          },
+          delivery_method: {
+            type: "string",
+            enum: ["INTERNAL_BIKE", "SELF_PICKUP"],
+          },
+          delivery_scheduled_at: { type: "string", format: "date-time" },
+          status: {
+            type: "string",
+            enum: [
+              "WAITING_PREP",
+              "WAITING_NEXT_BATCH",
+              "PREPARING",
+              "READY_FOR_DELIVERY",
+              "DELIVERING",
+              "COMPLETED",
+              "DELIVERY_FAILED",
+              "CANCELLED",
+            ],
+          },
+          payment_status: { type: "string", enum: ["UNPAID", "PAID"] },
+          is_first_order_freeship: { type: "boolean", example: false },
+          is_freeship_overridden: { type: "boolean", example: false },
+          freeship_override_reason: { type: "string", nullable: true },
+          shipping_fee_customer_vnd: { type: "integer" },
+          shipping_fee_shop_vnd: { type: "integer" },
+          subtotal_vnd: { type: "integer" },
+          total_payable_vnd: { type: "integer" },
+          note: { type: "string", nullable: true },
+          cancel_reason: { type: "string", nullable: true },
+          assigned_picker_user_id: { type: "integer", nullable: true },
+          assigned_shipper_user_id: { type: "integer", nullable: true },
+          picker_name: {
+            type: "string",
+            nullable: true,
+            description: "Tên người soạn hàng (ghép từ `users.full_name`).",
+            example: "Lê Quốc Bảo",
+          },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+          items: { type: "array", items: ORDER_ITEM_SCHEMA },
+          status_histories: {
+            type: "array",
+            description: "Lịch sử chuyển trạng thái, sắp tăng dần theo thời gian.",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "integer", example: 1 },
+                from_status: {
+                  type: "string",
+                  nullable: true,
+                  description: "`null` ở dòng khởi tạo.",
+                },
+                to_status: { type: "string" },
+                reason: { type: "string", nullable: true },
+                changed_at: { type: "string", format: "date-time" },
+                changed_by_user_id: { type: "integer", nullable: true },
+                changed_by_name: { type: "string", nullable: true },
+              },
+            },
+          },
+          allocations: {
+            type: "array",
+            description: "Phân bổ lô FEFO: `OUTBOUND` khi xuất, `RETURN_RESTOCK` khi hoàn.",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "integer" },
+                order_item_id: { type: "integer" },
+                production_batch_id: { type: "integer" },
+                batch_code: { type: "string" },
+                expires_at: { type: "string", format: "date-time" },
+                allocation_type: {
+                  type: "string",
+                  enum: ["OUTBOUND", "RETURN_RESTOCK"],
+                },
+                quantity: { type: "integer" },
+                allocated_at: { type: "string", format: "date-time" },
+              },
+            },
+          },
+          payment: {
+            type: "object",
+            nullable: true,
+            description: "`null` khi đơn chưa thu tiền.",
+            properties: {
+              id: { type: "integer" },
+              payment_method: {
+                type: "string",
+                enum: ["CASH", "BANK_TRANSFER"],
+              },
+              amount_paid_vnd: { type: "integer", example: 45000 },
+              paid_at: { type: "string", format: "date-time" },
+              collected_by_user_id: { type: "integer", nullable: true },
+              note: { type: "string", nullable: true },
+            },
+          },
+          loyalty_ledgers: {
+            type: "array",
+            description: "Sổ cái tích điểm của đơn (EARN / REDEEM / EARN_REVERT / REDEEM_REVERT).",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "integer" },
+                event_type: {
+                  type: "string",
+                  enum: ["EARN", "REDEEM", "EARN_REVERT", "REDEEM_REVERT"],
+                },
+                delta_stamps: { type: "integer" },
+                note: { type: "string", nullable: true },
+                created_at: { type: "string", format: "date-time" },
+              },
+            },
+          },
+        },
+      },
+      CreateOrderResponse: {
+        type: "object",
+        description: "Đơn vừa tạo + dòng hàng + tổng tiền + kết quả tích điểm.",
+        properties: {
+          id: { type: "integer" },
+          order_code: { type: "string" },
+          branch_code: { type: "string" },
+          status: { type: "string" },
+          payment_status: { type: "string", enum: ["UNPAID", "PAID"] },
+          items: { type: "array", items: ORDER_ITEM_SCHEMA },
+          totals: { $ref: "#/components/schemas/OrderTotals" },
+          loyalty: { $ref: "#/components/schemas/LoyaltyResult" },
+        },
+      },
+      CounterSaleResponse: {
+        type: "object",
+        description: "Đơn tại quầy đã hoàn tất: `SELF_PICKUP` + `PAID` + `COMPLETED`.",
+        properties: {
+          id: { type: "integer" },
+          order_code: { type: "string" },
+          branch_code: { type: "string" },
+          status: { type: "string", example: "COMPLETED" },
+          payment_status: { type: "string", example: "PAID" },
+          items: { type: "array", items: ORDER_ITEM_SCHEMA },
+          payment: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "integer" },
+              payment_method: {
+                type: "string",
+                enum: ["CASH", "BANK_TRANSFER"],
+              },
+              amount_paid_vnd: { type: "integer" },
+              paid_at: { type: "string", format: "date-time" },
+              collected_by_user_id: { type: "integer", nullable: true },
+            },
+          },
+          totals: { $ref: "#/components/schemas/OrderTotals" },
+          loyalty: { $ref: "#/components/schemas/LoyaltyResult" },
+        },
+      },
+      UpdateOrderResponse: {
+        type: "object",
+        description:
+          "Đơn sau sửa. **`items` + `totals` + `loyalty` chỉ xuất hiện khi request truyền `items`.**",
+        properties: {
+          id: { type: "integer" },
+          order_code: { type: "string" },
+          branch_code: { type: "string" },
+          status: { type: "string" },
+          payment_status: { type: "string", enum: ["UNPAID", "PAID"] },
+          items: {
+            type: "array",
+            description: "Chỉ có khi request truyền `items`.",
+            items: ORDER_ITEM_SCHEMA,
+          },
+          totals: { $ref: "#/components/schemas/OrderTotals" },
+          loyalty: { $ref: "#/components/schemas/LoyaltyResult" },
+        },
+      },
+      OverrideFreeshipResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          shipping_fee_customer_vnd: { type: "integer", example: 0 },
+          total_payable_vnd: { type: "integer", example: 90000 },
+          is_freeship_overridden: { type: "boolean", example: true },
+        },
+      },
+      CancelOrderResponse: {
+        type: "object",
+        description: "Cùng một khuôn cho cả 2 nhánh `UNPAID` và `PAID`.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          status: { type: "string", enum: ["CANCELLED"], example: "CANCELLED" },
+          payment_status: { type: "string", enum: ["UNPAID", "PAID"], example: "PAID" },
+          restocked_quantity: {
+            type: "integer",
+            description: "Số hũ đã hoàn về lô (0 nếu chưa từng xuất kho).",
+            example: 7,
+          },
+          loyalty_reverted: {
+            type: "boolean",
+            description: "`true` khi đã hoàn tem tích điểm.",
+            example: true,
           },
         },
       },
@@ -132,9 +832,35 @@ export const openApiDocument = {
             schema: { $ref: "#/components/schemas/ErrorResponse" },
             example: {
               code: "VAL-001",
-              message:
-                "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
+              message: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
               details: [{ field: "check_db", issue: "INVALID_ENUM" }],
+            },
+          },
+        },
+      },
+      Error401: {
+        description: "Chưa đăng nhập / JWT hoặc phiên hết hạn (`AUTH-001`).",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/ErrorResponse" },
+            example: {
+              code: "AUTH-001",
+              message: "Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.",
+              details: [],
+            },
+          },
+        },
+      },
+      Error403: {
+        description:
+          "Đã xác định danh tính nhưng không đủ quyền (`AUTH-002`), tài khoản bị khóa (`AUTH-005`) hoặc chưa phân quyền (`AUTH-006`).",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/ErrorResponse" },
+            example: {
+              code: "AUTH-002",
+              message: "Không đủ quyền theo chức vụ và phạm vi chi nhánh.",
+              details: [],
             },
           },
         },
@@ -148,6 +874,48 @@ export const openApiDocument = {
               code: "APP-002",
               message:
                 "Không tìm thấy dữ liệu yêu cầu, vui lòng tải lại trang hoặc kiểm tra lại đường dẫn.",
+              details: [],
+            },
+          },
+        },
+      },
+      Error409: {
+        description:
+          "Xung đột dữ liệu (`BIZ-001`…`BIZ-009`, `BIZ-011`, `BIZ-012`): trùng mã, đơn đã khóa, thiếu tồn FEFO.",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/ErrorResponse" },
+            example: {
+              code: "BIZ-007",
+              message: "Đơn hàng đã khóa, không thể thay đổi.",
+              details: [],
+            },
+          },
+        },
+      },
+      Error422: {
+        description:
+          "Đúng định dạng nhưng sai luật nghiệp vụ (`VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010`, `BIZ-013`).",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/ErrorResponse" },
+            example: {
+              code: "VAL-005",
+              message: "Khoảng thời gian không hợp lệ.",
+              details: [{ field: "from", issue: "INVALID_RANGE" }],
+            },
+          },
+        },
+      },
+      Error429: {
+        description:
+          "Khóa 15 phút sau 5 lần sai mật khẩu (`AUTH-004`) hoặc vượt ngưỡng tra cứu (`APP-003`).",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/ErrorResponse" },
+            example: {
+              code: "APP-003",
+              message: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.",
               details: [],
             },
           },
@@ -174,24 +942,20 @@ export const openApiDocument = {
         tags: ["Hệ thống"],
         summary: "Kiểm tra sống của API và cơ sở dữ liệu",
         operationId: "getHealth",
-        description: [
-          "**Vai trò được gọi:** `Công khai` — không cần đăng nhập, không cần cookie JWT `ncg_access`.",
-          "",
+        description: describeWithRoles(
+          ROLES_TEXT.public,
           "Dùng cho health check của reverse proxy và cho người mới clone repo xác nhận API đã lên.",
           "",
           "**Tham số `check_db`:**",
           "- bỏ trống hoặc `false` → chỉ kiểm tra tiến trình API; trạng thái CSDL trả mềm (`up`/`down`/`skipped`) và **không** báo lỗi.",
           "- `true` → CSDL **bắt buộc** phải sống; nếu không, trả `500 DB-001`.",
-          "",
-          "**Mã lỗi có thể gặp:** `VAL-001` (400), `APP-002` (404 — sai đường dẫn), `DB-001` (500), `APP-000` (500).",
-        ].join("\n"),
+        ),
         parameters: [
           {
             name: "check_db",
             in: "query",
             required: false,
-            description:
-              "Bật kiểm tra CSDL nghiêm ngặt. Nhận đúng chuỗi `true`/`false`.",
+            description: "Bật kiểm tra CSDL nghiêm ngặt. Nhận đúng chuỗi `true`/`false`.",
             schema: { type: "string", enum: ["true", "false"] },
             example: "true",
           },
@@ -216,7 +980,11 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/HealthResponse" },
-                example: { status: "ok", database: "skipped", checked_at: "2026-12-17T09:45:00.000Z" },
+                example: {
+                  status: "ok",
+                  database: "up",
+                  checked_at: "2026-12-17T09:45:00.000Z",
+                },
               },
             },
           },
@@ -232,8 +1000,10 @@ export const openApiDocument = {
         tags: ["Xác thực"],
         summary: "Đăng nhập hệ thống (UC-01)",
         operationId: "authLogin",
-        description:
-          "Xác thực tài khoản và cấp Access JWT (15 phút, cookie `ncg_access`) + Refresh Token (7 ngày trượt, cookie `ncg_refresh`). Giới hạn tần suất theo IP/tài khoản (`APP-003`) và khóa 15 phút sau 5 lần sai (`AUTH-004`).",
+        description: describeWithRoles(
+          ROLES_TEXT.authAny,
+          "Xác thực tài khoản và cấp Access JWT (15 phút, cookie `ncg_access`) + Refresh Token (trượt 7 ngày, cookie `ncg_refresh`). Giới hạn tần suất theo IP/tài khoản (`429 APP-003`) và khóa 15 phút sau 5 lần sai (`429 AUTH-004`).",
+        ),
         requestBody: {
           required: true,
           content: {
@@ -250,13 +1020,34 @@ export const openApiDocument = {
           },
         },
         responses: {
-          "200": { description: "Đăng nhập thành công; thiết lập 2 cookie HttpOnly." },
+          "200": {
+            description: "Đăng nhập thành công; thiết lập 2 cookie HttpOnly.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AuthLoginResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
-          "401": { description: "Sai tài khoản hoặc mật khẩu (`AUTH-003`)." },
-          "403": { description: "Tài khoản bị khóa (`AUTH-005`) hoặc chưa phân quyền (`AUTH-006`)." },
-          "429": { description: "Khóa 15 phút (`AUTH-004`) hoặc vượt ngưỡng tần suất (`APP-003`)." },
+          "401": {
+            description: "Sai tài khoản hoặc mật khẩu (`AUTH-003`).",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ErrorResponse" },
+              },
+            },
+          },
+          "403": { $ref: "#/components/responses/Error403" },
+          "429": { $ref: "#/components/responses/Error429" },
         },
-        "x-error-codes": ["VAL-001", "AUTH-003", "AUTH-004", "AUTH-005", "AUTH-006", "APP-003"],
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-003",
+          "AUTH-004",
+          "AUTH-005",
+          "AUTH-006",
+          "APP-003",
+        ],
       },
     },
     "/api/auth/refresh": {
@@ -264,11 +1055,23 @@ export const openApiDocument = {
         tags: ["Xác thực"],
         summary: "Làm mới Access JWT từ cookie `ncg_refresh`",
         operationId: "authRefresh",
-        description: "Xoay Refresh Token mới (tối đa 30 ngày) và cấp Access JWT mới.",
+        description: describeWithRoles(
+          ROLES_TEXT.authAny,
+          "Xoay Refresh Token mới (trượt 7 ngày, trần tuyệt đối 30 ngày tính từ lúc tạo phiên) và cấp Access JWT mới. **Ghi lại cả 2 cookie** `ncg_access` + `ncg_refresh`.",
+          "",
+          "**Mã lỗi:** `401 AUTH-001` (không có/hết hạn/thu hồi token), `403 AUTH-005` (tài khoản bị khóa), `403 AUTH-006` (mất phân quyền).",
+        ),
         responses: {
-          "200": { description: "Gia hạn thành công." },
-          "401": { description: "Phiên hết hạn hoặc đã thu hồi (`AUTH-001`)." },
-          "403": { description: "Tài khoản bị khóa (`AUTH-005`) hoặc mất quyền (`AUTH-006`)." },
+          "200": {
+            description: "Gia hạn thành công; xoay mới cả 2 cookie.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AuthRefreshResponse" },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
         },
         "x-error-codes": ["AUTH-001", "AUTH-005", "AUTH-006"],
       },
@@ -279,11 +1082,23 @@ export const openApiDocument = {
         summary: "Đăng xuất và thu hồi phiên phía máy chủ",
         operationId: "authLogout",
         security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.authAny,
+          "Thu hồi `user_sessions.revoked_at` và xóa cả 2 cookie. Đi qua middleware AuthN nên tài khoản bị khóa giữa chừng vẫn nhận `403 AUTH-005`/`AUTH-006`.",
+        ),
         responses: {
-          "200": { description: "Đã thu hồi phiên và xóa cookie." },
-          "401": { description: "Chưa đăng nhập hoặc phiên hết hạn (`AUTH-001`)." },
+          "200": {
+            description: "Đã thu hồi phiên và xóa cookie.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AuthLogoutResponse" },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
         },
-        "x-error-codes": ["AUTH-001"],
+        "x-error-codes": ["AUTH-001", "AUTH-005", "AUTH-006"],
       },
     },
     "/api/auth/me": {
@@ -292,10 +1107,21 @@ export const openApiDocument = {
         summary: "Xem thông tin tài khoản, chức vụ và chi nhánh được phép",
         operationId: "authMe",
         security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.authAny,
+          "Trả `{ user, roles, allowed_branches }` của chính phiên đang đăng nhập.",
+        ),
         responses: {
-          "200": { description: "Thông tin phiên hiện tại." },
-          "401": { description: "Chưa đăng nhập hoặc phiên hết hạn (`AUTH-001`)." },
-          "403": { description: "Tài khoản bị khóa (`AUTH-005`) hoặc chưa phân quyền (`AUTH-006`)." },
+          "200": {
+            description: "Thông tin phiên hiện tại.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AuthMeResponse" },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
         },
         "x-error-codes": ["AUTH-001", "AUTH-005", "AUTH-006"],
       },
@@ -306,19 +1132,61 @@ export const openApiDocument = {
         summary: "Danh sách chi nhánh được phép xem theo quyền 2 trục",
         operationId: "listBranches",
         security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.authAny,
+          "`ADMIN`/`ACCOUNTANT` thấy mọi chi nhánh; `SALE_CSKH`/`BRANCH_OPS`/`SHIPPER` chỉ thấy chi nhánh trong phạm vi của mình.",
+          "",
+          "**Tham số nhận:** `branch_id`, `status` (nhiều giá trị, phân tách dấu phẩy), `sort` (`code`, `name`, `created_at`), `fields`, `page`, `limit`. Route **không** nhận `q`.",
+        ),
         parameters: [
-          { name: "branch_id", in: "query", schema: { type: "integer" } },
-          { name: "status", in: "query", schema: { type: "string" } },
-          { name: "sort", in: "query", schema: { type: "string" } },
-          { name: "fields", in: "query", schema: { type: "string" } },
+          {
+            name: "branch_id",
+            in: "query",
+            schema: { type: "integer" },
+            description: "Số nguyên dương. Ngoài phạm vi → `403 AUTH-002`.",
+          },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Nhiều giá trị phân tách dấu phẩy: `NOT_OPENED`, `ACTIVE`, `PAUSED`.",
+            example: "ACTIVE,PAUSED",
+          },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`code`, `name`, `created_at`; hỗ trợ `-col` hoặc `col:desc`. Mặc định `code:asc`.",
+            example: "name:asc",
+          },
+          {
+            name: "fields",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`id`, `code`, `name`, `address`, `status`, `created_at`, `updated_at`.",
+          },
           { name: "page", in: "query", schema: { type: "integer", default: 1 } },
-          { name: "limit", in: "query", schema: { type: "integer", default: 20 } },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", default: 20, maximum: 100 },
+          },
         ],
         responses: {
-          "200": { description: "Danh sách chi nhánh kèm `meta` phân trang." },
+          "200": {
+            description: "Danh sách chi nhánh kèm `meta` phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/BranchListResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Truy cập chi nhánh ngoài phạm vi (`AUTH-002`)." },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
       },
@@ -329,11 +1197,27 @@ export const openApiDocument = {
         summary: "Danh sách sản phẩm & combo đang bán (không kèm giá vốn)",
         operationId: "listProductOptions",
         security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsOptions,
+          "Trả **mọi** sản phẩm `ACTIVE` kèm combo `is_active = true` của từng sản phẩm.",
+          "",
+          "**Không** nhận `page`/`limit` và **không** trả `meta` — đây là danh mục rút gọn cho ô chọn ở form tạo đơn, không phải danh sách phân trang.",
+          "",
+          "**Bảo mật:** `unit_ref_cost_vnd` **không bao giờ** xuất hiện trong response (Sale không được biết giá vốn).",
+        ),
         responses: {
-          "200": { description: "Danh sách sản phẩm và combo." },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
+          "200": {
+            description: "Danh sách sản phẩm và combo (không có `meta`, không có giá vốn).",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ProductOptionsResponse" },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
         },
-        "x-error-codes": ["AUTH-001"],
+        "x-error-codes": ["AUTH-001", "AUTH-002"],
       },
     },
     "/api/customers": {
@@ -342,17 +1226,41 @@ export const openApiDocument = {
         summary: "Tra cứu khách cho ô gợi ý khi lên đơn (tối đa 5 dòng)",
         operationId: "searchCustomers",
         security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "Ngoại lệ **NĐ 13/2023**: tìm kiếm có chủ đích, **không** phân trang.",
+          "",
+          "**Luật cứng:**",
+          "- `q` **bắt buộc**, ≥ 3 ký tự (SĐT đã chuẩn hóa hoặc tên bỏ dấu). Thiếu/ngắn hơn → `400 VAL-006`.",
+          "- Route chỉ nhận **`q`**; mọi tham số khác (`sort`, `page`, `limit`, `status`…) → `400 VAL-001`.",
+          "- Trả **tối đa 5 bản ghi**, **không** `meta.total`.",
+          "- Vượt ngưỡng 60 lượt/phút trên mỗi tài khoản → `429 APP-003`.",
+        ),
         parameters: [
-          { name: "q", in: "query", required: true, schema: { type: "string", minLength: 3 } },
+          {
+            name: "q",
+            in: "query",
+            required: true,
+            schema: { type: "string", minLength: 3 },
+            description: "Từ khóa ≥ 3 ký tự.",
+            example: "0903",
+          },
         ],
         responses: {
-          "200": { description: "Tối đa 5 khách phù hợp (không trả `meta.total`)." },
-          "400": { description: "Từ khoá < 3 ký tự (`VAL-006`)." },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Không có quyền (`AUTH-002`)." },
-          "429": { description: "Tra cứu quá nhanh (`APP-003`)." },
+          "200": {
+            description: "Tối đa 5 khách phù hợp (không trả `meta.total`).",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CustomerSearchResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "429": { $ref: "#/components/responses/Error429" },
         },
-        "x-error-codes": ["VAL-006", "AUTH-001", "AUTH-002", "APP-003"],
+        "x-error-codes": ["VAL-001", "VAL-006", "AUTH-001", "AUTH-002", "APP-003"],
       },
     },
     "/api/orders": {
@@ -361,26 +1269,95 @@ export const openApiDocument = {
         summary: "Danh sách đơn hàng theo phân quyền & bộ lọc (SCR-05)",
         operationId: "listOrders",
         security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.orderRead,
+          "**Mặc định khoảng ngày:** `from` = hôm nay − 7 ngày, `to` = hôm nay. Vượt 366 ngày → `422 VAL-005`.",
+          "",
+          "**Mỗi dòng trả về** có thêm 3 trường tổng hợp của `SCR-05`: `items_summary`, `total_quantity`, `picker_name`.",
+          "",
+          "**Che PII:** `BRANCH_OPS` đơn lẻ bị che `customer_phone_snapshot` (dạng `0912***678`) và rút gọn `delivery_address_snapshot`.",
+          "",
+          "**`sort` hợp lệ:** `created_at`, `order_code`, `delivery_scheduled_at`, `total_payable_vnd`, `status`.",
+          "",
+          "**`fields` hợp lệ:** `id`, `order_code`, `branch_id`, `branch_code`, `customer_id`, `customer_name_snapshot`, `customer_phone_snapshot`, `delivery_address_snapshot`, `delivery_method`, `status`, `payment_status`, `delivery_scheduled_at`, `subtotal_vnd`, `shipping_fee_customer_vnd`, `total_payable_vnd`, `is_first_order_freeship`, `note`, `assigned_picker_user_id`, `assigned_shipper_user_id`, `created_at`, `updated_at`, `picker_name`, `items_summary`, `total_quantity`.",
+        ),
         parameters: [
           { name: "branch_id", in: "query", schema: { type: "integer" } },
-          { name: "status", in: "query", schema: { type: "string" } },
-          { name: "delivery_method", in: "query", schema: { type: "string", enum: ["INTERNAL_BIKE", "SELF_PICKUP"] } },
-          { name: "payment_status", in: "query", schema: { type: "string", enum: ["UNPAID", "PAID"] } },
-          { name: "q", in: "query", schema: { type: "string" } },
-          { name: "from", in: "query", schema: { type: "string", format: "date" } },
-          { name: "to", in: "query", schema: { type: "string", format: "date" } },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Nhiều giá trị phân tách dấu phẩy: `WAITING_PREP`, `WAITING_NEXT_BATCH`, `PREPARING`, `READY_FOR_DELIVERY`, `DELIVERING`, `COMPLETED`, `DELIVERY_FAILED`, `CANCELLED`.",
+          },
+          {
+            name: "delivery_method",
+            in: "query",
+            schema: { type: "string", enum: ["INTERNAL_BIKE", "SELF_PICKUP"] },
+          },
+          {
+            name: "payment_status",
+            in: "query",
+            schema: { type: "string", enum: ["UNPAID", "PAID"] },
+          },
+          {
+            name: "q",
+            in: "query",
+            schema: { type: "string", maxLength: 100 },
+            description:
+              "Tìm trên `order_code`, `customer_name_snapshot`, `customer_phone_snapshot` (ILIKE).",
+          },
+          {
+            name: "from",
+            in: "query",
+            schema: { type: "string" },
+            description: "`YYYY-MM-DD`. Mặc định hôm nay − 7 ngày.",
+            example: "2026-12-11",
+          },
+          {
+            name: "to",
+            in: "query",
+            schema: { type: "string" },
+            description: "`YYYY-MM-DD`. Mặc định hôm nay.",
+            example: "2026-12-18",
+          },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`created_at`, `order_code`, `delivery_scheduled_at`, `total_payable_vnd`, `status`; hỗ trợ `-col` hoặc `col:desc`. Mặc định `created_at:desc`.",
+            example: "-created_at",
+          },
+          {
+            name: "fields",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Danh sách cột trả về, phân tách dấu phẩy (kể cả `items_summary`, `total_quantity`, `picker_name`).",
+            example: "id,order_code,items_summary,picker_name",
+          },
           { name: "page", in: "query", schema: { type: "integer", default: 1 } },
-          { name: "limit", in: "query", schema: { type: "integer", default: 20 } },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", default: 20, maximum: 100 },
+          },
         ],
         responses: {
           "200": {
             description:
               "Danh sách đơn (gồm `items_summary`, `total_quantity`, `picker_name`) + `meta` phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OrderListResponse" },
+              },
+            },
           },
           "400": { $ref: "#/components/responses/Error400" },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Không đủ quyền hoặc ngoài phạm vi chi nhánh (`AUTH-002`)." },
-          "422": { description: "Khoảng thời gian sai (`VAL-005`)." },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
       },
@@ -389,32 +1366,100 @@ export const openApiDocument = {
         summary: "Tạo đơn hàng mới (SCR-06)",
         operationId: "createOrder",
         security: [{ cookieAuth: [] }],
-        responses: {
-          "201": { description: "Đơn hàng vừa tạo kèm tính tiền và tích điểm." },
-          "400": { description: "Sai dữ liệu (`VAL-001`, `VAL-002`)." },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Không đủ quyền (`AUTH-002`)." },
-          "409": { description: "Chi nhánh chưa mở (`BIZ-003`), thiếu tồn (`BIZ-004`), trùng đơn (`BIZ-011`), lỗi tích điểm (`BIZ-012`)." },
-          "422": { description: "Số lượng <= 0 (`VAL-003`), ngày quá khứ (`VAL-004`), chưa đủ 5 hũ (`BIZ-013`)." },
+        description: describeWithRoles(
+          ROLES_TEXT.orderWrite,
+          "Chưa trừ kho vật lý: chỉ kiểm tra tồn khả dụng (lô còn hạn) để quyết định `WAITING_PREP` hay `WAITING_NEXT_BATCH`, hoặc trả `409 BIZ-004` nếu thiếu tồn và không bật `allow_wait_next_batch`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateOrderRequest" },
+            },
+          },
         },
-        "x-error-codes": ["VAL-001", "VAL-002", "VAL-003", "VAL-004", "AUTH-001", "AUTH-002", "APP-002", "BIZ-003", "BIZ-004", "BIZ-011", "BIZ-012", "BIZ-013"],
+        responses: {
+          "201": {
+            description: "Đơn hàng vừa tạo kèm tính tiền và tích điểm.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CreateOrderResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "VAL-002",
+          "VAL-003",
+          "VAL-004",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-003",
+          "BIZ-004",
+          "BIZ-011",
+          "BIZ-012",
+          "BIZ-013",
+        ],
       },
     },
     "/api/orders/counter-sales": {
       post: {
         tags: ["Đơn hàng"],
-        summary: "Bán tại quầy nhanh POS (tạo đơn + trừ FEFO + thu tiền + tích điểm trong 1 transaction)",
+        summary:
+          "Bán tại quầy nhanh POS (tạo đơn + trừ FEFO + thu tiền + tích điểm trong 1 transaction)",
         operationId: "createCounterSale",
         security: [{ cookieAuth: [] }],
-        responses: {
-          "201": { description: "Đơn tại quầy hoàn tất." },
-          "400": { $ref: "#/components/responses/Error400" },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Yêu cầu ADMIN hoặc kiêm đồng thời SALE_CSKH + BRANCH_OPS (`AUTH-002`)." },
-          "409": { description: "`BIZ-003`, `BIZ-004`, `BIZ-005`, `BIZ-012`." },
-          "422": { description: "`VAL-003`, `BIZ-013`." },
+        description: describeWithRoles(
+          ROLES_TEXT.counterSale,
+          "Chạy trọn **1 transaction**: tạo đơn `SELF_PICKUP` → trừ kho FEFO (`SELECT … FOR UPDATE`) → chốt `PAID`/`COMPLETED` → ghi sổ tích điểm. Hỏng bất kỳ bước nào → ROLLBACK toàn bộ.",
+          "",
+          "**Lưu ý:** route tĩnh `/counter-sales` phải khai báo **trước** các route `/:id` để Express không hiểu `counter-sales` là `:id`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CounterSaleRequest" },
+            },
+          },
         },
-        "x-error-codes": ["VAL-001", "VAL-002", "VAL-003", "AUTH-001", "AUTH-002", "APP-002", "BIZ-003", "BIZ-004", "BIZ-005", "BIZ-012", "BIZ-013"],
+        responses: {
+          "201": {
+            description: "Đơn tại quầy hoàn tất.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CounterSaleResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "VAL-002",
+          "VAL-003",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-003",
+          "BIZ-004",
+          "BIZ-005",
+          "BIZ-012",
+          "BIZ-013",
+        ],
       },
     },
     "/api/orders/{id}": {
@@ -423,11 +1468,33 @@ export const openApiDocument = {
         summary: "Chi tiết một đơn hàng (SCR-07)",
         operationId: "getOrderDetail",
         security: [{ cookieAuth: [] }],
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        description: describeWithRoles(
+          ROLES_TEXT.orderDetail,
+          "Route **không** nhận `?fields` — luôn trả đủ `items`, `status_histories`, `allocations`, `payment`, `loyalty_ledgers`.",
+          "",
+          "`SHIPPER` chỉ xem được đơn có `assigned_shipper_user_id` là chính mình.",
+        ),
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer" },
+            description: "Số nguyên dương.",
+          },
+        ],
         responses: {
-          "200": { description: "Chi tiết đơn gồm dòng hàng, lịch sử, phân bổ lô, thanh toán." },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Ngoài phạm vi (`AUTH-002`)." },
+          "200": {
+            description: "Chi tiết đơn gồm dòng hàng, lịch sử, phân bổ lô, thanh toán.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OrderDetail" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
           "404": { $ref: "#/components/responses/Error404" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
@@ -437,14 +1504,56 @@ export const openApiDocument = {
         summary: "Sửa đơn hàng chưa khóa",
         operationId: "updateOrder",
         security: [{ cookieAuth: [] }],
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
-        responses: {
-          "200": { description: "Đơn hàng sau cập nhật." },
-          "401": { description: "Chưa đăng nhập (`AUTH-001`)." },
-          "403": { description: "Không đủ quyền (`AUTH-002`)." },
-          "409": { description: "Đơn đã khóa (`BIZ-007`), thiếu tồn (`BIZ-004`)." },
+        description: describeWithRoles(
+          ROLES_TEXT.orderWrite,
+          "Chỉ sửa được đơn ở `WAITING_PREP`, `WAITING_NEXT_BATCH`, `PREPARING`, `READY_FOR_DELIVERY`, `DELIVERY_FAILED`; trạng thái khác → `409 BIZ-007`.",
+          "",
+          "**Response co giãn:** `items`, `totals`, `loyalty` **chỉ** xuất hiện khi request truyền `items`.",
+        ),
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateOrderRequest" },
+            },
+          },
         },
-        "x-error-codes": ["VAL-001", "VAL-003", "VAL-004", "AUTH-001", "AUTH-002", "APP-002", "BIZ-004", "BIZ-007", "BIZ-012", "BIZ-013"],
+        responses: {
+          "200": {
+            description: "Đơn hàng sau cập nhật.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UpdateOrderResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "VAL-003",
+          "VAL-004",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-004",
+          "BIZ-007",
+          "BIZ-012",
+          "BIZ-013",
+        ],
       },
     },
     "/api/orders/{id}/override-freeship": {
@@ -453,32 +1562,108 @@ export const openApiDocument = {
         summary: "Duyệt miễn phí giao hàng ngoại lệ (chỉ ADMIN)",
         operationId: "overrideFreeship",
         security: [{ cookieAuth: [] }],
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
-        responses: {
-          "200": { description: "Đã đặt phí ship khách trả = 0 và ghi `audit_logs`." },
-          "401": { description: "`AUTH-001`." },
-          "403": { description: "Chỉ ADMIN (`AUTH-002`)." },
-          "409": { description: "Đơn đã khóa (`BIZ-007`)." },
-          "422": { description: "Thiếu lý do (`BIZ-010`)." },
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Đặt `shipping_fee_customer_vnd = 0` (phần chênh chuyển sang `shipping_fee_shop_vnd`) và ghi `audit_logs.FREESHIP_OVERRIDDEN`. Đơn đã khóa → `409 BIZ-007`.",
+        ),
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/OverrideFreeshipRequest" },
+            },
+          },
         },
-        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-007", "BIZ-010"],
+        responses: {
+          "200": {
+            description: "Đã đặt phí ship khách trả = 0 và ghi `audit_logs`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OverrideFreeshipResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-007",
+          "BIZ-010",
+        ],
       },
     },
     "/api/orders/{id}/cancel": {
       post: {
         tags: ["Đơn hàng"],
-        summary: "Hủy đơn hàng (2 nhánh: UNPAID cho Sale/Admin, PAID chỉ Admin + lý do)",
+        summary:
+          "Hủy đơn hàng (2 nhánh: UNPAID cho Sale/Admin, PAID chỉ Admin + lý do)",
         operationId: "cancelOrder",
         security: [{ cookieAuth: [] }],
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
-        responses: {
-          "200": { description: "Đơn đã chuyển sang `CANCELLED`, hoàn kho/tem nếu có." },
-          "401": { description: "`AUTH-001`." },
-          "403": { description: "`AUTH-002`." },
-          "409": { description: "`BIZ-007`." },
-          "422": { description: "Đơn PAID thiếu lý do (`BIZ-010`)." },
+        description: [
+          "**Vai trò được gọi (phụ thuộc `payment_status` của đơn):**",
+          `- Nhánh \`UNPAID\`: ${ROLES_TEXT.cancelUnpaid}`,
+          `- Nhánh \`PAID\`: ${ROLES_TEXT.cancelPaid}`,
+          "",
+          "Hoàn kho FEFO nếu đơn từng xuất tủ, và hoàn tem tích điểm khi hủy đơn `PAID`. Đơn `CANCELLED` hoặc `DELIVERING` → `409 BIZ-007`.",
+          "",
+          "**Response dùng chung:** `{ id, status, payment_status, restocked_quantity, loyalty_reverted }`.",
+        ].join("\n"),
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "integer" },
+          },
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CancelOrderRequest" },
+            },
+          },
         },
-        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-007", "BIZ-010"],
+        responses: {
+          "200": {
+            description: "Đơn đã chuyển sang `CANCELLED`, hoàn kho/tem nếu có.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CancelOrderResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-007",
+          "BIZ-010",
+        ],
       },
     },
   },
