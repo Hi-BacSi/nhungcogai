@@ -16,6 +16,19 @@ export interface AuthErrorState {
   lockedUntilText?: string | null;
 }
 
+export interface LoadMeOptions {
+  /**
+   * Khi `true`, lỗi `401` (người dùng thực sự chưa đăng nhập) không hiện lên form.
+   * Dùng cho bước dò phiên lúc mở `/login`; các trường hợp hết phiên thật vẫn báo
+   * `AUTH-001` qua `showSessionExpired()`.
+   */
+  silentUnauthorized?: boolean;
+}
+
+/** Câu tiếng Việt dùng chung khi phiên đăng nhập đã hết hạn (`AUTH-001`). */
+const SESSION_EXPIRED_MESSAGE =
+  "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại để tiếp tục.";
+
 /** Định dạng mốc thời gian theo múi giờ Việt Nam (HH:mm DD/MM/YYYY). */
 function formatLockedUntil(iso?: string): string | null {
   if (!iso) return null;
@@ -110,21 +123,35 @@ export function useAuth() {
     [validateField],
   );
 
-  const loadMe = useCallback(async () => {
+  const loadMe = useCallback(async (options: LoadMeOptions = {}) => {
+    const { silentUnauthorized = false } = options;
     setLoading(true);
-    setError(null);
+    if (!silentUnauthorized) {
+      setError(null);
+    }
     try {
       const me = await getMe();
       setSession(me);
       return me;
     } catch (err) {
       if (err instanceof ApiError) {
-        setError({ code: err.code, message: err.message });
+        const isUnauthorized = err.status === 401 || err.code === "AUTH-001";
+        if (!(silentUnauthorized && isUnauthorized)) {
+          setError({ code: err.code, message: err.message });
+        }
       }
       return null;
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  /** Hiện đúng câu `AUTH-001` khi bị đẩy về `/login` do phiên đã hết hạn. */
+  const showSessionExpired = useCallback(() => {
+    setError({
+      code: "AUTH-001",
+      message: SESSION_EXPIRED_MESSAGE,
+    });
   }, []);
 
   const signOut = useCallback(async () => {
@@ -145,6 +172,7 @@ export function useAuth() {
     validateField,
     submitLogin,
     loadMe,
+    showSessionExpired,
     signOut,
   };
 }

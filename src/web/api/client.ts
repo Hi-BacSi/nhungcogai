@@ -106,7 +106,7 @@ export async function apiRequest<T>(
 
     if (response.status === 401) {
       if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-        window.location.href = "/login";
+        window.location.href = "/login?reason=expired";
       }
       throw new ApiError(SESSION_EXPIRED, 401);
     }
