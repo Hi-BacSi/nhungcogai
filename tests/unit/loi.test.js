@@ -13,6 +13,9 @@ import {
  * Unit test cho `src/api/loi.js` — nơi DUY NHẤT dịch mã lỗi sang HTTP.
  * Không cần mạng, không cần PostgreSQL.
  */
+
+// Bẫy diễn tập CI đỏ (Điều kiện 1 Cổng 2 — sẽ revert ngay sau khi kiểm chứng)
+const ciTrapUnused = "dien-tap-ci-do";
 describe("loi.js — bảng mã lỗi", () => {
   it("có đủ 30 mã theo docs/bang-ma-loi.md v1.2", () => {
     expect(Object.keys(ERROR_CATALOG)).toHaveLength(30);
