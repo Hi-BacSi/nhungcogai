@@ -6,6 +6,9 @@
  *  - `api/<nhom>.ts` chỉ chứa hàm gọi HTTP, dùng lại `apiRequest`.
  *  - Xử lý lỗi tập trung: lỗi mạng → APP-001; 401 tự gọi POST /api/auth/refresh
  *    (gom 1 lần duy nhất) rồi thử lại; thất bại mới chuyển /login kèm AUTH-001.
+ *  - Mở rộng (Mức B): cho phép caller truyền `skipUnauthorizedRedirect: true` để
+ *    việc chuyển /login?reason=expired được báo và trả API error thay vì
+ *    tự động rớt qua window.location (dùng cho AdminLayout dò phiên ban đầu).
  */
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -88,24 +91,33 @@ async function tryRefreshSession(): Promise<boolean> {
  * Gọi API và trả JSON đã parse.
  * Tự động làm mới token khi gặp `401` (ngoại trừ `/auth/login` và `/auth/refresh`)
  * rồi phát lại request gốc đúng 1 lần; luôn ném `ApiError` đã chuẩn hóa.
+ *
+ * @param skipUnauthorizedRedirect - Khi `true`, lỗi `401` sau khi refresh
+ * thất bại sẽ không tự chuyển `/login?reason=expired` mà trả `ApiError(SESSION_EXPIRED, 401)`.
  */
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {},
+  options: ApiRequestOptions = {},
 ): Promise<T> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${API_BASE}${normalizedPath}`;
 
-  let response = await performFetch(url, options);
+  const { skipUnauthorizedRedirect = false, ...fetchOptions } = options;
+
+  let response = await performFetch(url, fetchOptions);
 
   if (response.status === 401 && !isAuthFlowPath(normalizedPath)) {
     const refreshed = await tryRefreshSession();
     if (refreshed) {
-      response = await performFetch(url, options);
+      response = await performFetch(url, fetchOptions);
     }
 
     if (response.status === 401) {
-      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+      if (
+        !skipUnauthorizedRedirect &&
+        typeof window !== "undefined" &&
+        window.location.pathname !== "/login"
+      ) {
         window.location.href = "/login?reason=expired";
       }
       throw new ApiError(SESSION_EXPIRED, 401);
@@ -131,3 +143,13 @@ export async function apiRequest<T>(
 }
 
 export default apiRequest;
+
+/** Tùy chọn cho `apiRequest` */
+export interface ApiRequestOptions extends RequestInit {
+  /**
+   * Khi `true`, lỗi `401` sau khi refresh thất bại sẽ không tự chuyển sang
+   * `/login?reason=expired` mà chỉ ném `ApiError(SESSION_EXPIRED, 401)` để caller tự xử lý.
+   * Dùng cho bước dò phiên lúc mở `/login` hoặc `/don-hang` khi chưa đăng nhập.
+   */
+  skipUnauthorizedRedirect?: boolean;
+}
