@@ -83,6 +83,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Chuẩn bị tệp docker-compose.staging.yml
+        id: compose
+        run: |
+          COMPOSE_B64="$(base64 < docker-compose.staging.yml | tr -d '\n')"
+          echo "content_b64=${COMPOSE_B64}" >> "$GITHUB_OUTPUT"
+
       # VPS chặn cổng 22 từ Internet (iptables) — chỉ vào được qua Tailscale.
       # OAuth client gắn `tag:ci-deploy` là ephemeral: node tự dọn sau khi job xong
       # (khác auth key tĩnh phải thu hồi tay sau 90 ngày).
@@ -99,6 +108,7 @@ jobs:
         env:
           IMAGE_TAG: ${{ github.sha }}
           REPO_OWNER: ${{ github.repository_owner }}
+          COMPOSE_B64: ${{ steps.compose.outputs.content_b64 }}
         with:
           # STAGING_HOST là Tailscale IP (100.x.y.z) của VPS, KHÔNG phải IP công cộng.
           host: ${{ secrets.STAGING_HOST }}
@@ -106,10 +116,14 @@ jobs:
           key: ${{ secrets.STAGING_SSH_KEY }}
           command_timeout: 10m
           script_stop: true
-          envs: IMAGE_TAG,REPO_OWNER
+          envs: IMAGE_TAG,REPO_OWNER,COMPOSE_B64
           script: |
             set -eu
             cd "${{ secrets.STAGING_APP_DIR }}"
+
+            # 0) Đồng bộ docker-compose.staging.yml đúng commit đang triển khai.
+            printf '%s' "$COMPOSE_B64" | base64 -d > docker-compose.staging.yml.tmp
+            mv docker-compose.staging.yml.tmp docker-compose.staging.yml
 
             # 1) Ghi nhận tag đang chạy để có đường lùi.
             PREVIOUS_TAG="$(cat .previous_image_tag 2>/dev/null || echo "")"
