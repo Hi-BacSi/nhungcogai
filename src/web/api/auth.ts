@@ -5,6 +5,7 @@
  */
 
 import { apiRequest } from "./client";
+import type { ApiRequestOptions } from "./client";
 
 export interface AuthUserSummary {
   id: number | string;
@@ -64,8 +65,11 @@ export function logout(): Promise<{ revoked: boolean }> {
   });
 }
 
-export function getMe(): Promise<MeResponse> {
+export function getMe(
+  options: Pick<ApiRequestOptions, "skipUnauthorizedRedirect"> = {},
+): Promise<MeResponse> {
   return apiRequest<MeResponse>("/auth/me", {
     method: "GET",
+    skipUnauthorizedRedirect: options.skipUnauthorizedRedirect,
   });
 }

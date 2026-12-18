@@ -38,8 +38,32 @@ test.describe("Checklist luồng sống còn UC-01 & UC-09", () => {
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
   });
 
-  test("Mở trang nội bộ khi phiên hết hạn: đẩy về /login kèm AUTH-001", async ({ page }) => {
+  test("Chưa đăng nhập mở thẳng /don-hang: không lộ giao diện đơn hàng và đẩy về /login sạch", async ({ page }) => {
     await page.goto(`${baseUrl}/don-hang`);
+    // Chuyển về /login không gắn ?reason=expired
+    await expect(page).toHaveURL(/\/login$/);
+    // Form đăng nhập hiện sạch
+    await expect(page.locator("#login-username")).toBeVisible();
+    await expect(page.locator("#login-password")).toBeVisible();
+    // Không có cảnh báo AUTH-001
+    await expect(appAlerts(page).filter({ hasText: "AUTH-001" })).toHaveCount(0);
+    // Không hiển thị tiêu đề "Danh sách Đơn hàng" của trang đơn hàng
+    await expect(page.getByRole("heading", { name: "Danh sách Đơn hàng" })).toHaveCount(0);
+  });
+
+  test("Đang ở trang nội bộ mà phiên hết hạn: đẩy về /login?reason=expired kèm AUTH-001", async ({ page }) => {
+    await page.goto(`${baseUrl}/login`);
+    await page.locator("#login-username").fill(SALE_USERNAME);
+    await page.locator("#login-password").fill(VALID_PASSWORD);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await expect(page).toHaveURL(/\/don-hang$/);
+    // Chờ trang /don-hang tải xong (heading + 1 dòng dữ liệu) để tránh race khi clearCookies
+    await expect(page.getByRole("heading", { name: "Danh sách Đơn hàng" })).toBeVisible();
+    await expect(page.locator("tbody tr").first()).toBeVisible();
+    await page.context().clearCookies();
+    // Kích hoạt API trên trang (ví dụ bấm chip "Chờ soạn")
+    await page.getByRole("button", { name: "Chờ soạn" }).click();
+    // Chuyển về /login?reason=expired
     await expect(page).toHaveURL(/\/login\?reason=expired$/);
     const alert = appAlerts(page).filter({ hasText: "AUTH-001" });
     await expect(alert).toBeVisible();

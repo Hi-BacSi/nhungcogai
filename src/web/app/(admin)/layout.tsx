@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 
 import { getMe, logout, type MeResponse } from "../../api/auth";
 import { Button } from "../../components/ui/Button";
+import { ApiError } from "../../api/client";
+import { Alert } from "../../components/ui/Alert";
 
 interface SidebarItem {
   id: string;
@@ -69,20 +71,46 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState<
+    { code: string | null; message: string } | null
+  >(null);
+  const mountedRef = useRef(true);
 
-  useEffect(() => {
-    let active = true;
-    getMe()
-      .then((res) => {
-        if (active) setMe(res);
-      })
-      .catch(() => {
-        // Nếu 401 thì `apiRequest` tự điều hướng về `/login`.
+  const verifySession = useCallback(async () => {
+    setCheckingSession(true);
+    setSessionError(null);
+    try {
+      const res = await getMe({ skipUnauthorizedRedirect: true });
+      if (!mountedRef.current) return;
+      setMe(res);
+      setCheckingSession(false);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      if (err instanceof ApiError && (err.status === 401 || err.code === "AUTH-001")) {
+        router.replace("/login");
+        return;
+      }
+      setSessionError({
+        code: err instanceof ApiError ? err.code : "APP-000",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
       });
+      setCheckingSession(false);
+    }
+  }, [router]);
+
+  // Kiểm tra phiên đăng nhập ban đầu (dùng skipUnauthorizedRedirect=true để không tự /
+  // login?reason=expired khi chưa từng đăng nhập).
+  useEffect(() => {
+    mountedRef.current = true;
+    void verifySession();
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
-  }, []);
+  }, [verifySession]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -106,6 +134,54 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       ? "Toàn hệ thống (SG / BL)"
       : me.allowed_branches.map((b) => b.name).join(", ") || "Chưa gán chi nhánh"
     : "";
+
+  // Trước khi có phiên hợp lệ (checkingSession=true) hoặc lỗi, chỉ render màn hình chờ.
+  if (checkingSession || (!me && !sessionError)) {
+    return (
+      <div
+        className="min-h-screen lg:flex"
+        style={{ backgroundColor: "#f5f5f4" }}
+      >
+        {/* Màn hình chờ tối giản — không render Sidebar, không mount children */}
+        <main
+          className="min-w-0 flex-1 px-4 py-6 lg:px-8"
+          style={{ backgroundColor: "#f5f5f4" }}
+        >
+          <p
+            role="status"
+            style={{
+              color: "var(--color-text-muted)",
+              fontSize: "var(--text-caption)",
+            }}
+          >
+            Đang kiểm tra phiên đăng nhập...
+          </p>
+        </main>
+      </div>
+    );
+  }
+
+  // Nếu đã có lỗi phiên (ví dụ mất mạng trong lúc thao tác) -> hiển thị card lỗi kèm nút Thử lại.
+  if (!me && sessionError) {
+    return (
+      <div
+        className="min-h-screen lg:flex"
+        style={{ backgroundColor: "#f5f5f4" }}
+      >
+        <main
+          className="min-w-0 flex-1 px-4 py-6 lg:px-8"
+          style={{ backgroundColor: "#f5f5f4" }}
+        >
+          <Alert
+            variant="error"
+            code={sessionError.code}
+            message={sessionError.message}
+            onRetry={() => void verifySession()}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div

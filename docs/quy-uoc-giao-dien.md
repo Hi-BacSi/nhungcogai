@@ -29,7 +29,8 @@
 - **Bắt buộc gọi qua `hooks/`:** mọi component và màn hình chỉ lấy dữ liệu qua `hooks/`; **tuyệt đối không gọi `fetch` trực tiếp rải rác** hay hardcode URL API trong component/màn hình.
 - **Xử lý lỗi tập trung trong `api/client.ts`** — một chỗ duy nhất, **không lặp lại ở từng màn hình**:
   - **Lỗi mạng (mất mạng/timeout):** chuẩn hóa thành một dạng lỗi thống nhất để UI hiện đúng câu tiếng Việt từ [bang-ma-loi.md](bang-ma-loi.md) kèm nút `Thử lại`.
-  - **Lỗi `401` (hết phiên/chưa đăng nhập):** tự làm mới token/phiên rồi thử lại request; nếu không làm mới được thì tự chuyển về `/login` kèm mã `AUTH-001`.
+  - **Lỗi `401` (hết phiên/chưa đăng nhập) khi đang thao tác trên trang nội bộ:** tự làm mới token/phiên rồi thử lại request; nếu không làm mới được thì tự chuyển về `/login?reason=expired` kèm mã `AUTH-001`.
+  - **Lỗi `401` (chưa đăng nhập / dò phiên ban đầu) trong `AdminLayout`:** ẩn giao diện trong lúc kiểm tra (không nháy lộ khung trang và không bắn thừa API của trang con); nếu `401` (chưa đăng nhập) thì chuyển về `/login` **sạch** (không gắn `?reason=expired`, không hiện mã `AUTH-001`).
 - **Tên file:** component `PascalCase.tsx`; hook `use-<ten>.ts`; thư mục, route, tệp trong `api/` và `lib/` dùng `kebab-case`.
 
 ### Lớp CSS tùy biến (ngoài Tailwind)
