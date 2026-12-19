@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `main` cục bộ đã đồng bộ tới `aa8c6d7` — PR `#16` (`UC-02` Quản lý Sản phẩm & Combo `SCR-02`) và PR `#17` (QA tiêu cực 4 hướng + chặn `GET /api/products?sort=unit_ref_cost_vnd` với `SALE_CSKH`) đã merge vào `main`; đã xóa nhánh cục bộ cũ, khôi phục `stash@{0}` (`AGENTS.md`, `docs/nhat-ky/2026-12-19.md`) và cập nhật nhật ký Phiên 4.
-- **Việc tiếp theo:** Commit/PR cập nhật nhật ký `2026-12-19.md` + `AGENTS.md` (chốt phiên), rồi chọn lát dọc tiếp theo bằng `/lat-doc`: `UC-04` (Ghi nhận mẻ nấu & nhập kho theo lô) hoặc `UC-03` (Quản lý chi nhánh).
-- **Lưu ý nóng:** không `git add .` (giữ cục bộ `vps-staging-survey-2026-12-17.md`, `doi-chieu-api-swagger-code.md`, `ke-hoach-lat-doc-uc02.md`, `ket-qua-lat-doc-uc02.md`); nhớ đổi PAT GHCR cũ; `npm test`/`test:e2e`/ghi `.git` chạy **ngoài sandbox**; tác vụ DB & `/soat-chat-luong` chỉ báo cáo.
+- **Đang dừng ở đâu:** nhánh `feat/uc04-batches` đã có 2 commit cục bộ (code/tài liệu UC-04 `82ac808` + nhật ký Phiên 5), chưa push/PR — `lint`/`typecheck`/`build` xanh, `npm test` 131/131, `npm run test:e2e` 17/17.
+- **Việc tiếp theo:** người dùng duyệt rồi `git push -u origin feat/uc04-batches` + tạo PR; sau khi merge chọn lát dọc kế tiếp bằng `/lat-doc` (`UC-03` hoặc `UC-06`).
+- **Lưu ý nóng:** không `git add .` (giữ untracked `docs/review-uc04.md`, `ke-hoach-lat-doc-*`, `ket-qua-lat-doc-*`, `vps-staging-survey-2026-12-17.md`, `doi-chieu-api-swagger-code.md`); nhớ đổi PAT GHCR cũ; `npm test`/`test:e2e`/ghi `.git` chạy **ngoài sandbox**; tác vụ DB & `/soat-chat-luong` chỉ báo cáo.
