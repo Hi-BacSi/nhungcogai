@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: "**/*.spec.js",
   fullyParallel: false,
+  // Bộ E2E dùng chung 1 container Docker + cổng cố định nên phải chạy tuần tự giữa các tệp spec.
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {

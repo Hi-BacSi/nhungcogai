@@ -85,7 +85,7 @@ export function createApp(deps = {}) {
     passwordRounds: deps.passwordRounds,
   });
   const branchService = createBranchService({ branchRepository });
-  const productService = createProductService({ productRepository });
+  const productService = createProductService({ productRepository, auditLogRepository });
   const customerService = createCustomerService({ customerRepository });
   const orderService = createOrderService({
     orderRepository,

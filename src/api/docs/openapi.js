@@ -57,6 +57,9 @@ const ROLES_TEXT = {
     "Cả 5 chức vụ (`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `SHIPPER`, `ACCOUNTANT`) khi đã đăng nhập.",
   productsOptions:
     "`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `ACCOUNTANT` — **`SHIPPER` không được gọi** (`403 AUTH-002`).",
+  productsRead:
+    "`ADMIN`, `SALE_CSKH` (đã che giá vốn), `ACCOUNTANT` · `BRANCH_OPS` `SHIPPER` — (`403 AUTH-002`).",
+  productsManage: "`ADMIN` Được · còn lại `403 AUTH-002`.",
   customers: "`ADMIN`, `SALE_CSKH` · còn lại `403 AUTH-002`.",
   orderRead:
     "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
@@ -114,7 +117,7 @@ export const openApiDocument = {
     },
     {
       name: "Sản phẩm",
-      description: "Danh mục sản phẩm & combo dùng cho form tạo đơn (UC-09, ẩn giá vốn).",
+      description: "Danh mục sản phẩm & combo (UC-02 SCR-02, UC-09; ẩn giá vốn với Sale).",
     },
     {
       name: "Khách hàng",
@@ -320,6 +323,150 @@ export const openApiDocument = {
             type: "array",
             items: { $ref: "#/components/schemas/ProductOption" },
           },
+        },
+      },
+      ProductCombo: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 10 },
+          product_id: { type: "integer", example: 1 },
+          name: { type: "string", example: "Combo 5" },
+          paid_quantity: { type: "integer", example: 5 },
+          bonus_quantity: { type: "integer", example: 0 },
+          combo_price_vnd: { type: "integer", example: 45000 },
+          is_active: { type: "boolean", example: true },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      Product: {
+        type: "object",
+        description:
+          "Sản phẩm trong danh mục UC-02. `unit_ref_cost_vnd` bị **lược bỏ hoàn toàn** với `SALE_CSKH`.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          name: { type: "string", example: "Sữa chua nếp cẩm" },
+          shelf_life_days: { type: "integer", example: 9 },
+          expiring_soon_days: { type: "integer", example: 2 },
+          unit_sale_price_vnd: { type: "integer", example: 9000 },
+          unit_ref_cost_vnd: { type: "integer", example: 4500 },
+          status: { type: "string", enum: ["ACTIVE", "DISCONTINUED"], example: "ACTIVE" },
+          is_loyalty_eligible: { type: "boolean", example: false },
+          combos: {
+            type: "array",
+            items: { $ref: "#/components/schemas/ProductCombo" },
+          },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      ProductListResponse: {
+        type: "object",
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: "#/components/schemas/Product" },
+          },
+          meta: {
+            type: "object",
+            properties: {
+              page: { type: "integer", example: 1 },
+              limit: { type: "integer", example: 20 },
+              total: { type: "integer", example: 1 },
+              total_pages: { type: "integer", example: 1 },
+            },
+          },
+        },
+      },
+      CreateProductRequest: {
+        type: "object",
+        required: [
+          "name",
+          "shelf_life_days",
+          "unit_sale_price_vnd",
+          "unit_ref_cost_vnd",
+        ],
+        properties: {
+          name: { type: "string", maxLength: 150, example: "Sữa chua nếp cẩm" },
+          shelf_life_days: {
+            type: "integer",
+            description: "≤ 0 → `422 VAL-003`.",
+            example: 9,
+          },
+          expiring_soon_days: { type: "integer", example: 2 },
+          unit_sale_price_vnd: {
+            type: "integer",
+            description: "≤ 0 → `422 VAL-003`.",
+            example: 9000,
+          },
+          unit_ref_cost_vnd: {
+            type: "integer",
+            description: "≤ 0 → `422 VAL-003`.",
+            example: 4500,
+          },
+          is_loyalty_eligible: { type: "boolean", default: false },
+        },
+      },
+      UpdateProductRequest: {
+        type: "object",
+        description:
+          "Sửa một phần. Phải có **ít nhất một trường** — body rỗng → `400 VAL-001`.",
+        properties: {
+          name: { type: "string", maxLength: 150 },
+          shelf_life_days: { type: "integer" },
+          expiring_soon_days: { type: "integer" },
+          unit_sale_price_vnd: { type: "integer" },
+          unit_ref_cost_vnd: { type: "integer" },
+          is_loyalty_eligible: { type: "boolean" },
+        },
+      },
+      UpdateProductStatusRequest: {
+        type: "object",
+        required: ["status"],
+        properties: {
+          status: { type: "string", enum: ["ACTIVE", "DISCONTINUED"] },
+        },
+      },
+      UpdateProductStatusResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          status: { type: "string", enum: ["ACTIVE", "DISCONTINUED"], example: "DISCONTINUED" },
+        },
+      },
+      CreateComboRequest: {
+        type: "object",
+        required: ["name", "paid_quantity", "bonus_quantity", "combo_price_vnd"],
+        properties: {
+          name: { type: "string", maxLength: 150, example: "Combo 5" },
+          paid_quantity: {
+            type: "integer",
+            description: "≤ 0 → `422 VAL-003`.",
+            example: 5,
+          },
+          bonus_quantity: {
+            type: "integer",
+            description: "< 0 → `422 VAL-003`.",
+            example: 0,
+          },
+          combo_price_vnd: {
+            type: "integer",
+            description: "≤ 0 → `422 VAL-003`.",
+            example: 45000,
+          },
+          is_active: { type: "boolean", default: true },
+        },
+      },
+      UpdateComboRequest: {
+        type: "object",
+        description:
+          "Sửa một phần cấu hình combo. Phải có **ít nhất một trường** — body rỗng → `400 VAL-001`.",
+        properties: {
+          name: { type: "string", maxLength: 150 },
+          paid_quantity: { type: "integer" },
+          bonus_quantity: { type: "integer" },
+          combo_price_vnd: { type: "integer" },
+          is_active: { type: "boolean" },
         },
       },
       CustomerSuggestion: {
@@ -1189,6 +1336,259 @@ export const openApiDocument = {
           "403": { $ref: "#/components/responses/Error403" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
+      },
+    },
+    "/api/products": {
+      get: {
+        tags: ["Sản phẩm"],
+        summary: "Danh mục sản phẩm & combo (SCR-02, ẩn giá vốn với Sale & CSKH)",
+        operationId: "listProducts",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsRead,
+          "**Bảo mật:** `SALE_CSKH` **không bao giờ** thấy `unit_ref_cost_vnd` (kể cả khi xin trong `fields`). `ACCOUNTANT` và `ADMIN` thấy đầy đủ giá vốn.",
+          "",
+          "Hỗ trợ `?q`, `?status` (`ACTIVE` | `DISCONTINUED`), `?sort`, `?fields`, `?page`, `?limit`.",
+        ),
+        parameters: [
+          { name: "q", in: "query", schema: { type: "string" }, description: "Tìm theo tên sản phẩm." },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string", enum: ["ACTIVE", "DISCONTINUED"] },
+          },
+          { name: "sort", in: "query", schema: { type: "string" }, example: "name:asc" },
+          { name: "fields", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 20, maximum: 100 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách sản phẩm kèm combo và `meta` phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ProductListResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
+      },
+      post: {
+        tags: ["Sản phẩm"],
+        summary: "Tạo sản phẩm mới (chỉ ADMIN)",
+        operationId: "createProduct",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsManage,
+          "Tên trùng (không phân biệt hoa thường) → `409 BIZ-001`. Giá/hạn ≤ 0 → `422 VAL-003`. Ghi `audit_logs.PRODUCT_PRICE_CHANGED`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateProductRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Sản phẩm vừa tạo.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Product" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "BIZ-001", "VAL-003"],
+      },
+    },
+    "/api/products/{id}": {
+      patch: {
+        tags: ["Sản phẩm"],
+        summary: "Cập nhật sản phẩm / giá bán / giá vốn (chỉ ADMIN)",
+        operationId: "updateProduct",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsManage,
+          "Sửa một phần; tên trùng sản phẩm khác → `409 BIZ-001`; không tìm thấy → `404 APP-002`; giá/hạn ≤ 0 → `422 VAL-003`. Ghi `audit_logs.PRODUCT_PRICE_CHANGED`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateProductRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Sản phẩm sau sửa.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Product" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-001",
+          "VAL-003",
+        ],
+      },
+    },
+    "/api/products/{id}/status": {
+      patch: {
+        tags: ["Sản phẩm"],
+        summary: "Đổi trạng thái Đang bán / Ngưng bán (chỉ ADMIN)",
+        operationId: "updateProductStatus",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsManage,
+          "v1.0 không có `DELETE /api/products/:id`; endpoint này **luôn cho phép** chuyển sang `DISCONTINUED` (`Ngưng bán`) kể cả khi sản phẩm đã có đơn (đơn cũ giữ nguyên `product_name_snapshot` và giá cũ). Ghi `audit_logs.PRODUCT_PRICE_CHANGED`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateProductStatusRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Trạng thái sản phẩm sau cập nhật.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UpdateProductStatusResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+    },
+    "/api/products/{id}/combos": {
+      post: {
+        tags: ["Sản phẩm"],
+        summary: "Tạo cấu hình combo mới cho sản phẩm (chỉ ADMIN)",
+        operationId: "createCombo",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsManage,
+          "Tên combo hoặc mốc `paid_quantity` trùng trên cùng sản phẩm → `409 BIZ-001`; sản phẩm không tồn tại → `404 APP-002`; số hộp/giá ≤ 0 hoặc hộp tặng < 0 → `422 VAL-003`. Ghi `audit_logs.COMBO_CHANGED`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateComboRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Combo vừa tạo.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ProductCombo" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-001",
+          "VAL-003",
+        ],
+      },
+    },
+    "/api/combos/{id}": {
+      patch: {
+        tags: ["Sản phẩm"],
+        summary: "Cập nhật cấu hình combo (chỉ ADMIN)",
+        operationId: "updateCombo",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.productsManage,
+          "Sửa một phần cấu hình combo (lồng nông theo docs/api.md Mục 3.2). Trùng tên/mốc → `409 BIZ-001`; không tìm thấy → `404 APP-002`; giá/số hộp ≤ 0 hoặc hộp tặng < 0 → `422 VAL-003`. Ghi `audit_logs.COMBO_CHANGED`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateComboRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Combo sau sửa.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ProductCombo" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-001",
+          "VAL-003",
+        ],
       },
     },
     "/api/products/options": {

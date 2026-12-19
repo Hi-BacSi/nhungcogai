@@ -51,8 +51,8 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   {
     id: "SCR-02",
     label: "Sản phẩm & Combo",
+    href: "/san-pham",
     roles: ["ADMIN", "SALE_CSKH", "ACCOUNTANT"],
-    comingSoon: true,
   },
   {
     id: "SCR-09",
