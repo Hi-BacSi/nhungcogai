@@ -3,16 +3,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-import type { CustomerSuggestion } from "../../api/customers";
-import type { OrderDetail } from "../../api/orders";
-import type { ProductOption } from "../../api/products";
-import { useOrderForm } from "../../hooks/use-order-form";
-import { Alert } from "../ui/Alert";
-import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
-import { MoneyText } from "../ui/MoneyText";
-import { StateView } from "../ui/StateView";
+import type { CustomerSuggestion } from "@/api/customers";
+import type { OrderDetail } from "@/api/orders";
+import type { ProductOption } from "@/api/products";
+import { useOrderForm } from "@/hooks/use-order-form";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { MoneyText } from "@/components/ui/MoneyText";
+import { StateView } from "@/components/ui/StateView";
 
 const DEFAULT_SHIPPING_FEE_VND = 20000;
 

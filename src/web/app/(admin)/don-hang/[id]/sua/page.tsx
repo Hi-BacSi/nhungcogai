@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import { OrderForm } from "@/components/orders/OrderForm";
+import { OrderForm } from "@/components/features/orders/OrderForm";
 import { StateView } from "@/components/ui/StateView";
 import { useOrderDetail } from "@/hooks/use-order-detail";
 

@@ -27,7 +27,7 @@
 
 | Mã | Tên Use Case | Phân hệ | Vai trò chính | Trạng thái |
 |---|---|---|---|---|
-| UC-01 | Đăng nhập hệ thống | Xác thực & Danh mục | 5 chức vụ (Chủ shop/Admin · Sale & CSKH · Vận hành chi nhánh · Giao hàng · Kế toán) | Đã duyệt |
+| UC-01 | Đăng nhập hệ thống | Xác thực & Danh mục | 5 chức vụ (Chủ shop/Admin · Sale & CSKH · Vận hành chi nhánh · Giao hàng · Kế toán) | Đã kiểm thử |
 | UC-02 | Thiết lập và cập nhật sản phẩm, cấu hình combo | Xác thực & Danh mục | Chủ shop (Admin); Sale & CSKH chỉ xem giá bán; Kế toán chỉ xem (gồm giá vốn) | Đã duyệt |
 | UC-03 | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
 | UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
@@ -36,7 +36,7 @@
 | UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát | Đã duyệt |
 | UC-07 | Ghi nhận hao hụt và xuất không thu tiền | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin) | Đã duyệt |
 | UC-08 | Cảnh báo lô hàng sắp hoặc đã quá hạn | Sản xuất & Tồn kho tủ lạnh | Hệ thống Thời gian → Vận hành chi nhánh (Bếp & Kho) | Đã duyệt |
-| UC-09 | Tạo, cập nhật và hủy đơn hàng | Đơn hàng & Giao hàng | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã duyệt |
+| UC-09 | Tạo, cập nhật và hủy đơn hàng | Đơn hàng & Giao hàng | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã kiểm thử |
 | UC-12 | Áp dụng và duyệt giảm giá ngoại lệ cho người quen | Đơn hàng & Giao hàng | Chủ shop (Admin) duyệt; Sale & CSKH đề xuất; Kế toán chỉ xem | Đã duyệt |
 | UC-14 | Soạn và giao đơn hàng | Đơn hàng & Giao hàng | Vận hành chi nhánh (Bếp & Kho) bước 1–4; Giao hàng (Shipper nội bộ) bước 5 | Đã duyệt |
 | UC-16 | Thu tiền đơn hàng | Đơn hàng & Giao hàng | Giao hàng (Shipper nội bộ); Vận hành chi nhánh khi khách ghé lấy | Đã duyệt |
@@ -88,13 +88,17 @@
   - **E4 (Tại bước 3 — Tài khoản bị khóa hoặc ngưng hoạt động):** Hệ thống từ chối cấp phiên và hướng dẫn liên hệ `Chủ shop (Admin)` để mở lại tại `UC-33`.
   - **E5 (Tại bước 3 — Tài khoản chưa được gán chức vụ nào hoặc thiếu phạm vi chi nhánh bắt buộc):** Hệ thống từ chối cấp phiên, hiển thị thông báo tài khoản chưa được phân quyền và hướng dẫn liên hệ `Chủ shop (Admin)`.
   - **E6 (Tại bước 4 — Truy cập trái phạm vi chức vụ hoặc chi nhánh):** Nhân sự cố mở phân hệ/chi nhánh nằm ngoài bộ quyền của mình (ví dụ `Vận hành chi nhánh Sài Gòn` mở tủ lạnh Bảo Lộc, `Sale & CSKH` mở Báo cáo lãi lỗ) → hệ thống hiển thị thông báo không đủ quyền kèm mã `AUTH-002`, không trả về dữ liệu và ghi nhận lần truy cập bị từ chối vào nhật ký.
-  - **E7 (Tại bước 4 — Phiên làm việc hết hạn giữa lúc đang thao tác):** Hệ thống không thực hiện thao tác đang dở, đưa nhân sự về màn hình đăng nhập và thông báo phiên đã hết hạn.
+  - **E7 (Tại bước 4 — Phiên làm việc hết hạn giữa lúc đang thao tác):** Hệ thống không thực hiện thao tác đang dở, thử làm mới phiên; nếu thất bại thì đưa nhân sự về `/login?reason=expired` kèm thông báo phiên đã hết hạn (`AUTH-001`).
+  - **E8 (Tại bước 1 — Mở lại màn hình đăng nhập khi đã có phiên hợp lệ):** Hệ thống kiểm tra phiên hiện tại (ẩn biểu mẫu đăng nhập trong lúc kiểm tra) và tự động chuyển hướng về màn hình làm việc mặc định theo vai trò, không yêu cầu đăng nhập lại.
+  - **E9 (Trước bước 1 — Mở trực tiếp đường dẫn nội bộ khi chưa đăng nhập):** Hệ thống ẩn khung trang nội bộ trong lúc kiểm tra (không nháy lộ giao diện và không tải dữ liệu nghiệp vụ), sau đó chuyển về màn hình đăng nhập `/login` sạch (không hiển thị cảnh báo hết phiên `AUTH-001`).
 - **Tiêu chí chấp nhận:**
   - **TC-01:** Khi tài khoản chỉ có chức vụ `Vận hành chi nhánh (Bếp & Kho)` với phạm vi `Sài Gòn` đăng nhập hợp lệ thì menu hiển thị mẻ nấu, tồn kho, soạn đơn và quỹ của chi nhánh Sài Gòn; mục tủ lạnh Bảo Lộc, Báo cáo lãi lỗ và Quản lý tài khoản không xuất hiện.
   - **TC-02:** Khi một founder mang đồng thời `Chủ shop (Admin)` + `Vận hành chi nhánh Sài Gòn` + `Giao hàng` đăng nhập hợp lệ thì menu hiển thị đủ quyền nhập mẻ nấu tại Sài Gòn, đơn được phân công giao, và Báo cáo lãi lỗ tách riêng Sài Gòn/Bảo Lộc cùng báo cáo tổng.
   - **TC-03:** Khi tài khoản `Sale & CSKH` mở trực tiếp đường dẫn Báo cáo lãi lỗ thì màn hình hiển thị thông báo không đủ quyền kèm mã `AUTH-002` và không có bất kỳ số liệu lợi nhuận nào; danh sách nhật ký truy cập bị từ chối có thêm 1 dòng ghi lần truy cập đó.
   - **TC-04:** Khi một tài khoản nhập sai mật khẩu 5 lần liên tiếp thì lần đăng nhập thứ 6 hiển thị thông báo tài khoản bị tạm khóa kèm thời điểm được thử lại sau đúng 15 phút.
   - **TC-05:** Khi `Chủ shop (Admin)` tạo một tài khoản mới nhưng chưa gán chức vụ nào và tài khoản đó thử đăng nhập thì hệ thống không vào được màn hình làm việc, hiển thị thông báo tài khoản chưa được phân quyền.
+  - **TC-06:** Khi nhân sự đã đăng nhập hợp lệ mà mở lại `/login` thì không thấy biểu mẫu đăng nhập (chỉ hiện trạng thái đang kiểm tra trong chốc lát) và được tự động chuyển về màn hình làm việc mặc định theo vai trò.
+  - **TC-07:** Khi người dùng chưa đăng nhập mở trực tiếp đường dẫn nội bộ (ví dụ `/don-hang`) thì không bị nháy lộ khung trang nội bộ và được chuyển về `/login` sạch (không hiện cảnh báo `AUTH-001`); ngược lại, khi phiên hết hạn giữa lúc đang thao tác thì chuyển về `/login?reason=expired` kèm cảnh báo `AUTH-001`.
 
 ---
 

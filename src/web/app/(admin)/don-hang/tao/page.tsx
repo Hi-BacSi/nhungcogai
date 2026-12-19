@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { OrderForm } from "@/components/orders/OrderForm";
+import { OrderForm } from "@/components/features/orders/OrderForm";
 
 /**
  * SCR-06: Tạo đơn hàng mới (`/don-hang/tao`, UC-09).
