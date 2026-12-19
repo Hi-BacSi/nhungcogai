@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** PR #12 đã merge vào `main` (`14d854b`), đã dọn 11 nhánh cũ trên GitHub + bật tự động xóa nhánh sau merge, đồng bộ `main` cục bộ; đã gộp trọn nhật ký Phiên 1–9 (`2026-12-18.md`), cập nhật `2026-12-19.md` và chốt 1 bài học vào `NHIP-LAM-VIEC.md` trên nhánh `docs/sync-journal-and-lessons`.
-- **Việc tiếp theo:** Merge PR nhánh `docs/sync-journal-and-lessons` vào `main`, đồng bộ `main` cục bộ, dọn 12 nhánh cục bộ cũ + 2 stash, rồi sang **Bước 3** (gói khuôn vào `.agents/skills/them-man-hinh/templates/`).
-- **Lưu ý nóng:** không `git add .` (giữ cục bộ `vps-staging-survey-2026-12-17.md` & `doi-chieu-api-swagger-code.md`); nhớ đổi PAT GHCR cũ; `npm test`/`test:e2e`/ghi `.git` chạy **ngoài sandbox**; tác vụ DB & `/soat-chat-luong` chỉ báo cáo.
+- **Đang dừng ở đâu:** `main` cục bộ đã đồng bộ tới `aa8c6d7` — PR `#16` (`UC-02` Quản lý Sản phẩm & Combo `SCR-02`) và PR `#17` (QA tiêu cực 4 hướng + chặn `GET /api/products?sort=unit_ref_cost_vnd` với `SALE_CSKH`) đã merge vào `main`; đã xóa nhánh cục bộ cũ, khôi phục `stash@{0}` (`AGENTS.md`, `docs/nhat-ky/2026-12-19.md`) và cập nhật nhật ký Phiên 4.
+- **Việc tiếp theo:** Commit/PR cập nhật nhật ký `2026-12-19.md` + `AGENTS.md` (chốt phiên), rồi chọn lát dọc tiếp theo bằng `/lat-doc`: `UC-04` (Ghi nhận mẻ nấu & nhập kho theo lô) hoặc `UC-03` (Quản lý chi nhánh).
+- **Lưu ý nóng:** không `git add .` (giữ cục bộ `vps-staging-survey-2026-12-17.md`, `doi-chieu-api-swagger-code.md`, `ke-hoach-lat-doc-uc02.md`, `ket-qua-lat-doc-uc02.md`); nhớ đổi PAT GHCR cũ; `npm test`/`test:e2e`/ghi `.git` chạy **ngoài sandbox**; tác vụ DB & `/soat-chat-luong` chỉ báo cáo.
