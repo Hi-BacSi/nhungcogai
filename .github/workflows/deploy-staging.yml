@@ -8,6 +8,12 @@ name: Deploy staging
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - ".agents/**"
+      - "AGENTS.md"
+      - ".gitleaksignore"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -23,14 +29,11 @@ concurrency:
 jobs:
   build-and-push:
     name: Build linux/arm64 → GHCR
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: QEMU (để build linux/arm64 trên runner x86_64)
-        uses: docker/setup-qemu-action@v3
 
       - name: Buildx
         uses: docker/setup-buildx-action@v3
