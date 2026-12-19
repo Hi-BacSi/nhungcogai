@@ -823,6 +823,58 @@ export const openApiDocument = {
             description: "Tên người soạn hàng (ghép từ `users.full_name`).",
             example: "Lê Quốc Bảo",
           },
+          shipper_name: {
+            type: "string",
+            nullable: true,
+            description: "Tên shipper được phân công (ghép từ `users.full_name`).",
+            example: "Shipper SG",
+          },
+          available_shippers: {
+            type: "array",
+            description:
+              "Chỉ trả cho `ADMIN`/`BRANCH_OPS`: danh sách tài khoản `SHIPPER` đang hoạt động tại chi nhánh.",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "integer", example: 4 },
+                full_name: { type: "string", example: "Shipper SG" },
+                phone: { type: "string", nullable: true, example: "0909000004" },
+              },
+            },
+          },
+          fefo_preview: {
+            type: "object",
+            nullable: true,
+            description:
+              "Chỉ trả cho `ADMIN`/`BRANCH_OPS`: đề xuất xuất lô FEFO (gồm cả hộp tặng) theo tồn còn hạn hiện tại.",
+            properties: {
+              sufficient: { type: "boolean", example: true },
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    product_id: { type: "integer", example: 1 },
+                    product_name: { type: "string", example: "Sữa chua nếp cẩm" },
+                    required_quantity: { type: "integer", example: 5 },
+                    batches: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          batch_id: { type: "integer", example: 2 },
+                          batch_code: { type: "string", example: "SG-20261210-01" },
+                          expires_at: { type: "string", format: "date-time" },
+                          remaining_quantity: { type: "integer", example: 10 },
+                          take_quantity: { type: "integer", example: 5 },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
           created_at: { type: "string", format: "date-time" },
           updated_at: { type: "string", format: "date-time" },
           items: { type: "array", items: ORDER_ITEM_SCHEMA },
@@ -1127,6 +1179,154 @@ export const openApiDocument = {
             default: "BRANCH_FUND",
           },
           purchase_note: { type: "string", maxLength: 500, nullable: true, example: "Bách Hóa Xanh" },
+        },
+      },
+      DeliveryCard: {
+        type: "object",
+        description:
+          "Một thẻ đơn gọn cho `SCR-08`: có cả trường snapshot gốc và bí danh `customer_name`, `delivery_address`, `total_amount_vnd`.",
+        properties: {
+          id: { type: "integer", example: 5 },
+          order_code: { type: "string", example: "ORD-SG-20261218-003" },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          customer_name: { type: "string", example: "Chị Lan" },
+          customer_name_snapshot: { type: "string", example: "Chị Lan" },
+          customer_phone_snapshot: {
+            type: "string",
+            nullable: true,
+            description: "Bị che với `BRANCH_OPS` đơn lẻ (dạng `0912***678`).",
+          },
+          delivery_address: {
+            type: "string",
+            nullable: true,
+            description: "Bị rút gọn còn quận với `BRANCH_OPS` đơn lẻ.",
+          },
+          delivery_address_snapshot: { type: "string", nullable: true },
+          delivery_method: { type: "string", enum: ["INTERNAL_BIKE", "SELF_PICKUP"] },
+          delivery_scheduled_at: { type: "string", format: "date-time" },
+          status: { type: "string" },
+          payment_status: { type: "string", enum: ["UNPAID", "PAID"] },
+          total_amount_vnd: { type: "integer", example: 90000 },
+          total_payable_vnd: { type: "integer", example: 90000 },
+          is_first_order_freeship: { type: "boolean", example: false },
+          note: { type: "string", nullable: true },
+          assigned_picker_user_id: { type: "integer", nullable: true },
+          picker_name: { type: "string", nullable: true },
+          assigned_shipper_user_id: { type: "integer", nullable: true },
+          shipper_name: { type: "string", nullable: true },
+          items_summary: { type: "string", example: "Sữa chua nếp cẩm × 5" },
+          total_quantity: { type: "integer", example: 5 },
+          paid_quantity: { type: "integer", example: 5 },
+          bonus_quantity: { type: "integer", example: 0 },
+          loyalty_bonus_quantity: { type: "integer", example: 0 },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      DeliveryListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/DeliveryCard" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      ClaimPrepResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 3 },
+          status: { type: "string", example: "PREPARING" },
+          assigned_picker_user_id: { type: "integer", example: 3 },
+          picker_name: { type: "string", nullable: true, example: "Bếp SG" },
+        },
+      },
+      DeliveryAllocationItem: {
+        type: "object",
+        properties: {
+          batch_id: { type: "integer", example: 2 },
+          batch_code: { type: "string", example: "SG-20261210-01" },
+          quantity: { type: "integer", example: 10 },
+          allocation_type: { type: "string", enum: ["OUTBOUND", "RETURN_RESTOCK"] },
+        },
+      },
+      AllocateFefoResponse: {
+        type: "object",
+        description:
+          "Kết quả xuất FEFO. `warning` chỉ xuất hiện khi đơn `INTERNAL_BIKE` mà chi nhánh chưa có Shipper (`BIZ-009`, `E5`/`TC-64`).",
+        properties: {
+          id: { type: "integer", example: 3 },
+          status: { type: "string", example: "READY_FOR_DELIVERY" },
+          assigned_shipper_user_id: { type: "integer", nullable: true, example: 4 },
+          allocations: {
+            type: "array",
+            items: { $ref: "#/components/schemas/DeliveryAllocationItem" },
+          },
+          warning: {
+            type: "object",
+            nullable: true,
+            properties: {
+              code: { type: "string", example: "BIZ-009" },
+              message: { type: "string" },
+            },
+          },
+        },
+      },
+      StartDeliveryResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 3 },
+          status: { type: "string", example: "DELIVERING" },
+        },
+      },
+      FailDeliveryResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 3 },
+          status: { type: "string", example: "DELIVERY_FAILED" },
+        },
+      },
+      RestockResponse: {
+        type: "object",
+        description: "Đơn giữ nguyên `DELIVERY_FAILED` kèm tổng số hũ đã nhập hoàn tủ.",
+        properties: {
+          id: { type: "integer", example: 5 },
+          status: { type: "string", example: "DELIVERY_FAILED" },
+          restocked_quantity: { type: "integer", example: 5 },
+          allocations: {
+            type: "array",
+            items: { $ref: "#/components/schemas/DeliveryAllocationItem" },
+          },
+        },
+      },
+      AllocateFefoRequest: {
+        type: "object",
+        required: ["delivery_method"],
+        properties: {
+          delivery_method: { type: "string", enum: ["INTERNAL_BIKE", "SELF_PICKUP"] },
+          assigned_shipper_user_id: {
+            type: "integer",
+            nullable: true,
+            description:
+              "Bỏ trống: người gọi kiêm `SHIPPER` thì tự phân công cho chính mình; chi nhánh chưa có Shipper thì trả `warning` và để `null`.",
+            example: 4,
+          },
+        },
+      },
+      FailDeliveryRequest: {
+        type: "object",
+        required: ["reason"],
+        properties: {
+          reason: {
+            type: "string",
+            description: "Bắt buộc; để trống → `422 BIZ-010`.",
+            example: "Khách không nghe máy, hẹn giao lại",
+          },
+        },
+      },
+      RestockRequest: {
+        type: "object",
+        properties: {
+          note: { type: "string", maxLength: 500, nullable: true, example: "Nhập hoàn sau giao thất bại" },
         },
       },
     },
@@ -2032,6 +2232,8 @@ export const openApiDocument = {
           ROLES_TEXT.orderDetail,
           "Route **không** nhận `?fields` — luôn trả đủ `items`, `status_histories`, `allocations`, `payment`, `loyalty_ledgers`.",
           "",
+          "Bổ sung `shipper_name`; riêng `ADMIN`/`BRANCH_OPS` nhận thêm `available_shippers` và `fefo_preview` (đề xuất lô FEFO còn hạn, gồm cả hộp tặng) cho `SCR-07`.",
+          "",
           "`SHIPPER` chỉ xem được đơn có `assigned_shipper_user_id` là chính mình.",
         ),
         parameters: [
@@ -2433,6 +2635,280 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/deliveries": {
+      get: {
+        tags: ["Đơn hàng"],
+        summary: "Danh sách đơn giao & thu tiền cho mobile (SCR-08)",
+        operationId: "listDeliveries",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN (**chỉ đơn `SELF_PICKUP`**) · `SHIPPER` Của mình · `SALE_CSKH` — (`403 AUTH-002`).",
+          "**Mặc định khoảng ngày:** `from` = hôm nay − 7 ngày, `to` = hôm nay; vượt 366 ngày → `422 VAL-005`.",
+          "",
+          "**`status` hợp lệ:** `READY_FOR_DELIVERY`, `DELIVERING`, `COMPLETED`, `DELIVERY_FAILED` (phân tách dấu phẩy; mặc định `READY_FOR_DELIVERY,DELIVERING`).",
+          "",
+          "**Che PII:** `BRANCH_OPS` đơn lẻ bị che `customer_phone_snapshot` và rút gọn `delivery_address_snapshot`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", schema: { type: "integer" } },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "Nhiều giá trị phân tách dấu phẩy: `READY_FOR_DELIVERY`, `DELIVERING`, `COMPLETED`, `DELIVERY_FAILED`.",
+          },
+          {
+            name: "payment_status",
+            in: "query",
+            schema: { type: "string", enum: ["UNPAID", "PAID"] },
+          },
+          {
+            name: "q",
+            in: "query",
+            schema: { type: "string", maxLength: 100 },
+            description: "Tìm trên `order_code`, `customer_phone_snapshot` (ILIKE).",
+          },
+          { name: "from", in: "query", schema: { type: "string" } },
+          { name: "to", in: "query", schema: { type: "string" } },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`delivery_scheduled_at`, `created_at`; hỗ trợ `-col` hoặc `col:asc|desc`. Mặc định `delivery_scheduled_at:asc`.",
+          },
+          {
+            name: "fields",
+            in: "query",
+            schema: { type: "string" },
+            description: "Danh sách trường trả về, phân tách dấu phẩy (theo danh sách trắng).",
+          },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 20, maximum: 100 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách thẻ đơn giao + `meta` phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/DeliveryListResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/orders/{id}/claim-prep": {
+      post: {
+        tags: ["Đơn hàng"],
+        summary: "Nhận soạn đơn chống trùng (SCR-07)",
+        operationId: "claimPrep",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+          "Chỉ nhận đơn `WAITING_PREP`. Cùng người gọi lại khi đang `PREPARING` trả `200` idempotent; người khác gọi → `409 BIZ-006`; trạng thái khác → `409 BIZ-007`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "Đơn đã chuyển sang `PREPARING` (hoặc giữ nguyên nếu chính người soạn gọi lại).",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ClaimPrepResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-006",
+          "BIZ-007",
+        ],
+      },
+    },
+    "/api/orders/{id}/allocate-fefo": {
+      post: {
+        tags: ["Đơn hàng"],
+        summary: "Xuất kho FEFO & chuyển sẵn sàng giao (SCR-07)",
+        operationId: "allocateFefo",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+          "Chỉ chạy khi đơn ở `PREPARING`; khóa lô `SELECT … FOR UPDATE` theo FEFO gồm cả hộp tặng combo và hộp tặng tích điểm. Thiếu tồn khả dụng → `409 BIZ-004`; xung đột trừ kho → `409 BIZ-005`.",
+          "",
+          "**Shipper:** người gọi kiêm `SHIPPER` mà bỏ trống `assigned_shipper_user_id` thì tự phân công cho chính mình. Chi nhánh chưa có Shipper vẫn xuất kho & chuyển `READY_FOR_DELIVERY` với `assigned_shipper_user_id: null` kèm `warning` `BIZ-009`; chỉ trả `409 BIZ-009` khi client truyền `assigned_shipper_user_id` không hợp lệ.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AllocateFefoRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã trừ kho FEFO, ghi `batch_allocations` + `audit_logs.INVENTORY_ALLOCATED`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AllocateFefoResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-004",
+          "BIZ-005",
+          "BIZ-007",
+          "BIZ-009",
+        ],
+      },
+    },
+    "/api/orders/{id}/start-delivery": {
+      post: {
+        tags: ["Đơn hàng"],
+        summary: "Shipper bắt đầu giao đơn (SCR-08)",
+        operationId: "startDelivery",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `SHIPPER` Của mình · còn lại `403 AUTH-002`.",
+          "Chỉ đơn `READY_FOR_DELIVERY` + `INTERNAL_BIKE` có shipper phân công; đơn khác → `409 BIZ-007`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "Đơn chuyển sang `DELIVERING`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/StartDeliveryResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-007"],
+      },
+    },
+    "/api/orders/{id}/fail-delivery": {
+      post: {
+        tags: ["Đơn hàng"],
+        summary: "Báo giao hàng thất bại kèm lý do (SCR-08)",
+        operationId: "failDelivery",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `SHIPPER` Của mình · còn lại `403 AUTH-002`.",
+          "Chỉ từ `DELIVERING`; bắt buộc `reason` (thiếu → `422 BIZ-010`). **Không** tự hoàn kho — `DELIVERY_FAILED` chờ `POST /api/orders/{id}/restock`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/FailDeliveryRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đơn chuyển sang `DELIVERY_FAILED`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/FailDeliveryResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-007",
+          "BIZ-010",
+        ],
+      },
+    },
+    "/api/orders/{id}/restock": {
+      post: {
+        tags: ["Đơn hàng"],
+        summary: "Nhập hoàn hàng giao thất bại lại tủ FEFO (SCR-07)",
+        operationId: "restockOrder",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+          "Chỉ từ `DELIVERY_FAILED`; giữ nguyên trạng thái đơn kèm tổng `restocked_quantity`. Hoàn trùng hoặc lô đã quá hạn (`expires_at <= NOW()`, chuyển xử lý hao hụt ở `UC-07`) → `409 BIZ-007`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/RestockRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã cộng hoàn lô, ghi `batch_allocations` + `audit_logs.INVENTORY_RETURNED`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RestockResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-007"],
       },
     },
   },

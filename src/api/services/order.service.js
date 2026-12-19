@@ -27,6 +27,7 @@ import {
   hasAnyRole,
   resolveAllowedBranchIds,
 } from "../lib/scope.js";
+import { planFefoAllocations } from "./delivery.service.js";
 
 const ORDER_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.BRANCH_OPS];
 const ORDER_WRITE_ROLES = [ROLES.ADMIN, ROLES.SALE_CSKH];
@@ -167,6 +168,7 @@ export function createOrderService({
   customerRepository,
   productRepository,
   auditLogRepository = null,
+  deliveryRepository = null,
 }) {
   /** Kiểm tra tổng hợp lỗi tồn khả dụng khi tạo/sửa đơn thường (chưa trừ kho thật). */
   async function checkStockOrDecideStatus({ branchId, calculatedItems, allowWaitNextBatch, client }) {
@@ -324,7 +326,29 @@ export function createOrderService({
         throw new AppError("AUTH-002");
       }
 
-      return maskOrderRow(detail, shouldMaskCustomerPii(authUser));
+      const result = maskOrderRow(detail, shouldMaskCustomerPii(authUser));
+
+      if (
+        deliveryRepository?.listActiveShippersByBranch &&
+        deliveryRepository?.listAvailableFefoBatchesByProducts &&
+        hasAnyRole(authUser, [ROLES.ADMIN, ROLES.BRANCH_OPS])
+      ) {
+        const [availableShippers, batches] = await Promise.all([
+          deliveryRepository.listActiveShippersByBranch(detail.branch_id),
+          deliveryRepository.listAvailableFefoBatchesByProducts(
+            detail.branch_id,
+            detail.items.map((item) => item.product_id),
+          ),
+        ]);
+        const plan = planFefoAllocations(detail.items, batches);
+        result.available_shippers = availableShippers;
+        result.fefo_preview = {
+          sufficient: plan.sufficient,
+          items: plan.previewItems,
+        };
+      }
+
+      return result;
     },
 
     /**

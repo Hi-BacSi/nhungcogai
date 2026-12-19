@@ -7,6 +7,10 @@ import { createBranchRouter } from "./branch.route.js";
 import { createProductRouter, createComboRouter } from "./product.route.js";
 import { createCustomerRouter } from "./customer.route.js";
 import { createOrderRouter } from "./order.route.js";
+import {
+  createDeliveryRouter,
+  createDeliveryActionRouter,
+} from "./delivery.route.js";
 import { createBatchRouter } from "./batch.route.js";
 import { createInventoryRouter } from "./inventory.route.js";
 
@@ -98,6 +102,25 @@ export function createApiRouter(deps = {}) {
       "/orders",
       createOrderRouter({
         orderService: deps.orderService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.deliveryService && deps.authn && deps.authz) {
+    router.use(
+      "/deliveries",
+      createDeliveryRouter({
+        deliveryService: deps.deliveryService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+    router.use(
+      "/orders",
+      createDeliveryActionRouter({
+        deliveryService: deps.deliveryService,
         authn: deps.authn,
         authz: deps.authz,
       }),

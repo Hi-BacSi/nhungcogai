@@ -22,7 +22,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     id: "SCR-05",
     label: "Đơn hàng",
     href: "/don-hang",
-    roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS", "ACCOUNTANT", "SHIPPER"],
+    roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS", "ACCOUNTANT"],
   },
   {
     id: "SCR-10",
@@ -45,8 +45,8 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   {
     id: "SCR-08",
     label: "Giao hàng & Thu tiền",
+    href: "/giao-hang",
     roles: ["ADMIN", "SHIPPER", "BRANCH_OPS", "ACCOUNTANT"],
-    comingSoon: true,
   },
   {
     id: "SCR-02",
@@ -125,6 +125,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   const userRoleCodes = new Set<string>((me?.roles ?? []).map((r) => r.role_code));
+  const isShipperOnly = userRoleCodes.size === 1 && userRoleCodes.has("SHIPPER");
   const visibleItems = SIDEBAR_ITEMS.filter(
     (item) => userRoleCodes.size === 0 || item.roles.some((code) => userRoleCodes.has(code)),
   );
@@ -199,7 +200,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       >
         <div className="flex flex-col p-4" style={{ gap: "var(--space-md)" }}>
           <Link
-            href="/don-hang"
+            href={isShipperOnly ? "/giao-hang" : "/don-hang"}
             className="flex items-center pb-3"
             style={{
               gap: "var(--space-md)",

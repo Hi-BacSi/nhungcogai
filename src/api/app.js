@@ -21,6 +21,7 @@ import { createAuditLogRepository } from "./repositories/audit-log.repository.js
 import { createProductRepository } from "./repositories/product.repository.js";
 import { createCustomerRepository } from "./repositories/customer.repository.js";
 import { createOrderRepository } from "./repositories/order.repository.js";
+import { createDeliveryRepository } from "./repositories/delivery.repository.js";
 import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createInventoryRepository } from "./repositories/inventory.repository.js";
 import { createHealthService } from "./services/health.service.js";
@@ -29,6 +30,7 @@ import { createBranchService } from "./services/branch.service.js";
 import { createProductService } from "./services/product.service.js";
 import { createCustomerService } from "./services/customer.service.js";
 import { createOrderService } from "./services/order.service.js";
+import { createDeliveryService } from "./services/delivery.service.js";
 import { createBatchService } from "./services/batch.service.js";
 import { createInventoryService } from "./services/inventory.service.js";
 
@@ -78,6 +80,7 @@ export function createApp(deps = {}) {
   const productRepository = deps.productRepository ?? createProductRepository();
   const customerRepository = deps.customerRepository ?? createCustomerRepository();
   const orderRepository = deps.orderRepository ?? createOrderRepository();
+  const deliveryRepository = deps.deliveryRepository ?? createDeliveryRepository();
   const batchRepository = deps.batchRepository ?? createBatchRepository();
   const inventoryRepository = deps.inventoryRepository ?? createInventoryRepository();
 
@@ -98,7 +101,9 @@ export function createApp(deps = {}) {
     customerRepository,
     productRepository,
     auditLogRepository,
+    deliveryRepository,
   });
+  const deliveryService = createDeliveryService({ deliveryRepository, auditLogRepository });
   const batchService = createBatchService({ batchRepository });
   const inventoryService = createInventoryService({ inventoryRepository });
 
@@ -142,6 +147,7 @@ export function createApp(deps = {}) {
     productService,
     customerService,
     orderService,
+    deliveryService,
     batchService,
     inventoryService,
     authn,

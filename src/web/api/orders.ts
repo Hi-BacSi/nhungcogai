@@ -45,7 +45,36 @@ export interface OrderItemDetail {
   line_total_vnd: number;
 }
 
+export interface OrderAvailableShipper {
+  id: number | string;
+  full_name: string;
+  phone?: string | null;
+}
+
+export interface OrderFefoPreviewBatch {
+  batch_id: number | string;
+  batch_code: string;
+  expires_at: string;
+  remaining_quantity: number;
+  take_quantity: number;
+}
+
+export interface OrderFefoPreviewItem {
+  product_id: number | string;
+  product_name: string;
+  required_quantity: number;
+  batches: OrderFefoPreviewBatch[];
+}
+
+export interface OrderFefoPreview {
+  sufficient: boolean;
+  items: OrderFefoPreviewItem[];
+}
+
 export interface OrderDetail extends OrderSummary {
+  shipper_name?: string | null;
+  available_shippers?: OrderAvailableShipper[];
+  fefo_preview?: OrderFefoPreview;
   is_freeship_overridden: boolean;
   freeship_override_reason: string | null;
   cancel_reason: string | null;
