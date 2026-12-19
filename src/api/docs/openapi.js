@@ -61,6 +61,8 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` — (`403 AUTH-002`).",
   batchesCreate:
     "`ADMIN` (chi nhánh đang hoạt động) · `BRANCH_OPS` CN (khóa cứng chi nhánh theo phiên) · còn lại `403 AUTH-002`.",
+  inventoryRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN (đã che giá vốn) · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
   productsRead:
     "`ADMIN`, `SALE_CSKH` (đã che giá vốn), `ACCOUNTANT` · `BRANCH_OPS` `SHIPPER` — (`403 AUTH-002`).",
   productsManage: "`ADMIN` Được · còn lại `403 AUTH-002`.",
@@ -134,6 +136,10 @@ export const openApiDocument = {
     {
       name: "Mẻ nấu",
       description: "Ghi nhận mẻ nấu, tính hạn dùng & giá vốn thực tế, nhập lô vào tủ lạnh (UC-04 SCR-03).",
+    },
+    {
+      name: "Tồn kho",
+      description: "Theo dõi tồn kho tủ lạnh FEFO theo lô (UC-06 SCR-04).",
     },
   ],
   components: {
@@ -1025,6 +1031,67 @@ export const openApiDocument = {
         properties: {
           data: { type: "array", items: { $ref: "#/components/schemas/Batch" } },
           meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      InventoryBatchView: {
+        type: "object",
+        description:
+          "Một lô tồn kho tủ lạnh FEFO kèm trạng thái hạn dùng (`UC-06`). `ingredient_cost_vnd` và `unit_actual_cost_vnd` bị bỏ hẳn với `SALE_CSKH`.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          product_id: { type: "integer", example: 1 },
+          product_name: { type: "string", example: "Sữa chua nếp cẩm" },
+          shelf_life_days: { type: "integer", example: 9 },
+          expiring_soon_days: { type: "integer", example: 2 },
+          batch_code: { type: "string", example: "SG-20261210-01" },
+          cooked_date: { type: "string", format: "date", example: "2026-12-10" },
+          expires_at: { type: "string", format: "date-time" },
+          days_remaining: {
+            type: "integer",
+            example: 1,
+            description: "Chênh lệch ngày lịch theo `Asia/Ho_Chi_Minh` (âm khi đã quá hạn, `0` là hết hạn hôm nay).",
+          },
+          expiry_status: {
+            type: "string",
+            enum: ["CON_HAN", "SAP_HET_HAN", "DA_QUA_HAN"],
+            example: "SAP_HET_HAN",
+          },
+          initial_quantity: { type: "integer", example: 64 },
+          remaining_quantity: { type: "integer", example: 10 },
+          ingredient_cost_vnd: { type: "integer", example: 254000 },
+          unit_actual_cost_vnd: { type: "integer", example: 3969 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          purchase_note: { type: "string", nullable: true, example: "Chợ Bà Chiểu" },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      InventorySummary: {
+        type: "object",
+        description: "3 thẻ KPI toàn tủ theo phạm vi `branch_id + product_id + q + from/to` (không lọc theo chip `status`).",
+        properties: {
+          available_quantity: {
+            type: "integer",
+            example: 103,
+            description: "Tồn khả dụng để bán (chỉ lô còn hạn + sắp hết hạn; loại lô quá hạn).",
+          },
+          expiring_soon_quantity: { type: "integer", example: 10 },
+          expired_quantity: { type: "integer", example: 5 },
+        },
+      },
+      InventoryListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/InventoryBatchView" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+          summary: { $ref: "#/components/schemas/InventorySummary" },
         },
       },
       CreateBatchRequest: {
@@ -2277,6 +2344,95 @@ export const openApiDocument = {
           "VAL-003",
           "VAL-004",
         ],
+      },
+    },
+    "/api/inventory/batches": {
+      get: {
+        tags: ["Tồn kho"],
+        summary: "Danh sách tồn kho tủ lạnh FEFO theo lô kèm 3 thẻ summary (SCR-04)",
+        operationId: "listInventoryBatches",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.inventoryRead,
+          "**Mặc định khoảng ngày:** `from` = hôm nay − 30 ngày, `to` = hôm nay + 30 ngày theo ngày lịch `UTC+7` trên cột `expires_at`; `from > to` hoặc vượt 366 ngày → `422 VAL-005`.",
+          "",
+          "**`status` hợp lệ:** `CON_HAN`, `SAP_HET_HAN`, `DA_QUA_HAN` (phân tách bằng dấu phẩy).",
+          "",
+          "**`include_empty`:** mặc định `false` (chỉ trả lô `remaining_quantity > 0`); `true` trả cả lô đã bán hết.",
+          "",
+          "**`summary`:** tính theo `branch_id + product_id + q + from/to` (không lọc theo `status`), loại lô quá hạn khỏi `available_quantity`.",
+          "",
+          "**Che giá vốn:** `SALE_CSKH` không nhận `ingredient_cost_vnd` và `unit_actual_cost_vnd`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", schema: { type: "integer" } },
+          { name: "product_id", in: "query", schema: { type: "integer" } },
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string" },
+            description: "`CON_HAN`, `SAP_HET_HAN`, `DA_QUA_HAN` (phân tách dấu phẩy).",
+          },
+          {
+            name: "include_empty",
+            in: "query",
+            schema: { type: "boolean", default: false },
+            description: "`true` để hiện cả lô đã bán hết (`remaining_quantity = 0`).",
+          },
+          {
+            name: "q",
+            in: "query",
+            schema: { type: "string", maxLength: 100 },
+            description: "Tìm theo mã lô `batch_code` (ILIKE).",
+          },
+          {
+            name: "from",
+            in: "query",
+            schema: { type: "string" },
+            description: "`YYYY-MM-DD`. Mặc định hôm nay − 30 ngày, lọc theo `expires_at`.",
+          },
+          {
+            name: "to",
+            in: "query",
+            schema: { type: "string" },
+            description: "`YYYY-MM-DD`. Mặc định hôm nay + 30 ngày, lọc theo `expires_at`.",
+          },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`expires_at`, `batch_code`; hỗ trợ `-col` hoặc `col:asc|desc`. Mặc định `expires_at:asc` (FEFO).",
+            example: "expires_at",
+          },
+          {
+            name: "fields",
+            in: "query",
+            schema: { type: "string" },
+            description: "Danh sách cột trả về, phân tách dấu phẩy (theo danh sách trắng).",
+          },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", default: 20, maximum: 100 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách lô tồn kho FEFO + `meta` phân trang + `summary`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/InventoryListResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
       },
     },
   },

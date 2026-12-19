@@ -8,6 +8,7 @@ import { createProductRouter, createComboRouter } from "./product.route.js";
 import { createCustomerRouter } from "./customer.route.js";
 import { createOrderRouter } from "./order.route.js";
 import { createBatchRouter } from "./batch.route.js";
+import { createInventoryRouter } from "./inventory.route.js";
 
 /**
  * Gắn mọi router con dưới tiền tố `/api` (theo docs/api.md Mục 1.1).
@@ -108,6 +109,17 @@ export function createApiRouter(deps = {}) {
       "/batches",
       createBatchRouter({
         batchService: deps.batchService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.inventoryService && deps.authn && deps.authz) {
+    router.use(
+      "/inventory",
+      createInventoryRouter({
+        inventoryService: deps.inventoryService,
         authn: deps.authn,
         authz: deps.authz,
       }),
