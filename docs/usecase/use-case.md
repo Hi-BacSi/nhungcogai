@@ -33,7 +33,7 @@
 | UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
 | UC-34 | Xem nhật ký thao tác nhạy cảm | Xác thực & Danh mục | Chủ shop (Admin) — chỉ xem | Đã duyệt |
 | UC-04 | Ghi nhận mẻ nấu và nhập kho theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin); Kế toán chỉ xem | Đã kiểm thử |
-| UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát | Đã duyệt |
+| UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát | Đã kiểm thử |
 | UC-07 | Ghi nhận hao hụt và xuất không thu tiền | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin) | Đã duyệt |
 | UC-08 | Cảnh báo lô hàng sắp hoặc đã quá hạn | Sản xuất & Tồn kho tủ lạnh | Hệ thống Thời gian → Vận hành chi nhánh (Bếp & Kho) | Đã duyệt |
 | UC-09 | Tạo, cập nhật và hủy đơn hàng | Đơn hàng & Giao hàng | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã kiểm thử |

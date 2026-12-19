@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Alert } from "@/components/ui/Alert";
 import { BatchFormCard } from "@/components/features/batches/BatchFormCard";
 import { BatchHistoryTable } from "@/components/features/batches/BatchHistoryTable";
@@ -45,27 +47,18 @@ export default function BatchesPage() {
             Mỗi mẻ nấu tạo một lô mới với mã lô, hạn dùng và giá vốn thực tế trên hộp.
           </p>
         </div>
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="ncg-touch-target flex items-center gap-2 px-3 py-2 text-sm"
+        <Link
+          href="/ton-kho"
+          className="ncg-touch-target flex items-center gap-2 px-3 py-2 text-sm font-medium"
           style={{
             borderRadius: "var(--radius-control)",
             border: "1px solid var(--color-border)",
-            color: "var(--color-text-muted)",
+            color: "var(--color-text)",
             backgroundColor: "var(--color-bg)",
-            cursor: "not-allowed",
           }}
         >
           <span>Xem tủ lạnh FEFO →</span>
-          <span
-            className="rounded px-1.5 py-0.5 text-[11px]"
-            style={{ border: "1px solid var(--color-border)" }}
-          >
-            Sắp mở
-          </span>
-        </button>
+        </Link>
       </div>
 
       {initError && (

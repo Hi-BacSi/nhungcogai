@@ -207,7 +207,7 @@ Tra cứu khách hàng là **tìm kiếm có chủ đích**, không phải duy�
 
 | Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
 |---|---|---|---|---|---|---|---|
-| `UC-06` | `GET` | `/api/inventory/batches` | `?branch_id, product_id, status, q, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 30 ngày, `to` = hôm nay + 30 ngày) | `{ data: BatchView[], meta, summary: { available_quantity, expiring_soon_quantity, expired_quantity } }` — sắp FEFO, **loại lô quá hạn khỏi `available_quantity`**, gắn nhãn `CON_HAN` / `SAP_HET_HAN` (≤ 2 ngày) / `DA_QUA_HAN` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN (đã che giá vốn) · `BRANCH_OPS` CN · `SHIPPER` — |
+| `UC-06` | `GET` | `/api/inventory/batches` | `?branch_id, product_id, status, include_empty, q, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 30 ngày, `to` = hôm nay + 30 ngày theo ngày lịch `UTC+7` lọc trên cột `expires_at`; mặc định `include_empty=false` chỉ trả lô `remaining_quantity > 0`) | `{ data: BatchView[], meta, summary: { available_quantity, expiring_soon_quantity, expired_quantity } }` — sắp FEFO (`expires_at:asc`), **loại lô quá hạn khỏi `available_quantity`**, mỗi lô có `days_remaining` + `expiry_status` (`CON_HAN` / `SAP_HET_HAN` ≤ `expiring_soon_days` ngày lịch / `DA_QUA_HAN` khi `expires_at <= NOW()`); `summary` tính theo `branch_id + product_id + q + from/to` (không lọc theo `status`) | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN (đã che giá vốn) · `BRANCH_OPS` CN · `SHIPPER` — |
 
 ### 2.5 `UC-09` — Đơn hàng (tạo, sửa, hủy, ghi đè freeship)
 

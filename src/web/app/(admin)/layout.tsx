@@ -33,8 +33,8 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   {
     id: "SCR-04",
     label: "Tồn kho tủ lạnh FEFO",
+    href: "/ton-kho",
     roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS", "ACCOUNTANT"],
-    comingSoon: true,
   },
   {
     id: "SCR-03",
