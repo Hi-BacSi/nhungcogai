@@ -333,19 +333,24 @@ export function createOrderService({
         deliveryRepository?.listAvailableFefoBatchesByProducts &&
         hasAnyRole(authUser, [ROLES.ADMIN, ROLES.BRANCH_OPS])
       ) {
-        const [availableShippers, batches] = await Promise.all([
-          deliveryRepository.listActiveShippersByBranch(detail.branch_id),
-          deliveryRepository.listAvailableFefoBatchesByProducts(
-            detail.branch_id,
-            detail.items.map((item) => item.product_id),
-          ),
-        ]);
-        const plan = planFefoAllocations(detail.items, batches);
-        result.available_shippers = availableShippers;
-        result.fefo_preview = {
-          sufficient: plan.sufficient,
-          items: plan.previewItems,
-        };
+        if (detail.status === "PREPARING") {
+          const [availableShippers, batches] = await Promise.all([
+            deliveryRepository.listActiveShippersByBranch(detail.branch_id),
+            deliveryRepository.listAvailableFefoBatchesByProducts(
+              detail.branch_id,
+              detail.items.map((item) => item.product_id),
+            ),
+          ]);
+          const plan = planFefoAllocations(detail.items, batches);
+          result.available_shippers = availableShippers;
+          result.fefo_preview = {
+            sufficient: plan.sufficient,
+            items: plan.previewItems,
+          };
+        } else {
+          result.available_shippers = [];
+          result.fefo_preview = null;
+        }
       }
 
       return result;

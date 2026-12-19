@@ -74,7 +74,7 @@ export interface OrderFefoPreview {
 export interface OrderDetail extends OrderSummary {
   shipper_name?: string | null;
   available_shippers?: OrderAvailableShipper[];
-  fefo_preview?: OrderFefoPreview;
+  fefo_preview?: OrderFefoPreview | null;
   is_freeship_overridden: boolean;
   freeship_override_reason: string | null;
   cancel_reason: string | null;

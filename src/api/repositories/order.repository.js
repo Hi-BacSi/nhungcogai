@@ -222,7 +222,14 @@ export function createOrderRepository(deps = {}) {
     async findOrderDetailById(id) {
       const pool = requirePool();
       const orderRes = await pool.query(
-        `SELECT o.*, b.code AS branch_code, picker.full_name AS picker_name,
+        `SELECT o.id, o.order_code, o.branch_id, o.customer_id, o.created_by_user_id,
+                o.assigned_picker_user_id, o.assigned_shipper_user_id,
+                o.customer_name_snapshot, o.customer_phone_snapshot, o.delivery_address_snapshot,
+                o.delivery_scheduled_at, o.delivery_method, o.status, o.payment_status,
+                o.is_first_order_freeship, o.is_freeship_overridden, o.freeship_override_reason,
+                o.shipping_fee_customer_vnd, o.shipping_fee_shop_vnd, o.subtotal_vnd,
+                o.total_payable_vnd, o.note, o.cancel_reason, o.created_at, o.updated_at,
+                b.code AS branch_code, picker.full_name AS picker_name,
                 shipper.full_name AS shipper_name
          FROM orders o
          JOIN branches b ON b.id = o.branch_id
