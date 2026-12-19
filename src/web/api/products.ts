@@ -21,8 +21,11 @@ export interface ProductComboOption {
 export interface ProductOption {
   id: number | string;
   name: string;
+  shelf_life_days: number;
   unit_sale_price_vnd: number;
   is_loyalty_eligible: boolean;
+  /** Chỉ trả cho `ADMIN`/`BRANCH_OPS`/`ACCOUNTANT`; ẩn hoàn toàn với `SALE_CSKH`. */
+  unit_ref_cost_vnd?: number;
   combos: ProductComboOption[];
 }
 

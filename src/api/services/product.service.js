@@ -329,9 +329,17 @@ export function createProductService({ productRepository, auditLogRepository = n
   }
 
   return {
-    async listProductOptions() {
-      const data = await productRepository.listProductOptions();
-      return { data };
+    async listProductOptions(authUser) {
+      const includeRefCost = hasAnyRole(authUser, [
+        ROLES.ADMIN,
+        ROLES.BRANCH_OPS,
+        ROLES.ACCOUNTANT,
+      ]);
+      const data = await productRepository.listProductOptions({ includeRefCost });
+      const safeData = includeRefCost
+        ? data
+        : data.map(({ unit_ref_cost_vnd: _hidden, ...rest }) => rest);
+      return { data: safeData };
     },
     listProducts,
     createProduct,

@@ -186,9 +186,9 @@ export function createProductRouter({ productService, authn, authz }) {
     "/options",
     authn,
     authz.requireRoles(PRODUCT_OPTION_ROLES, { entityType: "products" }),
-    async (_req, res, next) => {
+    async (req, res, next) => {
       try {
-        const result = await productService.listProductOptions();
+        const result = await productService.listProductOptions(req.user);
         res.status(200).json(result);
       } catch (err) {
         next(err);
