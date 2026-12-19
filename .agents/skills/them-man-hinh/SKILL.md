@@ -1,6 +1,6 @@
 ---
 name: them-man-hinh
-description: Quy trình chuẩn để thêm một màn hình mới vào ứng dụng — từ đọc tài liệu nghiệp vụ, dựng khung, viết test đến tự kiểm tra giao diện.
+description: Quy trình chuẩn khi thêm màn hình mới, tạo trang mới, dựng màn hình quản trị, form tạo/sửa hoặc triển khai lát dọc (vertical slice) — từ đọc tài liệu nghiệp vụ, dựng khung, viết test đến tự kiểm tra giao diện.
 ---
 
 # Skill: Thêm màn hình mới
@@ -18,8 +18,11 @@ hình phụ, có hoặc chưa có use case tương ứng.
    - Nếu **chưa có** use case: dừng lại, bổ sung use case theo
      `docs/templates/mau-use-case.md` trước khi code.
 4. Kiểm tra `@docs/kien-truc.md` để biết màn hình nằm ở tầng nào (`src/web`), gọi REST API nào (`src/api`).
-5. Xem `references/` để lấy ví dụ màn hình đã có; xem `templates/` để lấy khung
-   tệp khởi tạo.
+5. Xem `templates/` để lấy khung tệp chuẩn cho cả lát dọc:
+   - `templates/backend/`: `repository.template.js` (`withTransaction` + `UNNEST`/multi-row `INSERT`, tránh N+1), `service.template.js` (chỉ ném `AppError`), `route.template.js` (`authn` → `authz` → `validate` → `service`), `openapi.template.js`, `migration.up.template.sql` / `migration.down.template.sql`.
+   - `templates/frontend/`: `api-client.template.ts` (qua `@/api/client`), `hook.template.ts`, `list-page.template.tsx`, `detail-page.template.tsx`, `form-component.template.tsx` (dùng alias `@/`).
+   - `templates/tests/`: `service.unit.test.template.js`, `api.integration.test.template.js` (có sẵn ca `401`/`403`/`422`), `flow.e2e.spec.template.js`.
+6. **Giữ mã gọn khi nhân bản:** hàm `<= 60` dòng, độ lồng `< 4` tầng, trang `<= 200–300` dòng (tách component con sang `components/features/<domain>/` nếu dài hơn).
 
 ## Các bước
 
