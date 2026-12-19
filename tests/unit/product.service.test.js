@@ -179,6 +179,38 @@ describe("UC-02 product.service · Unit", () => {
     expect(resAdmin.data[0].unit_ref_cost_vnd).toBe(4500);
   });
 
+  it("listProducts chặn SALE_CSKH sắp xếp theo unit_ref_cost_vnd (AUTH-002) và ghi audit AUTH_DENIED, vẫn cho ADMIN/ACCOUNTANT", async () => {
+    const { repo, auditLogRepository, state } = createMemoryProductRepo();
+    const service = createProductService({ productRepository: repo, auditLogRepository });
+    const sale = makeAuthUser(2, ROLES.SALE_CSKH, SCOPE_TYPES.BRANCH, 1);
+    const accountant = makeAuthUser(5, ROLES.ACCOUNTANT);
+    const admin = makeAuthUser(1, ROLES.ADMIN);
+
+    await expect(
+      service.listProducts({
+        authUser: sale,
+        query: { sortBy: "unit_ref_cost_vnd", sortDir: "DESC" },
+      }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+
+    expect(state.audits.at(-1)).toMatchObject({
+      actionType: AUDIT_ACTIONS.AUTH_DENIED,
+      entityType: "products",
+      afterValue: { reason: "SORT_BY_RESTRICTED_FIELD", field: "unit_ref_cost_vnd" },
+    });
+
+    const resAccountant = await service.listProducts({
+      authUser: accountant,
+      query: { sortBy: "unit_ref_cost_vnd", sortDir: "DESC" },
+    });
+    const resAdmin = await service.listProducts({
+      authUser: admin,
+      query: { sortBy: "unit_ref_cost_vnd", sortDir: "DESC" },
+    });
+    expect(resAccountant.data).toHaveLength(1);
+    expect(resAdmin.data).toHaveLength(1);
+  });
+
   it("từ chối thao tác ghi với SALE_CSKH / ACCOUNTANT / BRANCH_OPS / SHIPPER (AUTH-002)", async () => {
     const { repo, auditLogRepository } = createMemoryProductRepo();
     const service = createProductService({ productRepository: repo, auditLogRepository });
