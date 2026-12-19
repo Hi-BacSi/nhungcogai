@@ -15,6 +15,7 @@ export interface DeliveryCardProps {
   actionLoading?: boolean;
   onStartDelivery: (card: DeliveryCardData) => void;
   onOpenFailDialog: (card: DeliveryCardData) => void;
+  onOpenPayDialog: (card: DeliveryCardData) => void;
 }
 
 /** Xác định người dùng hiện tại có được phép thao tác giao đơn này không. */
@@ -29,9 +30,26 @@ function canOperateDelivery(me: MeResponse | null, card: DeliveryCardData): bool
   );
 }
 
+/** Xác định người dùng hiện tại có được phép thu tiền đơn này theo UC-16 không. */
+function canCollectPayment(me: MeResponse | null, card: DeliveryCardData): boolean {
+  if (!me || card.payment_status !== "UNPAID") return false;
+  if (card.delivery_method === "INTERNAL_BIKE") {
+    return card.status === "DELIVERING" && canOperateDelivery(me, card);
+  }
+  if (card.delivery_method === "SELF_PICKUP") {
+    if (card.status !== "READY_FOR_DELIVERY") return false;
+    if (me.roles.some((r) => r.role_code === "ADMIN")) return true;
+    return me.roles.some(
+      (r) =>
+        r.role_code === "BRANCH_OPS" && String(r.branch_id) === String(card.branch_id),
+    );
+  }
+  return false;
+}
+
 /**
  * Thẻ đơn giao mobile-first cho `SCR-08` (`/giao-hang`).
- * Hiển thị đủ thông tin giao & thu tiền + 4 nút thao tác (2 nút UC-16 tạm khóa).
+ * Hiển thị đủ thông tin giao & thu tiền + các nút thao tác theo trạng thái & quyền.
  */
 export function DeliveryCard({
   card,
@@ -39,6 +57,7 @@ export function DeliveryCard({
   actionLoading = false,
   onStartDelivery,
   onOpenFailDialog,
+  onOpenPayDialog,
 }: DeliveryCardProps) {
   const canOperate = canOperateDelivery(me, card);
   const canStart =
@@ -47,6 +66,7 @@ export function DeliveryCard({
     card.delivery_method === "INTERNAL_BIKE" &&
     card.assigned_shipper_user_id != null;
   const canFail = canOperate && card.status === "DELIVERING";
+  const canPay = canCollectPayment(me, card);
 
   const customerName = card.customer_name ?? card.customer_name_snapshot;
   const address = card.delivery_address ?? card.delivery_address_snapshot;
@@ -134,9 +154,17 @@ export function DeliveryCard({
         >
           Xem chi tiết
         </Link>
-        <Button variant="secondary" size="sm" disabled>
-          Xác nhận thu tiền &amp; Hoàn tất (Mở ở UC-16)
-        </Button>
+        {canPay && (
+          <Button
+            variant="primary"
+            size="sm"
+            loading={actionLoading}
+            loadingText="Đang thu tiền..."
+            onClick={() => onOpenPayDialog(card)}
+          >
+            Xác nhận thu tiền &amp; Hoàn tất
+          </Button>
+        )}
         {canFail && (
           <Button
             variant="danger"

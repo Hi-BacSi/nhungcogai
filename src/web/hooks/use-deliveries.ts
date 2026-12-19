@@ -4,9 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
 import {
+  collectPayment,
   failDelivery,
   listDeliveries,
   startDelivery,
+  type CollectPaymentPayload,
+  type CollectPaymentResult,
   type DeliveryCard,
 } from "../api/deliveries";
 import type { PaginationMeta } from "../components/ui/Pagination";
@@ -162,6 +165,27 @@ export function useDeliveries(params: UseDeliveriesParams) {
     [refetch, toActionError],
   );
 
+  const submitCollectPayment = useCallback(
+    async (
+      orderId: string | number,
+      payload: CollectPaymentPayload,
+    ): Promise<CollectPaymentResult | null> => {
+      setActionLoadingId(String(orderId));
+      setActionError(null);
+      try {
+        const res = await collectPayment(orderId, payload);
+        refetch();
+        return res;
+      } catch (err) {
+        setActionError(toActionError(err));
+        return null;
+      } finally {
+        if (mountedRef.current) setActionLoadingId(null);
+      }
+    },
+    [refetch, toActionError],
+  );
+
   return {
     data,
     meta,
@@ -173,6 +197,7 @@ export function useDeliveries(params: UseDeliveriesParams) {
     clearActionError,
     submitStartDelivery,
     submitFailDelivery,
+    submitCollectPayment,
   };
 }
 

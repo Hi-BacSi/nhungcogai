@@ -110,14 +110,19 @@ test.describe("Checklist UC-14 · Luồng Soạn, Xuất FEFO, Giao hàng & Hoà
     await expect(
       page.locator('nav[aria-label="Điều hướng chính"] a', { hasText: "Đơn hàng" }),
     ).toHaveCount(0);
-    // Nút thu tiền UC-16 tạm khóa.
+    // Nút thu tiền UC-16: ẩn khi đơn còn READY_FOR_DELIVERY (INTERNAL_BIKE chưa bắt đầu giao).
     const card = page.getByTestId("delivery-card-ORD-SG-20261218-003");
     await expect(card).toBeVisible({ timeout: 30000 });
-    await expect(card.getByRole("button", { name: /Mở ở UC-16/ })).toBeDisabled();
+    await expect(
+      card.getByRole("button", { name: "Xác nhận thu tiền & Hoàn tất" }),
+    ).toHaveCount(0);
 
-    // 6) Bắt đầu giao → trạng thái Đang giao.
+    // 6) Bắt đầu giao → trạng thái Đang giao (lúc này nút thu tiền mới xuất hiện).
     await card.getByRole("button", { name: "Bắt đầu giao" }).click();
     await expect(card.getByText("Đang giao").first()).toBeVisible({ timeout: 30000 });
+    await expect(
+      card.getByRole("button", { name: "Xác nhận thu tiền & Hoàn tất" }),
+    ).toBeEnabled();
 
     // 7) Báo giao thất bại: bỏ trống lý do bị chặn BIZ-010, nhập lý do thì thành công.
     await card.getByRole("button", { name: "Giao thất bại" }).click();

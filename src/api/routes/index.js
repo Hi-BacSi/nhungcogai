@@ -11,6 +11,7 @@ import {
   createDeliveryRouter,
   createDeliveryActionRouter,
 } from "./delivery.route.js";
+import { createPaymentActionRouter } from "./payment.route.js";
 import { createBatchRouter } from "./batch.route.js";
 import { createInventoryRouter } from "./inventory.route.js";
 
@@ -25,6 +26,7 @@ import { createInventoryRouter } from "./inventory.route.js";
  *   productService?: object,
  *   customerService?: object,
  *   orderService?: object,
+ *   paymentService?: object,
  *   authn?: import("express").RequestHandler,
  *   authz?: object,
  *   loginRateLimiters?: object,
@@ -121,6 +123,17 @@ export function createApiRouter(deps = {}) {
       "/orders",
       createDeliveryActionRouter({
         deliveryService: deps.deliveryService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.paymentService && deps.authn && deps.authz) {
+    router.use(
+      "/orders",
+      createPaymentActionRouter({
+        paymentService: deps.paymentService,
         authn: deps.authn,
         authz: deps.authz,
       }),
