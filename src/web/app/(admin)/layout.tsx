@@ -57,8 +57,8 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   {
     id: "SCR-09",
     label: "Báo cáo Lãi lỗ",
+    href: "/bao-cao",
     roles: ["ADMIN", "ACCOUNTANT"],
-    comingSoon: true,
   },
 ];
 

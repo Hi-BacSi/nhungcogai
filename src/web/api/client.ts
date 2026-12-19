@@ -87,6 +87,35 @@ async function tryRefreshSession(): Promise<boolean> {
   return pendingRefresh;
 }
 
+/** Gọi `performFetch`; tự làm mới phiên 1 lần khi gặp `401` (trừ `/auth/login`, `/auth/refresh`). */
+async function fetchWithAuthRefresh(
+  normalizedPath: string,
+  url: string,
+  requestOptions: RequestInit,
+  skipUnauthorizedRedirect: boolean,
+): Promise<Response> {
+  let response = await performFetch(url, requestOptions);
+
+  if (response.status === 401 && !isAuthFlowPath(normalizedPath)) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      response = await performFetch(url, requestOptions);
+    }
+    if (response.status === 401) {
+      if (
+        !skipUnauthorizedRedirect &&
+        typeof window !== "undefined" &&
+        window.location.pathname !== "/login"
+      ) {
+        window.location.href = "/login?reason=expired";
+      }
+      throw new ApiError(SESSION_EXPIRED, 401);
+    }
+  }
+
+  return response;
+}
+
 /**
  * Gọi API và trả JSON đã parse.
  * Tự động làm mới token khi gặp `401` (ngoại trừ `/auth/login` và `/auth/refresh`)
@@ -103,26 +132,12 @@ export async function apiRequest<T>(
   const url = `${API_BASE}${normalizedPath}`;
 
   const { skipUnauthorizedRedirect = false, ...fetchOptions } = options;
-
-  let response = await performFetch(url, fetchOptions);
-
-  if (response.status === 401 && !isAuthFlowPath(normalizedPath)) {
-    const refreshed = await tryRefreshSession();
-    if (refreshed) {
-      response = await performFetch(url, fetchOptions);
-    }
-
-    if (response.status === 401) {
-      if (
-        !skipUnauthorizedRedirect &&
-        typeof window !== "undefined" &&
-        window.location.pathname !== "/login"
-      ) {
-        window.location.href = "/login?reason=expired";
-      }
-      throw new ApiError(SESSION_EXPIRED, 401);
-    }
-  }
+  const response = await fetchWithAuthRefresh(
+    normalizedPath,
+    url,
+    fetchOptions,
+    skipUnauthorizedRedirect,
+  );
 
   const payload = (await response.json().catch(() => null)) as unknown;
 
@@ -140,6 +155,59 @@ export async function apiRequest<T>(
   }
 
   return payload as T;
+}
+
+function extractFilenameFromDisposition(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+  const match = headerValue.match(/filename="?([^";]+)"?/i);
+  return match ? decodeURIComponent(match[1].trim()) : null;
+}
+
+/**
+ * Gọi API trả tệp nhị phân (CSV/PDF), tự làm mới phiên khi gặp `401`
+ * và ném `ApiError` chuẩn khi phản hồi không thành công.
+ */
+export async function apiDownloadBlob(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<{ blob: Blob; filename: string | null; contentType: string }> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${API_BASE}${normalizedPath}`;
+  const { skipUnauthorizedRedirect = false, ...fetchOptions } = options;
+  const requestOptions: RequestInit = {
+    ...fetchOptions,
+    headers: {
+      Accept: "*/*",
+      ...(fetchOptions.headers ?? {}),
+    },
+  };
+
+  const response = await fetchWithAuthRefresh(
+    normalizedPath,
+    url,
+    requestOptions,
+    skipUnauthorizedRedirect,
+  );
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null;
+    throw new ApiError(
+      {
+        code: payload?.code ?? "APP-000",
+        message:
+          payload?.message ?? "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+        details: payload?.details ?? [],
+      },
+      response.status,
+    );
+  }
+
+  const blob = await response.blob();
+  return {
+    blob,
+    filename: extractFilenameFromDisposition(response.headers.get("Content-Disposition")),
+    contentType: response.headers.get("Content-Type") ?? "",
+  };
 }
 
 export default apiRequest;

@@ -14,6 +14,7 @@ import {
 import { createPaymentActionRouter } from "./payment.route.js";
 import { createBatchRouter } from "./batch.route.js";
 import { createInventoryRouter } from "./inventory.route.js";
+import { createReportRouter } from "./report.route.js";
 
 /**
  * Gắn mọi router con dưới tiền tố `/api` (theo docs/api.md Mục 1.1).
@@ -156,6 +157,17 @@ export function createApiRouter(deps = {}) {
       "/inventory",
       createInventoryRouter({
         inventoryService: deps.inventoryService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.reportService && deps.authn && deps.authz) {
+    router.use(
+      "/reports",
+      createReportRouter({
+        reportService: deps.reportService,
         authn: deps.authn,
         authz: deps.authz,
       }),

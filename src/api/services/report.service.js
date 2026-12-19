@@ -1,0 +1,442 @@
+/**
+ * services/report.service.js — Nghiệp vụ Báo cáo Lãi lỗ P&L UC-32 (`SCR-09`).
+ *
+ * Ranh giới:
+ *  - Không biết HTTP; chỉ ném `AppError(code, details)` để `loi.js` dịch.
+ *  - Chỉ `ADMIN` và `ACCOUNTANT` (phạm vi GLOBAL, chỉ đọc) được xem & xuất báo cáo;
+ *    vai trò khác → ghi `audit_logs.AUTH_DENIED` rồi ném `AUTH-002`.
+ *  - Kỳ báo cáo chuẩn `YYYY-MM-DD` theo `Asia/Ho_Chi_Minh` (UTC+7), khoảng nửa mở
+ *    `[from 00:00+07, (to+1) 00:00+07)`, tối đa 366 ngày → vi phạm `422 VAL-005`.
+ *  - Bản đầu: chi phí Bản sau (`UC-07`, `UC-29`, `UC-30`) & doanh thu gói tháng
+ *    (`UC-19`) mặc định `0 đ`, kèm cảnh báo `E4`.
+ *  - Mọi lần xuất báo cáo (CSV/PDF) đều ghi `audit_logs.REPORT_EXPORTED`.
+ */
+
+import { fileURLToPath } from "node:url";
+import PDFDocument from "pdfkit";
+
+import { AUDIT_ACTIONS, ROLES } from "../config/roles.js";
+import { AppError } from "../loi.js";
+import { hasAnyRole } from "../lib/scope.js";
+import { addDaysToYmd, formatLocalDateYmd } from "./batch.service.js";
+
+export const PNL_READ_ROLES = Object.freeze([ROLES.ADMIN, ROLES.ACCOUNTANT]);
+export const MAX_REPORT_RANGE_DAYS = 366;
+export const EXPORT_FORMATS = Object.freeze(["csv", "pdf"]);
+
+const E4_DEFAULT_MESSAGE =
+  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (Hao hụt UC-07, Vận hành UC-29, Marketing UC-30 hiện mặc định 0 đ).";
+const E4_UNCOSTED_MESSAGE =
+  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (còn mẻ nấu thiếu chi phí và chi phí Bản sau hiện mặc định 0 đ).";
+
+const CSV_METRIC_ROWS = Object.freeze([
+  ["Doanh thu thực thu", "actual_revenue_vnd"],
+  ["Doanh thu gói tháng", "subscription_revenue_vnd"],
+  ["Giá vốn & nguyên liệu (gồm hộp tặng)", "cogs_vnd"],
+  ["Chi phí hao hụt", "wastage_cost_vnd"],
+  ["Chi phí vận hành", "operating_cost_vnd"],
+  ["Chi phí marketing", "marketing_cost_vnd"],
+  ["Lợi nhuận ròng", "net_profit_vnd"],
+]);
+
+const REGULAR_FONT_PATH = fileURLToPath(
+  new URL("../assets/fonts/DejaVuSans.ttf", import.meta.url),
+);
+const BOLD_FONT_PATH = fileURLToPath(
+  new URL("../assets/fonts/DejaVuSans-Bold.ttf", import.meta.url),
+);
+
+/** Chuẩn hóa kỳ báo cáo `[from, to]` theo giờ Việt Nam (UTC+7). */
+export function resolvePnlPeriod(query = {}, now = new Date()) {
+  const fallbackTo = formatLocalDateYmd(now);
+  const to = query.to || fallbackTo;
+  const from = query.from || `${to.slice(0, 7)}-01`;
+
+  const fromMs = Date.parse(`${from}T00:00:00Z`);
+  const toMs = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs > toMs) {
+    throw new AppError("VAL-005", [{ field: "from", issue: "INVALID_RANGE" }]);
+  }
+
+  const inclusiveDays = Math.round((toMs - fromMs) / 86400000) + 1;
+  if (inclusiveDays > MAX_REPORT_RANGE_DAYS) {
+    throw new AppError("VAL-005", [{ field: "to", issue: "RANGE_TOO_LONG" }]);
+  }
+
+  return {
+    from,
+    to,
+    fromTs: `${from}T00:00:00+07:00`,
+    toTs: `${addDaysToYmd(to, 1)}T00:00:00+07:00`,
+  };
+}
+
+/** Dựng 1 khối chi nhánh đủ 7 cấu phần lãi lỗ (Bản sau mặc định 0 đ). */
+export function buildBranchPnlBlock(row = null) {
+  const actualRevenueVnd = Number(row?.actual_revenue_vnd ?? 0);
+  const subscriptionRevenueVnd = 0;
+  const cogsVnd = Number(row?.cogs_vnd ?? 0);
+  const wastageCostVnd = 0;
+  const operatingCostVnd = 0;
+  const marketingCostVnd = 0;
+  const netProfitVnd =
+    actualRevenueVnd +
+    subscriptionRevenueVnd -
+    (cogsVnd + wastageCostVnd + operatingCostVnd + marketingCostVnd);
+
+  return {
+    branch_id: row?.branch_id ?? null,
+    branch_code: row?.branch_code ?? "",
+    branch_name: row?.branch_name ?? "",
+    branch_status: row?.branch_status ?? "",
+    actual_revenue_vnd: actualRevenueVnd,
+    subscription_revenue_vnd: subscriptionRevenueVnd,
+    cogs_vnd: cogsVnd,
+    wastage_cost_vnd: wastageCostVnd,
+    operating_cost_vnd: operatingCostVnd,
+    marketing_cost_vnd: marketingCostVnd,
+    net_profit_vnd: netProfitVnd,
+    payment_count: Number(row?.payment_count ?? 0),
+    allocation_count: Number(row?.allocation_count ?? 0),
+  };
+}
+
+function zeroBranchBlock(code, name) {
+  return buildBranchPnlBlock({
+    branch_id: null,
+    branch_code: code,
+    branch_name: name,
+    branch_status: "NOT_OPENED",
+  });
+}
+
+function buildTotalBlock(blocks) {
+  const total = {
+    actual_revenue_vnd: 0,
+    subscription_revenue_vnd: 0,
+    cogs_vnd: 0,
+    wastage_cost_vnd: 0,
+    operating_cost_vnd: 0,
+    marketing_cost_vnd: 0,
+    net_profit_vnd: 0,
+    payment_count: 0,
+    allocation_count: 0,
+  };
+  for (const block of blocks) {
+    for (const key of Object.keys(total)) {
+      total[key] += Number(block[key] ?? 0);
+    }
+  }
+  return total;
+}
+
+/** Chống CSV injection + chuẩn RFC 4180 cho 1 ô CSV. */
+export function escapeCsvCell(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return String(value);
+
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\n\r]/.test(text)) {
+    text = `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+/** Dựng nội dung CSV UTF-8 có BOM cho báo cáo Lãi lỗ. */
+export function buildPnlCsv(report) {
+  const lines = [
+    escapeCsvCell("Báo cáo lãi lỗ theo chi nhánh"),
+    `${escapeCsvCell("Kỳ báo cáo")},${escapeCsvCell(
+      `${report.period.from} → ${report.period.to}`,
+    )}`,
+    [
+      escapeCsvCell("Chỉ tiêu"),
+      escapeCsvCell("Chi nhánh Sài Gòn (VND)"),
+      escapeCsvCell("Chi nhánh Bảo Lộc (VND)"),
+      escapeCsvCell("Tổng hợp (VND)"),
+    ].join(","),
+  ];
+
+  for (const [label, key] of CSV_METRIC_ROWS) {
+    lines.push(
+      [
+        escapeCsvCell(label),
+        escapeCsvCell(report.branches.SG[key]),
+        escapeCsvCell(report.branches.BL[key]),
+        escapeCsvCell(report.total[key]),
+      ].join(","),
+    );
+  }
+
+  const warningText = (report.warnings ?? [])
+    .map((item) => `${item.code}: ${item.message}`)
+    .join(" | ");
+  lines.push(
+    [escapeCsvCell("Cảnh báo E4"), escapeCsvCell(warningText)].join(","),
+  );
+
+  return `\uFEFF${lines.join("\r\n")}\r\n`;
+}
+
+function formatVnd(value) {
+  const num = Math.round(Number(value ?? 0));
+  const sign = num < 0 ? "-" : "";
+  const digits = String(Math.abs(num)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${sign}${digits} đ`;
+}
+
+function formatLocalDateTime(date) {
+  const vn = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const iso = vn.toISOString();
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`;
+}
+
+function drawPdfSummaryCards(doc, report) {
+  const cards = [
+    ["Chi nhánh Sài Gòn", report.branches.SG],
+    ["Chi nhánh Bảo Lộc", report.branches.BL],
+    ["Tổng hợp toàn hệ thống", report.total],
+  ];
+  const startX = 40;
+  const cardWidth = 165;
+  const gap = 10;
+  const y = 108;
+  cards.forEach(([title, block], index) => {
+    const x = startX + index * (cardWidth + gap);
+    doc.roundedRect(x, y, cardWidth, 92, 6).lineWidth(0.8).strokeColor("#d6d3d1").stroke();
+    doc.font("bold").fontSize(9).fillColor("#44403c").text(title, x + 10, y + 10, {
+      width: cardWidth - 20,
+    });
+    doc
+      .font("regular")
+      .fontSize(8.5)
+      .fillColor("#1c1917")
+      .text(`DT thực thu: ${formatVnd(block.actual_revenue_vnd)}`, x + 10, y + 28, {
+        width: cardWidth - 20,
+      })
+      .text(`Giá vốn (+tặng): ${formatVnd(block.cogs_vnd)}`, x + 10, y + 43, {
+        width: cardWidth - 20,
+      })
+      .text("CP Bản sau: 0 đ", x + 10, y + 58, { width: cardWidth - 20 });
+    doc
+      .font("bold")
+      .fontSize(10)
+      .fillColor(block.net_profit_vnd < 0 ? "#b91c1c" : "#15803d")
+      .text(`LÃI RÒNG: ${formatVnd(block.net_profit_vnd)}`, x + 10, y + 73, {
+        width: cardWidth - 20,
+      });
+  });
+}
+
+function drawPdfBreakdownTable(doc, report) {
+  const labelX = 40;
+  const sgX = 260;
+  const blX = 360;
+  const totalX = 460;
+  const colWidth = 95;
+  let y = 224;
+
+  doc.font("bold").fontSize(11).fillColor("#1c1917").text("Bảng bóc tách chi tiết cấu phần", 40, y);
+  y += 20;
+  doc.font("bold").fontSize(8.5);
+  doc.text("Chỉ tiêu", labelX, y, { width: 210 });
+  doc.text("Sài Gòn", sgX, y, { width: colWidth, align: "right" });
+  doc.text("Bảo Lộc", blX, y, { width: colWidth, align: "right" });
+  doc.text("Tổng hợp", totalX, y, { width: colWidth, align: "right" });
+  y += 16;
+  doc.moveTo(40, y).lineTo(555, y).lineWidth(0.8).strokeColor("#a8a29e").stroke();
+  y += 6;
+
+  CSV_METRIC_ROWS.forEach(([label, key], index) => {
+    const isNet = key === "net_profit_vnd";
+    doc
+      .font(isNet ? "bold" : "regular")
+      .fontSize(8.5)
+      .fillColor(isNet && report.total[key] < 0 ? "#b91c1c" : "#1c1917");
+    doc.text(label, labelX, y, { width: 210 });
+    doc.text(formatVnd(report.branches.SG[key]), sgX, y, { width: colWidth, align: "right" });
+    doc.text(formatVnd(report.branches.BL[key]), blX, y, { width: colWidth, align: "right" });
+    doc.text(formatVnd(report.total[key]), totalX, y, { width: colWidth, align: "right" });
+    y += 20;
+    if (index < CSV_METRIC_ROWS.length - 1) {
+      doc.moveTo(40, y - 5).lineTo(555, y - 5).lineWidth(0.4).strokeColor("#e7e5e4").stroke();
+    }
+  });
+
+  return y + 12;
+}
+
+/** Dựng tệp PDF A4 tiếng Việt có dấu cho báo cáo Lãi lỗ. */
+export function buildPnlPdf(report, actor = null, now = new Date()) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      size: "A4",
+      margin: 40,
+      info: { Title: "Báo cáo lãi lỗ theo chi nhánh" },
+    });
+    const chunks = [];
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    doc.registerFont("regular", REGULAR_FONT_PATH);
+    doc.registerFont("bold", BOLD_FONT_PATH);
+
+    doc
+      .font("bold")
+      .fontSize(16)
+      .fillColor("#1c1917")
+      .text("BÁO CÁO LÃI LỖ THEO CHI NHÁNH", 40, 40, { width: 515, align: "center" });
+    doc
+      .font("regular")
+      .fontSize(10)
+      .fillColor("#57534e")
+      .text(`Kỳ báo cáo: ${report.period.from} → ${report.period.to} (giờ Việt Nam UTC+7)`, 40, 64, {
+        width: 515,
+        align: "center",
+      });
+
+    drawPdfSummaryCards(doc, report);
+    const nextY = drawPdfBreakdownTable(doc, report);
+
+    const warningText = (report.warnings ?? [])
+      .map((item) => `${item.code}: ${item.message}`)
+      .join(" | ");
+    doc
+      .font("bold")
+      .fontSize(9)
+      .fillColor("#b45309")
+      .text(`Cảnh báo: ${warningText || E4_DEFAULT_MESSAGE}`, 40, nextY, {
+        width: 515,
+      });
+
+    const actorName = actor?.full_name || actor?.username || "Không xác định";
+    doc
+      .font("regular")
+      .fontSize(8.5)
+      .fillColor("#57534e")
+      .text(`Người xuất: ${actorName} · Thời điểm xuất: ${formatLocalDateTime(now)}`, 40, 780, {
+        width: 515,
+        align: "right",
+      });
+
+    doc.end();
+  });
+}
+
+/** Chặn truy cập báo cáo lãi lỗ ngoài `ADMIN`/`ACCOUNTANT` và ghi `audit_logs.AUTH_DENIED`. */
+export async function guardPnlAccess(actor, auditLogRepository = null) {
+  if (hasAnyRole(actor, PNL_READ_ROLES)) return;
+  if (auditLogRepository?.recordAuditLog) {
+    try {
+      await auditLogRepository.recordAuditLog({
+        actorUserId: actor?.id ?? null,
+        branchId: null,
+        actionType: AUDIT_ACTIONS.AUTH_DENIED,
+        entityType: "reports",
+        entityId: null,
+        reason: "Không đủ quyền truy cập báo cáo lãi lỗ (UC-32).",
+      });
+    } catch {
+      // Không để lỗi ghi log phụ che mất mã 403 AUTH-002.
+    }
+  }
+  throw new AppError("AUTH-002");
+}
+
+/**
+ * Tạo service báo cáo Lãi lỗ UC-32.
+ * @param {{
+ *   reportRepository: object,
+ *   auditLogRepository?: object | null,
+ *   now?: () => Date,
+ * }} deps
+ */
+export function createReportService({
+  reportRepository,
+  auditLogRepository = null,
+  now = () => new Date(),
+}) {
+  async function getPnlReport(actor, query = {}) {
+    await guardPnlAccess(actor, auditLogRepository);
+    const period = resolvePnlPeriod(query, now());
+
+    const rows = await reportRepository.findBranchPnlRows({
+      fromTs: period.fromTs,
+      toTs: period.toTs,
+    });
+    const uncostedCount = reportRepository.countUncostedBatches
+      ? await reportRepository.countUncostedBatches({
+          fromYmd: period.from,
+          toYmd: period.to,
+        })
+      : 0;
+
+    const allBlocks = rows.map((row) => buildBranchPnlBlock(row));
+    const sgBlock =
+      allBlocks.find((b) => b.branch_code === "SG") ??
+      zeroBranchBlock("SG", "Sài Gòn");
+    const blBlock =
+      allBlocks.find((b) => b.branch_code === "BL") ??
+      zeroBranchBlock("BL", "Bảo Lộc");
+    const total = buildTotalBlock(allBlocks);
+    const hasTransactions = allBlocks.some(
+      (b) => b.payment_count > 0 || b.allocation_count > 0,
+    );
+
+    return {
+      period: { from: period.from, to: period.to },
+      has_transactions: hasTransactions,
+      branches: { SG: sgBlock, BL: blBlock },
+      total,
+      warnings: [
+        {
+          code: "E4",
+          message: uncostedCount > 0 ? E4_UNCOSTED_MESSAGE : E4_DEFAULT_MESSAGE,
+        },
+      ],
+    };
+  }
+
+  async function exportPnlReport(actor, payload = {}) {
+    const format = payload?.format;
+    if (!EXPORT_FORMATS.includes(format)) {
+      throw new AppError("VAL-001", [{ field: "format", issue: "INVALID_ENUM" }]);
+    }
+
+    const report = await getPnlReport(actor, {
+      from: payload.from,
+      to: payload.to,
+    });
+    const exportedAt = now();
+
+    const buffer =
+      format === "csv"
+        ? Buffer.from(buildPnlCsv(report), "utf8")
+        : await buildPnlPdf(report, actor, exportedAt);
+    const contentType =
+      format === "csv" ? "text/csv; charset=utf-8" : "application/pdf";
+    const filename = `bao-cao-lai-lo-${report.period.from}_${report.period.to}.${format}`;
+
+    if (auditLogRepository?.recordAuditLog) {
+      await auditLogRepository.recordAuditLog({
+        actorUserId: actor?.id ?? null,
+        branchId: null,
+        actionType: AUDIT_ACTIONS.REPORT_EXPORTED,
+        entityType: "reports",
+        entityId: null,
+        afterValue: { format, from: report.period.from, to: report.period.to },
+        reason: `Xuất báo cáo lãi lỗ (${format.toUpperCase()}) kỳ ${report.period.from} → ${report.period.to}`,
+      });
+    }
+
+    return { buffer, contentType, filename };
+  }
+
+  return { getPnlReport, exportPnlReport };
+}
+
+export default createReportService;

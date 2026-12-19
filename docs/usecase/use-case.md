@@ -51,7 +51,7 @@
 | UC-29 | Ghi nhận chi phí vận hành chi nhánh | Tài chính & Báo cáo | Vận hành chi nhánh lập phiếu chi; Kế toán duyệt & phân bổ | Đã duyệt |
 | UC-30 | Ghi nhận chi phí marketing theo chi nhánh | Tài chính & Báo cáo | Kế toán; Chủ shop (Admin) toàn quyền | Đã duyệt |
 | UC-31 | Theo dõi thu chi quỹ chi nhánh | Tài chính & Báo cáo | Kế toán đối soát; Vận hành chi nhánh (1 chi nhánh); Giao hàng nộp tiền thu hộ | Đã duyệt |
-| UC-32 | Xem báo cáo lãi lỗ theo chi nhánh và tổng | Tài chính & Báo cáo | Chủ shop (Admin); Kế toán (chỉ xem & xuất) | Đã duyệt |
+| UC-32 | Xem báo cáo lãi lỗ theo chi nhánh và tổng | Tài chính & Báo cáo | Chủ shop (Admin); Kế toán (chỉ xem & xuất) | Đã kiểm thử |
 
 > **Trạng thái:** Nháp → Đã duyệt → Đã triển khai → Đã kiểm thử
 >
