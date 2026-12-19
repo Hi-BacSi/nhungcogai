@@ -28,7 +28,7 @@
 | Mã | Tên Use Case | Phân hệ | Vai trò chính | Trạng thái |
 |---|---|---|---|---|
 | UC-01 | Đăng nhập hệ thống | Xác thực & Danh mục | 5 chức vụ (Chủ shop/Admin · Sale & CSKH · Vận hành chi nhánh · Giao hàng · Kế toán) | Đã kiểm thử |
-| UC-02 | Thiết lập và cập nhật sản phẩm, cấu hình combo | Xác thực & Danh mục | Chủ shop (Admin); Sale & CSKH chỉ xem giá bán; Kế toán chỉ xem (gồm giá vốn) | Đã duyệt |
+| UC-02 | Thiết lập và cập nhật sản phẩm, cấu hình combo | Xác thực & Danh mục | Chủ shop (Admin); Sale & CSKH chỉ xem giá bán; Kế toán chỉ xem (gồm giá vốn) | Đã kiểm thử |
 | UC-03 | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
 | UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
 | UC-34 | Xem nhật ký thao tác nhạy cảm | Xác thực & Danh mục | Chủ shop (Admin) — chỉ xem | Đã duyệt |

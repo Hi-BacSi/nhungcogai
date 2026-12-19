@@ -4,7 +4,7 @@ import { createHealthRouter } from "./health.route.js";
 import { createDebugRouter } from "./debug.route.js";
 import { createAuthRouter } from "./auth.route.js";
 import { createBranchRouter } from "./branch.route.js";
-import { createProductRouter } from "./product.route.js";
+import { createProductRouter, createComboRouter } from "./product.route.js";
 import { createCustomerRouter } from "./customer.route.js";
 import { createOrderRouter } from "./order.route.js";
 
@@ -59,6 +59,14 @@ export function createApiRouter(deps = {}) {
     router.use(
       "/products",
       createProductRouter({
+        productService: deps.productService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+    router.use(
+      "/combos",
+      createComboRouter({
         productService: deps.productService,
         authn: deps.authn,
         authz: deps.authz,
