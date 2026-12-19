@@ -56,7 +56,11 @@ const ROLES_TEXT = {
   authAny:
     "Cả 5 chức vụ (`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `SHIPPER`, `ACCOUNTANT`) khi đã đăng nhập.",
   productsOptions:
-    "`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `ACCOUNTANT` — **`SHIPPER` không được gọi** (`403 AUTH-002`).",
+    "`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `ACCOUNTANT` — **`SHIPPER` không được gọi** (`403 AUTH-002`). `unit_ref_cost_vnd` chỉ trả cho `ADMIN`/`BRANCH_OPS`/`ACCOUNTANT`, ẩn hoàn toàn với `SALE_CSKH`.",
+  batchesRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` — (`403 AUTH-002`).",
+  batchesCreate:
+    "`ADMIN` (chi nhánh đang hoạt động) · `BRANCH_OPS` CN (khóa cứng chi nhánh theo phiên) · còn lại `403 AUTH-002`.",
   productsRead:
     "`ADMIN`, `SALE_CSKH` (đã che giá vốn), `ACCOUNTANT` · `BRANCH_OPS` `SHIPPER` — (`403 AUTH-002`).",
   productsManage: "`ADMIN` Được · còn lại `403 AUTH-002`.",
@@ -126,6 +130,10 @@ export const openApiDocument = {
     {
       name: "Đơn hàng",
       description: "Tạo, xem, sửa, bán tại quầy POS, duyệt freeship và hủy đơn (UC-09).",
+    },
+    {
+      name: "Mẻ nấu",
+      description: "Ghi nhận mẻ nấu, tính hạn dùng & giá vốn thực tế, nhập lô vào tủ lạnh (UC-04 SCR-03).",
     },
   ],
   components: {
@@ -302,11 +310,17 @@ export const openApiDocument = {
       ProductOption: {
         type: "object",
         description:
-          "Sản phẩm rút gọn cho ô chọn ở form tạo đơn. **Không bao giờ** chứa `unit_ref_cost_vnd`.",
+          "Sản phẩm rút gọn cho ô chọn ở form tạo đơn và form mẻ nấu. Luôn có `shelf_life_days`; `unit_ref_cost_vnd` chỉ trả cho `ADMIN`/`BRANCH_OPS`/`ACCOUNTANT`, **ẩn hoàn toàn** với `SALE_CSKH`.",
         properties: {
           id: { type: "integer", example: 1 },
           name: { type: "string", example: "Sữa chua nếp cẩm" },
+          shelf_life_days: { type: "integer", example: 9 },
           unit_sale_price_vnd: { type: "integer", example: 9000 },
+          unit_ref_cost_vnd: {
+            type: "integer",
+            description: "Chỉ xuất hiện với `ADMIN`/`BRANCH_OPS`/`ACCOUNTANT`; ẩn với `SALE_CSKH`.",
+            example: 4500,
+          },
           is_loyalty_eligible: { type: "boolean", example: true },
           combos: {
             type: "array",
@@ -970,6 +984,84 @@ export const openApiDocument = {
           },
         },
       },
+      Batch: {
+        type: "object",
+        description:
+          "Một mẻ nấu / lô tồn tủ lạnh FEFO (`production_batches`). Giá vốn thực tế = `Math.round(ingredient_cost_vnd / initial_quantity)`.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          product_id: { type: "integer", example: 1 },
+          product_name: { type: "string", example: "Sữa chua nếp cẩm" },
+          shelf_life_days: { type: "integer", example: 9 },
+          created_by_user_id: { type: "integer", example: 3 },
+          created_by_name: { type: "string", nullable: true, example: "Bếp Sài Gòn" },
+          batch_code: { type: "string", example: "SG-20261212-01" },
+          cooked_date: { type: "string", format: "date", example: "2026-12-12" },
+          expires_at: {
+            type: "string",
+            format: "date-time",
+            example: "2026-12-21T16:59:59.000Z",
+            description: "Mốc hết hạn 23:59:59+07:00 của ngày `cooked_date + shelf_life_days`.",
+          },
+          initial_quantity: { type: "integer", example: 64 },
+          remaining_quantity: { type: "integer", example: 64 },
+          ingredient_cost_vnd: { type: "integer", example: 250000 },
+          unit_actual_cost_vnd: { type: "integer", example: 3906 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          purchase_note: { type: "string", nullable: true, example: "Bách Hóa Xanh" },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      BatchListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/Batch" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      CreateBatchRequest: {
+        type: "object",
+        required: ["product_id", "cooked_date", "initial_quantity", "ingredient_cost_vnd"],
+        properties: {
+          branch_id: {
+            type: "integer",
+            description:
+              "Bắt buộc với `ADMIN`; `BRANCH_OPS` có thể bỏ trống (lấy chi nhánh duy nhất từ phiên), truyền chi nhánh khác → `403 AUTH-002`.",
+            example: 1,
+          },
+          product_id: { type: "integer", example: 1 },
+          cooked_date: {
+            type: "string",
+            format: "date",
+            description: "`YYYY-MM-DD`, không được lớn hơn hôm nay theo `Asia/Ho_Chi_Minh` (`422 VAL-004`).",
+            example: "2026-12-12",
+          },
+          initial_quantity: {
+            type: "integer",
+            description: "Số hộp thành phẩm thực tế; phải > 0 (`422 VAL-003`).",
+            example: 64,
+          },
+          ingredient_cost_vnd: {
+            type: "integer",
+            description: "Tổng chi phí nguyên liệu mẻ (VND); phải > 0 (`422 VAL-003`).",
+            example: 250000,
+          },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            default: "BRANCH_FUND",
+          },
+          purchase_note: { type: "string", maxLength: 500, nullable: true, example: "Bách Hóa Xanh" },
+        },
+      },
     },
     responses: {
       Error400: {
@@ -1603,11 +1695,12 @@ export const openApiDocument = {
           "",
           "**Không** nhận `page`/`limit` và **không** trả `meta` — đây là danh mục rút gọn cho ô chọn ở form tạo đơn, không phải danh sách phân trang.",
           "",
-          "**Bảo mật:** `unit_ref_cost_vnd` **không bao giờ** xuất hiện trong response (Sale không được biết giá vốn).",
+          "**Bảo mật:** `unit_ref_cost_vnd` chỉ trả cho `ADMIN`, `BRANCH_OPS`, `ACCOUNTANT`; **ẩn hoàn toàn** với `SALE_CSKH`.",
         ),
         responses: {
           "200": {
-            description: "Danh sách sản phẩm và combo (không có `meta`, không có giá vốn).",
+            description:
+              "Danh sách sản phẩm và combo (không có `meta`; có `shelf_life_days`; `unit_ref_cost_vnd` tùy quyền).",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ProductOptionsResponse" },
@@ -2063,6 +2156,126 @@ export const openApiDocument = {
           "APP-002",
           "BIZ-007",
           "BIZ-010",
+        ],
+      },
+    },
+    "/api/batches": {
+      get: {
+        tags: ["Mẻ nấu"],
+        summary: "Danh sách lịch sử mẻ nấu & lô nhập tủ (SCR-03)",
+        operationId: "listBatches",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.batchesRead,
+          "**Mặc định khoảng ngày:** `from` = hôm nay − 30 ngày, `to` = hôm nay + 30 ngày (theo `Asia/Ho_Chi_Minh`). `from > to` hoặc vượt 366 ngày → `422 VAL-005`.",
+          "",
+          "**`sort` hợp lệ:** `expires_at`, `cooked_date`, `batch_code` (mặc định `cooked_date:desc`).",
+          "",
+          "**`q`:** tìm theo `batch_code` (ILIKE).",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", schema: { type: "integer" } },
+          { name: "product_id", in: "query", schema: { type: "integer" } },
+          {
+            name: "q",
+            in: "query",
+            schema: { type: "string", maxLength: 100 },
+            description: "Tìm theo mã lô `batch_code` (ILIKE).",
+          },
+          {
+            name: "from",
+            in: "query",
+            schema: { type: "string" },
+            description: "`YYYY-MM-DD`. Mặc định hôm nay − 30 ngày.",
+          },
+          {
+            name: "to",
+            in: "query",
+            schema: { type: "string" },
+            description: "`YYYY-MM-DD`. Mặc định hôm nay + 30 ngày.",
+          },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description:
+              "`expires_at`, `cooked_date`, `batch_code`; hỗ trợ `-col` hoặc `col:desc`. Mặc định `cooked_date:desc`.",
+            example: "-cooked_date",
+          },
+          {
+            name: "fields",
+            in: "query",
+            schema: { type: "string" },
+            description: "Danh sách cột trả về, phân tách dấu phẩy (theo danh sách trắng).",
+          },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", default: 20, maximum: 100 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách mẻ nấu + `meta` phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/BatchListResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+      post: {
+        tags: ["Mẻ nấu"],
+        summary: "Ghi nhận mẻ nấu & nhập lô vào tủ lạnh (SCR-03)",
+        operationId: "createBatch",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.batchesCreate,
+          "Server tự tính `batch_code` (`<BRANCH_CODE>-<YYYYMMDD>-<NN>`), `expires_at` (`cooked_date + shelf_life_days` lúc `23:59:59+07:00`) và `unit_actual_cost_vnd = Math.round(ingredient_cost_vnd / initial_quantity)`.",
+          "",
+          "**`branch_id`:** `BRANCH_OPS` không được truyền chi nhánh khác chi nhánh của mình → `403 AUTH-002`; bỏ trống thì server lấy chi nhánh duy nhất từ phiên. `ADMIN` bắt buộc truyền `branch_id`.",
+          "",
+          "**Kiểm tra nghiệp vụ:** chi nhánh không `ACTIVE` → `409 BIZ-003`; sản phẩm không `ACTIVE` → `400 VAL-001`; `cooked_date` ở tương lai → `422 VAL-004`; số lượng/chi phí ≤ 0 hoặc giá vốn thực tế < 1 đồng → `422 VAL-003`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateBatchRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Lô mẻ nấu vừa tạo (gồm `batch_code`, `expires_at`, `unit_actual_cost_vnd`).",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Batch" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-003",
+          "VAL-003",
+          "VAL-004",
         ],
       },
     },

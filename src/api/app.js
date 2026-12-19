@@ -21,12 +21,14 @@ import { createAuditLogRepository } from "./repositories/audit-log.repository.js
 import { createProductRepository } from "./repositories/product.repository.js";
 import { createCustomerRepository } from "./repositories/customer.repository.js";
 import { createOrderRepository } from "./repositories/order.repository.js";
+import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
 import { createBranchService } from "./services/branch.service.js";
 import { createProductService } from "./services/product.service.js";
 import { createCustomerService } from "./services/customer.service.js";
 import { createOrderService } from "./services/order.service.js";
+import { createBatchService } from "./services/batch.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
   "dev-test-only-jwt-secret-must-be-replaced-in-env-32-chars";
@@ -74,6 +76,7 @@ export function createApp(deps = {}) {
   const productRepository = deps.productRepository ?? createProductRepository();
   const customerRepository = deps.customerRepository ?? createCustomerRepository();
   const orderRepository = deps.orderRepository ?? createOrderRepository();
+  const batchRepository = deps.batchRepository ?? createBatchRepository();
 
   const healthService = createHealthService({ healthRepository });
   const authService = createAuthService({
@@ -93,6 +96,7 @@ export function createApp(deps = {}) {
     productRepository,
     auditLogRepository,
   });
+  const batchService = createBatchService({ batchRepository });
 
   const authn = createAuthnMiddleware({ authService });
   const authz = createAuthz({ auditLogRepository });
@@ -134,6 +138,7 @@ export function createApp(deps = {}) {
     productService,
     customerService,
     orderService,
+    batchService,
     authn,
     authz,
     loginRateLimiters,

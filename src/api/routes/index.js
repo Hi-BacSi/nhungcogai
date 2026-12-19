@@ -7,6 +7,7 @@ import { createBranchRouter } from "./branch.route.js";
 import { createProductRouter, createComboRouter } from "./product.route.js";
 import { createCustomerRouter } from "./customer.route.js";
 import { createOrderRouter } from "./order.route.js";
+import { createBatchRouter } from "./batch.route.js";
 
 /**
  * Gắn mọi router con dưới tiền tố `/api` (theo docs/api.md Mục 1.1).
@@ -96,6 +97,17 @@ export function createApiRouter(deps = {}) {
       "/orders",
       createOrderRouter({
         orderService: deps.orderService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.batchService && deps.authn && deps.authz) {
+    router.use(
+      "/batches",
+      createBatchRouter({
+        batchService: deps.batchService,
         authn: deps.authn,
         authz: deps.authz,
       }),

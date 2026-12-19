@@ -842,13 +842,13 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     ]);
   });
 
-  it("OpenAPI `/docs.json`: 18 endpoint nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
+  it("OpenAPI `/docs.json`: 19 endpoint nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
     const { app } = await buildOrdersTestHarness();
     const docs = await request(app).get("/docs.json");
     expect(docs.status).toBe(200);
 
     const { paths, components } = docs.body;
-    expect(Object.keys(paths)).toHaveLength(18);
+    expect(Object.keys(paths)).toHaveLength(19);
 
     const expectedErrorCodes = {
       "200": /^2\d\d$/,

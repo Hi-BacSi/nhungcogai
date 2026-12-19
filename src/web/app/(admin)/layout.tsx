@@ -39,8 +39,8 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   {
     id: "SCR-03",
     label: "Mẻ nấu & Nhập lô",
+    href: "/me-nau",
     roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
-    comingSoon: true,
   },
   {
     id: "SCR-08",

@@ -4,8 +4,9 @@
  * Chỉ đọc/ghi CSDL. Không chứa luật nghiệp vụ, không ném mã lỗi HTTP.
  *
  * Bảo mật dữ liệu: `unit_ref_cost_vnd` (giá vốn) chỉ được trả ra API cho
- * `ADMIN`/`ACCOUNTANT`; `SALE_CSKH` bị service lược bỏ hoàn toàn khỏi `listProducts`
- * (docs/phan-quyen.md). `listProductOptions` không bao giờ đọc giá vốn.
+ * `ADMIN`/`ACCOUNTANT` (và `BRANCH_OPS`/`ACCOUNTANT`/`ADMIN` ở `/options` để form mẻ nấu
+ * cảnh báo định mức); `SALE_CSKH` bị service lược bỏ hoàn toàn khỏi `listProducts`
+ * và `listProductOptions` (docs/phan-quyen.md).
  */
 
 import { getPool } from "../db/pool.js";
@@ -358,16 +359,18 @@ export function createProductRepository(deps = {}) {
     },
 
     /**
-     * Danh sách rút gọn cho ô chọn ở SCR-06: sản phẩm đang bán + combo đang mở.
-     * KHÔNG trả `unit_ref_cost_vnd`.
-     * @returns {Promise<Array<{ id: number, name: string, unit_sale_price_vnd: number,
-     *   is_loyalty_eligible: boolean, combos: Array<object> }>>}
+     * Danh sách rút gọn cho ô chọn: sản phẩm đang bán + combo đang mở.
+     * - `shelf_life_days` luôn trả để form mẻ nấu tính hạn dùng.
+     * - `unit_ref_cost_vnd` CHỈ đọc khi `includeRefCost = true` (do service quyết định theo quyền).
+     * @param {{ includeRefCost?: boolean }} [params]
+     * @returns {Promise<Array<object>>}
      */
-    async listProductOptions() {
+    async listProductOptions({ includeRefCost = false } = {}) {
       const pool = requirePool();
+      const costColumn = includeRefCost ? ", unit_ref_cost_vnd" : "";
 
       const productsRes = await pool.query(
-        `SELECT id, name, unit_sale_price_vnd, is_loyalty_eligible
+        `SELECT id, name, shelf_life_days, unit_sale_price_vnd, is_loyalty_eligible${costColumn}
          FROM products
          WHERE deleted_at IS NULL AND status = 'ACTIVE'
          ORDER BY name ASC, id ASC`,
