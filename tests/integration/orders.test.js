@@ -842,13 +842,13 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     ]);
   });
 
-  it("OpenAPI `/docs.json`: 27 endpoint nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
+  it("OpenAPI `/docs.json`: 29 endpoint nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
     const { app } = await buildOrdersTestHarness();
     const docs = await request(app).get("/docs.json");
     expect(docs.status).toBe(200);
 
     const { paths, components } = docs.body;
-    expect(Object.keys(paths)).toHaveLength(27);
+    expect(Object.keys(paths)).toHaveLength(29);
 
     const expectedErrorCodes = {
       "200": /^2\d\d$/,
@@ -871,6 +871,17 @@ describe("UC-09 Đơn hàng · API Integration", () => {
         for (const [status, response] of Object.entries(responses)) {
           const isSuccess = status.startsWith("2");
           if (isSuccess) {
+            if (route === "/api/reports/pnl/exports") {
+              expect(
+                response.content?.["text/csv"]?.schema,
+                `${label} ${status} thiếu schema text/csv`,
+              ).toBeDefined();
+              expect(
+                response.content?.["application/pdf"]?.schema,
+                `${label} ${status} thiếu schema application/pdf`,
+              ).toBeDefined();
+              continue;
+            }
             expect(
               response.content?.["application/json"]?.schema,
               `${label} ${status} thiếu schema`,

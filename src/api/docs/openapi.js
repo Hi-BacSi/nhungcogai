@@ -79,6 +79,8 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `SALE_CSKH` CN · còn lại `403 AUTH-002` (nhánh `UNPAID`).",
   cancelPaid:
     "**Chỉ** `ADMIN` + bắt buộc `reason` · còn lại `403 AUTH-002` (nhánh `PAID`).",
+  pnlRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -140,6 +142,10 @@ export const openApiDocument = {
     {
       name: "Tồn kho",
       description: "Theo dõi tồn kho tủ lạnh FEFO theo lô (UC-06 SCR-04).",
+    },
+    {
+      name: "Báo cáo",
+      description: "Báo cáo lãi lỗ theo chi nhánh và tổng hợp, xuất CSV/PDF (UC-32 SCR-09).",
     },
   ],
   components: {
@@ -1365,6 +1371,58 @@ export const openApiDocument = {
               stamp_count: { type: "integer", example: 3 },
               redeemed: { type: "boolean", example: false },
             },
+          },
+        },
+      },
+      PnlBranchBreakdown: {
+        type: "object",
+        description:
+          "Các cấu phần lãi lỗ của một chi nhánh (hoặc tổng hợp). Bản đầu: chi phí Bản sau & doanh thu gói tháng mặc định `0 đ`.",
+        properties: {
+          branch_id: { type: "integer", nullable: true, example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          branch_status: { type: "string", example: "ACTIVE" },
+          actual_revenue_vnd: { type: "integer", example: 105000 },
+          subscription_revenue_vnd: { type: "integer", example: 0 },
+          cogs_vnd: { type: "integer", example: 44693 },
+          wastage_cost_vnd: { type: "integer", example: 0 },
+          operating_cost_vnd: { type: "integer", example: 0 },
+          marketing_cost_vnd: { type: "integer", example: 0 },
+          net_profit_vnd: { type: "integer", example: 60307 },
+          payment_count: { type: "integer", example: 2 },
+          allocation_count: { type: "integer", example: 2 },
+        },
+      },
+      PnlWarning: {
+        type: "object",
+        properties: {
+          code: { type: "string", example: "E4" },
+          message: { type: "string" },
+        },
+      },
+      PnlReportResponse: {
+        type: "object",
+        properties: {
+          period: {
+            type: "object",
+            properties: {
+              from: { type: "string", format: "date", example: "2026-12-01" },
+              to: { type: "string", format: "date", example: "2026-12-19" },
+            },
+          },
+          has_transactions: { type: "boolean", example: true },
+          branches: {
+            type: "object",
+            properties: {
+              SG: { $ref: "#/components/schemas/PnlBranchBreakdown" },
+              BL: { $ref: "#/components/schemas/PnlBranchBreakdown" },
+            },
+          },
+          total: { $ref: "#/components/schemas/PnlBranchBreakdown" },
+          warnings: {
+            type: "array",
+            items: { $ref: "#/components/schemas/PnlWarning" },
           },
         },
       },
@@ -2996,6 +3054,100 @@ export const openApiDocument = {
           "BIZ-008",
           "VAL-003",
         ],
+      },
+    },
+    "/api/reports/pnl": {
+      get: {
+        tags: ["Báo cáo"],
+        summary: "Xem báo cáo lãi lỗ theo chi nhánh Sài Gòn / Bảo Lộc / Tổng hợp (SCR-09)",
+        operationId: "getPnlReport",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.pnlRead,
+          "Mặc định kỳ `[ngày 01 tháng hiện tại → hôm nay]` theo giờ Việt Nam (UTC+7), tối đa 366 ngày. Doanh thu thực thu lọc `orders.status <> 'CANCELLED'`; giá vốn khớp kỳ doanh thu (chỉ đơn không hủy có `order_payments` trong kỳ, `OUTBOUND` trừ `RETURN_RESTOCK`). Chi phí Bản sau mặc định `0 đ` kèm cảnh báo `E4`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001` (query/ngày sai định dạng), `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` (`from > to` hoặc > 366 ngày).",
+        ),
+        parameters: [
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date", example: "2026-12-01" },
+            description: "Ngày bắt đầu `YYYY-MM-DD` (mặc định ngày 01 tháng hiện tại).",
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date", example: "2026-12-19" },
+            description: "Ngày kết thúc `YYYY-MM-DD` (mặc định hôm nay theo giờ Việt Nam).",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Báo cáo lãi lỗ 3 khối `Sài Gòn`, `Bảo Lộc`, `Tổng hợp` kèm cảnh báo `E4`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/PnlReportResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/reports/pnl/exports": {
+      get: {
+        tags: ["Báo cáo"],
+        summary: "Xuất báo cáo lãi lỗ định dạng CSV hoặc PDF (SCR-09)",
+        operationId: "exportPnlReport",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.pnlRead,
+          "Trả tệp nhị phân kèm `Content-Disposition: attachment` và ghi `audit_logs.REPORT_EXPORTED` (người xuất + thời điểm). `format` là tham số bắt buộc (`csv` hoặc `pdf`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001` (thiếu/sai `format` hoặc ngày sai định dạng), `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date", example: "2026-12-01" },
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date", example: "2026-12-19" },
+          },
+          {
+            name: "format",
+            in: "query",
+            required: true,
+            schema: { type: "string", enum: ["csv", "pdf"] },
+            description: "Định dạng tệp xuất (`csv` hoặc `pdf`).",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Tệp báo cáo CSV (`text/csv; charset=utf-8`) hoặc PDF (`application/pdf`).",
+            content: {
+              "text/csv": { schema: { type: "string", format: "binary" } },
+              "application/pdf": { schema: { type: "string", format: "binary" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
       },
     },
   },

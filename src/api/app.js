@@ -25,6 +25,7 @@ import { createPaymentRepository } from "./repositories/payment.repository.js";
 import { createDeliveryRepository } from "./repositories/delivery.repository.js";
 import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createInventoryRepository } from "./repositories/inventory.repository.js";
+import { createReportRepository } from "./repositories/report.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
 import { createBranchService } from "./services/branch.service.js";
@@ -35,6 +36,7 @@ import { createPaymentService } from "./services/payment.service.js";
 import { createDeliveryService } from "./services/delivery.service.js";
 import { createBatchService } from "./services/batch.service.js";
 import { createInventoryService } from "./services/inventory.service.js";
+import { createReportService } from "./services/report.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
   "dev-test-only-jwt-secret-must-be-replaced-in-env-32-chars";
@@ -86,6 +88,7 @@ export function createApp(deps = {}) {
   const deliveryRepository = deps.deliveryRepository ?? createDeliveryRepository();
   const batchRepository = deps.batchRepository ?? createBatchRepository();
   const inventoryRepository = deps.inventoryRepository ?? createInventoryRepository();
+  const reportRepository = deps.reportRepository ?? createReportRepository();
 
   const healthService = createHealthService({ healthRepository });
   const authService = createAuthService({
@@ -114,6 +117,7 @@ export function createApp(deps = {}) {
   const deliveryService = createDeliveryService({ deliveryRepository, auditLogRepository });
   const batchService = createBatchService({ batchRepository });
   const inventoryService = createInventoryService({ inventoryRepository });
+  const reportService = createReportService({ reportRepository, auditLogRepository });
 
   const authn = createAuthnMiddleware({ authService });
   const authz = createAuthz({ auditLogRepository });
@@ -159,6 +163,7 @@ export function createApp(deps = {}) {
     deliveryService,
     batchService,
     inventoryService,
+    reportService,
     authn,
     authz,
     loginRateLimiters,
