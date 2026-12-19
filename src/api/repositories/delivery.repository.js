@@ -92,10 +92,16 @@ function buildDeliveriesWhere({
     );
   }
 
+  const dateCol =
+    Array.isArray(statuses) && statuses.length === 1 && statuses[0] === "COMPLETED"
+      ? "o.updated_at"
+      : "o.created_at";
   push(from);
-  where.push(`o.created_at >= $${values.length}::date`);
+  where.push(`${dateCol} >= ($${values.length}::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`);
   push(to);
-  where.push(`o.created_at < ($${values.length}::date + INTERVAL '1 day')`);
+  where.push(
+    `${dateCol} < (($${values.length}::date + INTERVAL '1 day')::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`,
+  );
 
   return { whereSql: where.join(" AND "), values };
 }

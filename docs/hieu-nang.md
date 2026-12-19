@@ -231,40 +231,35 @@
 
 ### 5.4. Kết quả E2E
 
-Lệnh: `npm run test:e2e` → **29 passed · 2 failed · 4 did not run · 2.5m**.
+**Sau khi sửa múi giờ `Asia/Ho_Chi_Minh` + lọc `o.updated_at` cho tab "Đã hoàn tất hôm nay" (`COMPLETED`) tại `src/api/repositories/delivery.repository.js`:**
 
-2 test đỏ (cùng một triệu chứng, **không liên quan C1/A1**):
-- `tests/e2e/mvp-full-sales-cycle.spec.js:419` — `delivery-card-ORD-SG-20261219-001` không hiện trên tab "Đã hoàn tất hôm nay".
-- `tests/e2e/uc16-payments-flow.spec.js:147` — `delivery-card-ORD-SG-20261218-004` không hiện trên tab "Đã hoàn tất hôm nay".
+- `npm run lint` → thoát `0`
+- `npm run typecheck` → thoát `0`
+- `npm run build` → thành công (`Next.js 15.5.31`, 12/12 trang)
+- `npm test` → **25/25 files, 261/261 tests passed** (1.48s)
+- `npm run test:e2e` → **35 passed (35/35), 0 failed, 0 skipped (1.6m)** — 100% xanh trong khung 01:00 giờ VN.
 
-**Nguyên nhân (lỗi tiềm ẩn sẵn có, chỉ lộ trong khung 00:00–07:00 giờ VN):**
-- Tab "Đã hoàn tất hôm nay" (`src/web/hooks/use-deliveries.ts:81-82`) gửi `from = to = today` dạng `YYYY-MM-DD` theo giờ Việt Nam (ví dụ `2026-12-20`).
-- Backend lọc `o.created_at >= $::date AND o.created_at < ($::date + INTERVAL '1 day')` tại `src/api/repositories/delivery.repository.js:96-98`; khi ép `::date` trên cột `timestamptz`, PostgreSQL chuyển theo **múi giờ của phiên** — container `postgres:16-alpine` dùng **UTC** (chỉ `api`/`web` có `TZ=Asia/Ho_Chi_Minh`).
-- Lúc chạy test là **00:46 ngày 20/12 giờ VN = 17:46 ngày 19/12 UTC**; đơn vừa thu tiền mang `created_at ≈ 2026-12-19T17:46Z` nên rơi **ngoài** khoảng `[2026-12-20 00:00 UTC, 21/12 00:00 UTC)` → bị loại khỏi tab "hôm nay".
-- Ngoài khung 00:00–07:00 giờ VN (khi ngày UTC trùng ngày VN) hoặc khi container PostgreSQL đặt `TZ=Asia/Ho_Chi_Minh`, hiện tượng không xảy ra. Xác nhận bổ sung: hai test này chưa từng đỏ ở các lần chạy trước trong ngày 19–20/12 (kể cả lần chốt Cổng 4 với `7 passed (17.5s)` lúc 23:36–00:05).
-- **Không liên quan C1 hay A1:** C1 chỉ đổi ảnh tĩnh + `prefetch` phía Web; A1 chỉ đổi danh sách cột và bỏ 2 truy vấn phụ khi đơn không ở `PREPARING`. Cả hai không chạm `created_at`, `::date`, hay bộ lọc ngày của `/api/deliveries`.
+**Bối cảnh lần chạy trước (đã khắc phục):**
+- Ở lần chạy E2E trước (00:46–00:56 giờ VN), 2 test tab "Đã hoàn tất hôm nay" bị đỏ do `delivery.repository.js` ép `$::date` theo múi giờ UTC của container PostgreSQL và lọc theo `o.created_at`; sau khi chuyển sang khoảng nửa mở `Asia/Ho_Chi_Minh` (`::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'`) và lọc `o.updated_at` khi `statuses = ['COMPLETED']` (vì `payment.repository.js:120` đặt `updated_at = NOW()` lúc chốt `COMPLETED`), cả `mvp-full-sales-cycle.spec.js` (7/7) và `uc16-payments-flow.spec.js` (4/4) đều xanh 24/7.
 
 ---
 
 ## 6. Trạng thái & bước tiếp theo
 
-### 6.1. Trạng thái sau 2 chặng sửa C1 & A1 (2026-12-20)
+### 6.1. Trạng thái sau 2 chặng sửa C1 & A1 + sửa múi giờ UC-14 (2026-12-20)
 
-- **Đã sửa & đạt ngưỡng (chờ Chủ dự án duyệt để commit):**
+- **Đã sửa & đạt ngưỡng (nhánh `perf/gate6a-c1-a1`, chờ duyệt mở PR):**
   - **C1 — Dung lượng màn hình `< 500 KB`:** 7/7 màn hình cold 449,8–486,1 KB / warm 411,0–447,3 KB (giảm ~386 KB/màn cold). Thời gian tải vẫn `< 2 giây`.
   - **A1 — `GET /api/orders/:id` `≤ 10` câu SQL:** **11 → 9 câu/request** (3 AuthN + 6 endpoint), payload 4.370 → 3.537 B (−19,1 %), đã bỏ `deleted_at` khỏi JSON và không còn chạy 2 truy vấn `available_shippers`/`fefo_preview` khi đơn không ở `PREPARING`.
-- **Kiểm thử:** `npm run lint` 0, `npm run typecheck` 0, `npm test` 261/261 xanh, `npm run test:e2e` 29 passed / 2 failed (lỗi múi giờ khung 00:00–07:00 giờ VN, xem Mục 5.4 — không liên quan C1/A1), 4 did not run.
-- **Chưa sửa (còn nợ theo báo cáo):** `A2`, `A3`, `B1`, `B2`, `B3`, `B4`, `C2`.
+  - **Múi giờ UC-14 (`GET /api/deliveries`):** đổi điều kiện lọc ngày sang nửa mở theo `Asia/Ho_Chi_Minh` (`::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'`) và lọc `o.updated_at` khi `statuses = ['COMPLETED']` tại `delivery.repository.js`, khắc phục triệt để lỗi tab "Đã hoàn tất hôm nay" rỗng trong khung 00:00–07:00 giờ VN.
+- **Kiểm thử:** `npm run lint` 0, `npm run typecheck` 0, `npm run build` xanh, `npm test` **261/261** xanh, `npm run test:e2e` **35/35 passed (1.6m)** xanh 100%.
+- **Chưa sửa (đã ghi nợ kỹ thuật `TD-017` trong `docs/usecase/danh-sach-no.md`):** `A2`, `A3`, `B1`–`B4`, `C2`.
 - **Chưa thêm cache**, không đọc `.env`, không đụng CSDL dev/staging; chỉ dùng container PostgreSQL 16 tạm bị xoá sau khi đo.
 
-### 6.2. Việc cần Chủ dự án quyết định trước khi commit
+### 6.2. Việc tiếp theo
 
-1. **Duyệt commit 2 chặng C1 & A1** (5 tệp thay đổi: `src/web/public/logo.jpg`, `src/web/app/(admin)/layout.tsx`, `src/api/repositories/order.repository.js`, `src/api/services/order.service.js`, `src/web/api/orders.ts`, cùng `docs/hieu-nang.md`).
-2. **Hướng xử lý lỗi múi giờ tab "Đã hoàn tất hôm nay"** (lỗi tiềm ẩn sẵn có, chỉ lộ trong khung 00:00–07:00 giờ VN):
-   - **Cách A:** chỉ ghi nhận thành nợ kỹ thuật mới (`TD-017`), không sửa đợt này; chạy lại `npm run test:e2e` ngoài khung giờ đó để xác nhận xanh.
-   - **Cách B:** đặt `TZ: Asia/Ho_Chi_Minh` cho container `postgres` trong `tests/e2e/e2e-harness.js` (và/hoặc `docker-compose.staging.yml`) — chỉ sửa môi trường test, không sửa logic nghiệp vụ.
-   - **Cách C:** sửa tầng API để lọc ngày theo `Asia/Ho_Chi_Minh` giống `inventory.repository.js` — sửa logic nghiệp vụ thật, cần chạy lại toàn bộ test.
-3. **Quyết định có làm tiếp `B1–B4` / `A3`** hay chuyển thẳng sang **Bước 6.B (Bảo mật, Sao lưu & Diễn tập khôi phục)**.
+1. Chủ dự án duyệt mở PR từ nhánh `perf/gate6a-c1-a1` merge vào `main` (2 commit: `perf(6A)` C1+A1 và `fix(UC-14)` múi giờ).
+2. Sau khi merge, chuyển sang **Bước 6.B (Bảo mật, Sao lưu & Diễn tập khôi phục)**. Các điểm hiệu năng còn nợ (`A2`, `A3`, `B1`–`B4`, `C2`) theo dõi tại `TD-017` khi sản lượng tăng.
 
 ### 6.3. Ngưỡng hiệu năng hiện tại (sau C1 & A1)
 
