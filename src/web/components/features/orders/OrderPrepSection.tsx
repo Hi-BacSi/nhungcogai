@@ -8,10 +8,13 @@ import { ApiError } from "@/api/client";
 import {
   allocateFefo,
   claimPrep,
+  collectPayment,
   restockOrder,
+  type CollectPaymentResult,
   type DeliveryMethod,
 } from "@/api/deliveries";
 import type { OrderDetail } from "@/api/orders";
+import { CollectPaymentDialog } from "@/components/features/deliveries/CollectPaymentDialog";
 import { Alert } from "@/components/ui/Alert";
 import { Badge, getOrderStatusLabel } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -41,9 +44,35 @@ function hasRole(me: MeResponse | null, code: string): boolean {
   return Boolean(me?.roles.some((r) => r.role_code === code));
 }
 
+function hasBranchRole(
+  me: MeResponse | null,
+  code: string,
+  branchId: number | string,
+): boolean {
+  return Boolean(
+    me?.roles.some(
+      (r) =>
+        r.role_code === code &&
+        (r.scope_type === "GLOBAL" ||
+          (r.branch_id != null && String(r.branch_id) === String(branchId))),
+    ),
+  );
+}
+
 /** Kiểm tra đơn `DELIVERY_FAILED` đã có dòng hoàn tủ `RETURN_RESTOCK` hay chưa. */
 function hasRestocked(data: OrderDetail): boolean {
   return data.allocations.some((a) => a.allocation_type === "RETURN_RESTOCK");
+}
+
+function formatPaymentSuccessNotice(res: CollectPaymentResult): string {
+  const base = "Đã xác nhận thu tiền & Hoàn tất đơn hàng.";
+  if (res.loyalty.redeemed) {
+    return `${base} Đã tặng 2 hũ · thẻ về 0/5.`;
+  }
+  if (res.loyalty.stamp_count > 0) {
+    return `${base} Thẻ tích điểm hiện tại: ${res.loyalty.stamp_count}/5.`;
+  }
+  return base;
 }
 
 /**
@@ -58,12 +87,16 @@ export function OrderPrepSection({ data, me, onChanged }: OrderPrepSectionProps)
     data.delivery_method,
   );
   const [shipperId, setShipperId] = useState<string>("");
+  const [payDialogOpen, setPayDialogOpen] = useState(false);
+  const [payLoading, setPayLoading] = useState(false);
+  const [payError, setPayError] = useState<PrepError | null>(null);
 
   useEffect(() => {
     setDeliveryMethod(data.delivery_method);
   }, [data.delivery_method]);
 
-  const canPrep = hasRole(me, "ADMIN") || hasRole(me, "BRANCH_OPS");
+  const canPrep =
+    hasRole(me, "ADMIN") || hasBranchRole(me, "BRANCH_OPS", data.branch_id);
   const canViewDelivery = canPrep || hasRole(me, "SHIPPER");
   const isAdmin = hasRole(me, "ADMIN");
   const pickerName = data.picker_name ?? null;
@@ -118,6 +151,26 @@ export function OrderPrepSection({ data, me, onChanged }: OrderPrepSectionProps)
       const res = await restockOrder(data.id, { note: null });
       return `Đã nhập hoàn lại tủ ${res.restocked_quantity} hũ.`;
     });
+  }
+
+  async function handleConfirmPayment(payload: {
+    payment_method: "CASH" | "BANK_TRANSFER";
+    amount_paid_vnd: number;
+    note?: string | null;
+  }): Promise<void> {
+    setPayLoading(true);
+    setPayError(null);
+    try {
+      const res = await collectPayment(data.id, payload);
+      setPayDialogOpen(false);
+      setError(null);
+      setNotice(formatPaymentSuccessNotice(res));
+      onChanged();
+    } catch (err) {
+      setPayError(toPrepError(err));
+    } finally {
+      setPayLoading(false);
+    }
   }
 
   const isFailedNotRestocked =
@@ -314,16 +367,26 @@ export function OrderPrepSection({ data, me, onChanged }: OrderPrepSectionProps)
         </div>
       )}
 
-      {data.status === "READY_FOR_DELIVERY" && data.delivery_method === "SELF_PICKUP" && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="primary" disabled>
-            Thu tiền tại quầy &amp; Hoàn tất (Mở ở UC-16)
-          </Button>
-          <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}>
-            Chức năng thu tiền tại quầy sẽ mở ở UC-16.
-          </p>
-        </div>
-      )}
+      {data.status === "READY_FOR_DELIVERY" &&
+        data.delivery_method === "SELF_PICKUP" &&
+        data.payment_status === "UNPAID" &&
+        canPrep && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="primary"
+              disabled={loading || payLoading}
+              onClick={() => {
+                setPayError(null);
+                setPayDialogOpen(true);
+              }}
+            >
+              Thu tiền tại quầy &amp; Hoàn tất
+            </Button>
+            <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}>
+              Khách tự ghé lấy tại quầy — xác nhận thu tiền để hoàn tất đơn và chốt Thẻ tích điểm.
+            </p>
+          </div>
+        )}
 
       {isFailedNotRestocked && canPrep && (
         <div className="flex flex-wrap items-center gap-3">
@@ -382,6 +445,20 @@ export function OrderPrepSection({ data, me, onChanged }: OrderPrepSectionProps)
           ))}
         </ul>
       </div>
+      <CollectPaymentDialog
+        open={payDialogOpen}
+        orderCode={data.order_code}
+        customerName={data.customer_name_snapshot}
+        totalPayableVnd={data.total_payable_vnd}
+        loading={payLoading}
+        error={payError}
+        onCancel={() => {
+          if (payLoading) return;
+          setPayError(null);
+          setPayDialogOpen(false);
+        }}
+        onConfirm={handleConfirmPayment}
+      />
     </section>
   );
 }

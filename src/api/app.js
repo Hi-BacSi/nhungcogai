@@ -21,6 +21,7 @@ import { createAuditLogRepository } from "./repositories/audit-log.repository.js
 import { createProductRepository } from "./repositories/product.repository.js";
 import { createCustomerRepository } from "./repositories/customer.repository.js";
 import { createOrderRepository } from "./repositories/order.repository.js";
+import { createPaymentRepository } from "./repositories/payment.repository.js";
 import { createDeliveryRepository } from "./repositories/delivery.repository.js";
 import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createInventoryRepository } from "./repositories/inventory.repository.js";
@@ -30,6 +31,7 @@ import { createBranchService } from "./services/branch.service.js";
 import { createProductService } from "./services/product.service.js";
 import { createCustomerService } from "./services/customer.service.js";
 import { createOrderService } from "./services/order.service.js";
+import { createPaymentService } from "./services/payment.service.js";
 import { createDeliveryService } from "./services/delivery.service.js";
 import { createBatchService } from "./services/batch.service.js";
 import { createInventoryService } from "./services/inventory.service.js";
@@ -80,6 +82,7 @@ export function createApp(deps = {}) {
   const productRepository = deps.productRepository ?? createProductRepository();
   const customerRepository = deps.customerRepository ?? createCustomerRepository();
   const orderRepository = deps.orderRepository ?? createOrderRepository();
+  const paymentRepository = deps.paymentRepository ?? createPaymentRepository();
   const deliveryRepository = deps.deliveryRepository ?? createDeliveryRepository();
   const batchRepository = deps.batchRepository ?? createBatchRepository();
   const inventoryRepository = deps.inventoryRepository ?? createInventoryRepository();
@@ -102,6 +105,11 @@ export function createApp(deps = {}) {
     productRepository,
     auditLogRepository,
     deliveryRepository,
+  });
+  const paymentService = createPaymentService({
+    paymentRepository,
+    customerRepository,
+    auditLogRepository,
   });
   const deliveryService = createDeliveryService({ deliveryRepository, auditLogRepository });
   const batchService = createBatchService({ batchRepository });
@@ -147,6 +155,7 @@ export function createApp(deps = {}) {
     productService,
     customerService,
     orderService,
+    paymentService,
     deliveryService,
     batchService,
     inventoryService,

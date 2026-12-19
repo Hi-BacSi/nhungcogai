@@ -99,6 +99,31 @@ export interface RestockResponse {
   allocations: AllocateFefoAllocation[];
 }
 
+export type PaymentMethod = "CASH" | "BANK_TRANSFER";
+
+export interface CollectPaymentPayload {
+  payment_method: PaymentMethod;
+  amount_paid_vnd: number;
+  note?: string | null;
+}
+
+export interface CollectPaymentResult {
+  id: number | string;
+  payment_status: "PAID";
+  status: "COMPLETED";
+  payment: {
+    id: number | string;
+    method: PaymentMethod;
+    amount_paid_vnd: number;
+    paid_at: string;
+    note: string | null;
+  };
+  loyalty: {
+    stamp_count: number;
+    redeemed: boolean;
+  };
+}
+
 export function listDeliveries(
   params: ListDeliveriesParams = {},
 ): Promise<ListDeliveriesResponse> {
@@ -161,5 +186,15 @@ export function restockOrder(
   return apiRequest<RestockResponse>(`/orders/${orderId}/restock`, {
     method: "POST",
     body: JSON.stringify({ note: payload.note ?? null }),
+  });
+}
+
+export function collectPayment(
+  orderId: string | number,
+  payload: CollectPaymentPayload,
+): Promise<CollectPaymentResult> {
+  return apiRequest<CollectPaymentResult>(`/orders/${orderId}/payments`, {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

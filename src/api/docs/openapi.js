@@ -1329,6 +1329,45 @@ export const openApiDocument = {
           note: { type: "string", maxLength: 500, nullable: true, example: "Nhập hoàn sau giao thất bại" },
         },
       },
+      CollectPaymentRequest: {
+        type: "object",
+        required: ["payment_method", "amount_paid_vnd"],
+        properties: {
+          payment_method: { type: "string", enum: ["CASH", "BANK_TRANSFER"] },
+          amount_paid_vnd: {
+            type: "integer",
+            minimum: 0,
+            description: "Số tiền thực thu (VND, >= 0); giá trị âm → `422 VAL-003`.",
+            example: 65000,
+          },
+          note: { type: "string", maxLength: 500, nullable: true, example: "Khách trả đủ" },
+        },
+      },
+      CollectPaymentResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 4 },
+          payment_status: { type: "string", example: "PAID" },
+          status: { type: "string", example: "COMPLETED" },
+          payment: {
+            type: "object",
+            properties: {
+              id: { type: "integer", example: 4 },
+              method: { type: "string", enum: ["CASH", "BANK_TRANSFER"] },
+              amount_paid_vnd: { type: "integer", example: 65000 },
+              paid_at: { type: "string", format: "date-time" },
+              note: { type: "string", nullable: true },
+            },
+          },
+          loyalty: {
+            type: "object",
+            properties: {
+              stamp_count: { type: "integer", example: 3 },
+              redeemed: { type: "boolean", example: false },
+            },
+          },
+        },
+      },
     },
     responses: {
       Error400: {
@@ -2909,6 +2948,54 @@ export const openApiDocument = {
           "409": { $ref: "#/components/responses/Error409" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-007"],
+      },
+    },
+    "/api/orders/{id}/payments": {
+      post: {
+        tags: ["Đơn hàng"],
+        summary: "Xác nhận thu tiền & hoàn tất đơn hàng (SCR-07, SCR-08)",
+        operationId: "collectOrderPayment",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "`ADMIN` Được · `BRANCH_OPS` CN (chỉ đơn `SELF_PICKUP`) · `SHIPPER` Của mình · `SALE_CSKH` `ACCOUNTANT` — (403).",
+          "1 giao dịch: khóa `orders`/`customers` `FOR UPDATE`, ghi `order_payments`, chốt `PAID` & `COMPLETED`, ghi `order_status_histories` và sổ cái tích điểm (`EARN +1` hoặc cặp `EARN +1`/`REDEEM -5` ở đơn thứ 5). Kiểm đã `PAID` → `409 BIZ-008` trước; sau đó `INTERNAL_BIKE` chỉ thu khi `DELIVERING`, `SELF_PICKUP` chỉ thu khi `READY_FOR_DELIVERY`, còn lại → `409 BIZ-007`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CollectPaymentRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Đã chốt thu tiền, hoàn tất đơn và cập nhật Thẻ tích điểm.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CollectPaymentResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-007",
+          "BIZ-008",
+          "VAL-003",
+        ],
       },
     },
   },
