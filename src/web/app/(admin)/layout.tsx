@@ -201,6 +201,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <div className="flex flex-col p-4" style={{ gap: "var(--space-md)" }}>
           <Link
             href={isShipperOnly ? "/giao-hang" : "/don-hang"}
+            prefetch={false}
             className="flex items-center pb-3"
             style={{
               gap: "var(--space-md)",
@@ -283,6 +284,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 <Link
                   key={item.id}
                   href={item.href}
+                  prefetch={false}
                   className="ncg-touch-target flex items-center justify-between px-3 py-2 text-sm"
                   style={{
                     borderRadius: "var(--radius-control)",
