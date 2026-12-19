@@ -5,9 +5,9 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 0.3 |
-| **Cập nhật lần cuối** | 2026-12-17 |
-| **Phạm vi đợt này** | Bản rỗng (walking skeleton): `src/api` + `GET /api/health` lên **staging** qua CI/CD. Compose chỉ có `api` + `postgres`; reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → `127.0.0.1:3001`) |
+| **Phiên bản** | 0.4 |
+| **Cập nhật lần cuối** | 2026-12-19 |
+| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD. Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → `/api/` và `/docs` tới `127.0.0.1:3001`, còn lại `/` tới `127.0.0.1:3003`, do cổng `3000` trên VPS bận dịch vụ khác) |
 
 ## 1. Môi trường
 
@@ -48,23 +48,30 @@ Nguyên tắc:
 cp .env.example .env          # rồi điền giá trị thật, KHÔNG commit
 npm install
 npm run dev:api               # API :3001 + /docs
+npm run dev:web               # Web :3000
 
 # Staging — tự động
 #   merge vào `main` (hoặc Actions → Deploy staging → Run workflow)
 #   .github/workflows/deploy-staging.yml:
-#     docker build --platform linux/arm64 → GHCR (ghcr.io/<owner>/nhungcogai-api:<git-sha>)
-#     → runner vào Tailscale (tag:ci-deploy) → SSH qua Tailscale IP → lưu PREVIOUS_TAG
-#     → docker compose -f docker-compose.staging.yml up -d api
-#     → health check 2 tầng:
-#         1) http://127.0.0.1:3001/api/health        (container sống?)
+#     docker build --platform linux/arm64 → GHCR (owner viết thường):
+#       - ghcr.io/<owner-lowercase>/nhungcogai-api:<git-sha>
+#       - ghcr.io/<owner-lowercase>/nhungcogai-web:<git-sha>
+#     → runner vào Tailscale (tag:ci-deploy) → SSH qua Tailscale IP
+#     → đồng bộ docker-compose.staging.yml đúng commit lên VPS → lưu PREVIOUS_TAG
+#     → pull cả api & web → docker compose -f docker-compose.staging.yml up -d api web
+#     → health check 2 tầng (sleep 2 + curl --retry 8 --retry-delay 2 --retry-all-errors):
+#         1) http://127.0.0.1:3001/api/health        (container api sống?)
+#            http://127.0.0.1:3003/login             (container web sống?)
 #         2) https://<staging-domain>/api/health     (trọn tuyến Traefik → OpenResty?)
 
 # Staging — chạy tay trên VPS (cổng 22 bị iptables chặn, chỉ vào qua Tailscale SSH)
 cd /srv/nhungcogai-staging
-docker pull ghcr.io/<owner>/nhungcogai-api:<git-sha>
-IMAGE_TAG=<git-sha> docker compose -f docker-compose.staging.yml up -d api
-curl -fsS http://127.0.0.1:3001/api/health        # container sống?
-curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
+docker pull ghcr.io/<owner-lowercase>/nhungcogai-api:<git-sha>
+docker pull ghcr.io/<owner-lowercase>/nhungcogai-web:<git-sha>
+GITHUB_REPOSITORY_OWNER=<owner-lowercase> IMAGE_TAG=<git-sha> docker compose -f docker-compose.staging.yml up -d api web
+curl -fsS http://127.0.0.1:3001/api/health        # container api sống?
+curl -fsS http://127.0.0.1:3003/login             # container web sống?
+curl -fsS https://<staging-domain>/api/health     # trọn tuyến proxy?
 ```
 
 **Thứ tự an toàn:** sao lưu → migration → triển khai → kiểm tra → nếu lỗi thì quay lui (Mục 7).
@@ -120,24 +127,25 @@ curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
      `SENTRY_RELEASE`, `STAGING_DEBUG_TOKEN` (`openssl rand -hex 24`).
      **Không cần** `STAGING_DOMAIN` trong `.env` (chỉ dùng ở GitHub Secrets và proxy).
    - **Tường lửa:** VPS dùng `iptables` + `netfilter-persistent` (+ `fail2ban`), **không cài
-     `ufw`** (sẽ xung đột). `INPUT` mặc định `REJECT`; **không mở** `22`, `3001`, `5432` ra
-     Internet — `22` chỉ vào qua `ts-input`, `3001` bind loopback, `5432` chỉ trong network
-     `staging_internal`.
+     `ufw`** (sẽ xung đột). `INPUT` mặc định `REJECT`; **không mở** `22`, `3001`, `3003`, `5432` ra
+     Internet — `22` chỉ vào qua `ts-input`, `3001` và `3003` chỉ bind loopback (`127.0.0.1`), `5432`
+     chỉ trong network `staging_internal`.
    - Kiểm chứng cô lập:
      ```bash
-     ss -tlnp | grep -E ':(3001|5432)'
-     # Kỳ vọng: chỉ có tcp 127.0.0.1:3001 (docker-proxy); KHÔNG có dòng 5432
+     ss -tlnp | grep -E ':(3001|3003|5432)'
+     # Kỳ vọng: chỉ có tcp 127.0.0.1:3001 và 127.0.0.1:3003 (docker-proxy); KHÔNG có dòng 5432
      ```
 
-5. **Reverse proxy: `traefik` v3.6 → 1Panel OpenResty `:8088` → `127.0.0.1:3001`**
+5. **Reverse proxy: `traefik` v3.6 → 1Panel OpenResty `:8088` → `127.0.0.1:3001` (`api`) & `127.0.0.1:3003` (`web`)**
    - Trỏ bản ghi DNS `<STAGING_DOMAIN>` về IP công cộng của VPS.
    - **Traefik** (`traefik:v3.6`, network `openclaw`): thêm router HTTPS cho `<STAGING_DOMAIN>`
      chuyển tiếp về `1panel-traefik-bridge` → `1Panel-openresty-4Rof:8088` (cùng mô hình đang
      chạy cho `scnc-app`). Không đụng router của site khác.
    - **1Panel OpenResty** (host network, cổng `8088`): panel → Websites → tạo site Reverse proxy
-     cho `<STAGING_DOMAIN>`, upstream `http://127.0.0.1:3001`, bật TLS.
-     Giữ đủ header: `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`, `Set-Cookie`,
-     `X-Trace-Id`, `X-Debug-Token`.
+     cho `<STAGING_DOMAIN>`, định tuyến `/api/` và `/docs` sang upstream `http://127.0.0.1:3001`,
+     còn lại `/` sang `http://127.0.0.1:3003`, bật TLS.
+     Giữ đủ header: `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto $http_x_forwarded_proto`
+     (vì OpenResty nhận HTTP nội bộ từ Traefik), `Set-Cookie`, `X-Trace-Id`, `X-Debug-Token`.
      **Không đổi tên cookie** `ncg_access` / `ncg_refresh` (ADR 002 phụ thuộc `Path`).
 
 6. **Sentry**: tạo project Node.js → copy DSN vào `.env` của VPS (không vào repo).
@@ -146,12 +154,13 @@ curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
 
 | Hạng mục | Cách kiểm tra | Ngưỡng cảnh báo |
 |---|---|---|
-| Ứng dụng sống (nội bộ) | `curl -fsS http://127.0.0.1:3001/api/health` trên VPS → `200` + `{ status: "ok" }` | Mất 2 lần liên tiếp |
+| Ứng dụng sống (API nội bộ) | `curl -fsS http://127.0.0.1:3001/api/health` trên VPS → `200` + `{ status: "ok" }` | Mất 2 lần liên tiếp |
+| Web sống (nội bộ) | `curl -fsS http://127.0.0.1:3003/login` trên VPS → `200` | Không trả `200` |
 | Ứng dụng sống (qua proxy) | `curl -fsS https://<staging-domain>/api/health` → `200`; đối chiếu header `X-Trace-Id` với log container | Lệch traceId hoặc `502/503` |
 | Cơ sở dữ liệu | `GET /api/health?check_db=true` trả `200` (`database: "up"`) hoặc truy vấn `SELECT 1` | Lỗi kết nối |
 | Tài liệu API | `GET /docs` trả `200 text/html` | Không mở được |
 | Docker health | `docker ps` cột `STATUS` ghi `(healthy)` | Rơi về `unhealthy` |
-| Cổng không lộ | `ss -tlnp \| grep -E ':(3001\|5432)'` trên VPS | Có `0.0.0.0:3001` hoặc bất kỳ dòng `5432` |
+| Cổng không lộ | `ss -tlnp \| grep -E ':(3001\|3003\|5432)'` trên VPS | Có `0.0.0.0:3001`, `0.0.0.0:3003` hoặc bất kỳ dòng `5432` |
 | Dung lượng đĩa | `df -h` | < 15% trống |
 | Thời gian phản hồi | log JSON `durationMs` | p95 > 300 ms |
 
@@ -169,8 +178,9 @@ curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
 ## 6. Nhật ký & giám sát
 
 - **Log có cấu trúc (JSON)** bằng `pino` — mỗi dòng một JSON, gồm `traceId`, `method`, `path`,
-  `statusCode`, `durationMs`. Xem bằng `docker compose -f docker-compose.staging.yml logs -f api`.
-- **Log xoay vòng**: `api` và `postgres` đặt `max-size: "10m"`, `max-file: "3"` (tối đa ~30 MB
+  `statusCode`, `durationMs`. Xem log API bằng `docker compose -f docker-compose.staging.yml logs -f api`
+  và log Web bằng `docker compose -f docker-compose.staging.yml logs -f web`.
+- **Log xoay vòng**: cả `api`, `web` và `postgres` đặt `max-size: "10m"`, `max-file: "3"` (tối đa ~30 MB
   mỗi service).
 - **Log TLS / truy cập của proxy** nằm ở **Traefik** và **1Panel OpenResty**, **không** trong
   compose — tra ở panel 1Panel (Websites → Logs) hoặc `docker logs traefik`.
@@ -194,7 +204,7 @@ curl -fsS https://<staging-domain>/api/health    # trọn tuyến proxy?
 | Triệu chứng | Nguyên nhân thường gặp | Việc cần làm |
 |---|---|---|
 | Ứng dụng không lên | Thiếu biến môi trường | Xem log: dòng `- <TÊN_BIẾN>: ...` chỉ đúng biến thiếu rồi đối chiếu `.env.example` |
-| `127.0.0.1:3001` xanh nhưng `https://…` đỏ | Router Traefik hoặc upstream OpenResty sai | Kiểm 1Panel → site Reverse proxy (upstream `127.0.0.1:3001`) và router Traefik cho domain |
+| `127.0.0.1:3001` / `:3003` xanh nhưng `https://…` đỏ | Router Traefik hoặc upstream OpenResty sai | Kiểm 1Panel → site Reverse proxy (upstream `127.0.0.1:3001` cho `/api/`, `/docs` và `127.0.0.1:3003` cho `/`) và router Traefik cho domain |
 | 502/503 | Ứng dụng chết hoặc quá tải | Xem log, khởi động lại |
 | Dữ liệu sai | Migration lỗi / bug nghiệp vụ | **Dừng lại**, không tự sửa dữ liệu thật, báo người phụ trách |
 | Chậm bất thường | Truy vấn nặng | Xem [database/truy-van.md](database/truy-van.md) |
@@ -211,16 +221,18 @@ cat .current_image_tag .previous_image_tag
 
 # 2) Quay lui về tag trước (image đã có sẵn ở GHCR, chỉ cần pull)
 PREVIOUS="$(cat .previous_image_tag)"
-docker pull ghcr.io/<owner>/nhungcogai-api:$PREVIOUS
-IMAGE_TAG="$PREVIOUS" docker compose -f docker-compose.staging.yml up -d api
+docker pull ghcr.io/<owner-lowercase>/nhungcogai-api:$PREVIOUS
+docker pull ghcr.io/<owner-lowercase>/nhungcogai-web:$PREVIOUS
+GITHUB_REPOSITORY_OWNER=<owner-lowercase> IMAGE_TAG="$PREVIOUS" docker compose -f docker-compose.staging.yml up -d api web
 
 # 3) Kiểm chứng đã lùi đúng — cả 2 tầng
 curl -fsS http://127.0.0.1:3001/api/health
+curl -fsS http://127.0.0.1:3003/login
 curl -fsS https://<staging-domain>/api/health
 echo "$PREVIOUS" > .current_image_tag
 ```
 
-- Rollback **không** đụng CSDL: `docker compose ... up -d api` chỉ thay container API,
+- Rollback **không** đụng CSDL: `docker compose ... up -d api web` chỉ thay container API và Web,
   volume `postgres_staging_data` giữ nguyên.
 - Rollback **không** đụng proxy: router Traefik và site OpenResty giữ nguyên, chỉ đổi image.
 - Chỉ quay lui migration **khi có kế hoạch đã viết và bản sao lưu mới nhất**.
