@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Hoàn tất **Lát 1 (`UC-01` Auth/RBAC)** + **Lát 2 (`UC-09` Đơn hàng & POS nhanh)** trên nhánh `feat/uc09-orders` (migration `001`+`002`, seed `001`/`002`/`003` idempotent 16/16 bảng, giao diện `SCR-01`/`SCR-05`/`SCR-06`/`SCR-07` + Sidebar khớp wireframe); `npm test` 79/79, `npm run test:e2e` 5/5, `lint`/`typecheck`/`build` xanh.
-- **Việc tiếp theo:** Commit và đẩy PR nhánh `feat/uc09-orders` lên `staging`, kiểm chứng trên `https://staging.nhungcogai.com`, sau đó thực hiện **Bước 3** (gói khuôn vào `.agents/skills/them-man-hinh/templates/`).
-- **Lưu ý nóng:** nhớ đổi PAT GHCR cũ từng lọt ảnh chụp; giữ cục bộ `docs/vps-staging-survey-2026-12-17.md`; `npm test`/`npm run test:e2e`/`docker compose config`/ghi `.git` chạy **ngoài sandbox**; `npm audit` còn 6 lỗ hổng major; **tác vụ DB & `/soat-chat-luong` chỉ báo cáo**; danh sách hàm > 60 dòng xem tại `docs/no.md`.
+- **Đang dừng ở đâu:** PR #12 đã merge vào `main` (`14d854b`), đã dọn 11 nhánh cũ trên GitHub + bật tự động xóa nhánh sau merge, đồng bộ `main` cục bộ; đã gộp trọn nhật ký Phiên 1–9 (`2026-12-18.md`), cập nhật `2026-12-19.md` và chốt 1 bài học vào `NHIP-LAM-VIEC.md` trên nhánh `docs/sync-journal-and-lessons`.
+- **Việc tiếp theo:** Merge PR nhánh `docs/sync-journal-and-lessons` vào `main`, đồng bộ `main` cục bộ, dọn 12 nhánh cục bộ cũ + 2 stash, rồi sang **Bước 3** (gói khuôn vào `.agents/skills/them-man-hinh/templates/`).
+- **Lưu ý nóng:** không `git add .` (giữ cục bộ `vps-staging-survey-2026-12-17.md` & `doi-chieu-api-swagger-code.md`); nhớ đổi PAT GHCR cũ; `npm test`/`test:e2e`/ghi `.git` chạy **ngoài sandbox**; tác vụ DB & `/soat-chat-luong` chỉ báo cáo.

@@ -38,6 +38,7 @@
 - [ ] **Đòi bằng chứng (`/doi-bang-chung`)**: mỗi lần báo xong phải kèm lệnh nguyên văn + output terminal thật + `git diff --stat`. Không có bằng chứng = chưa xong.
 - [ ] **Commit ở mốc xanh (`/soat-truoc-khi-day`)**: chỉ commit sau khi test/build xanh, đã soát diff và quét bí mật.
 - [ ] **Dừng hỏi trước hành động rủi ro**: luôn hỏi xác nhận trước khi `git push` (đặc biệt `--force`), xóa file/thư mục, hoặc ghi/xóa/migrate CSDL thật; **tuyệt đối không** đọc, in hoặc commit `.env`.
+- [ ] (2026-12-19) Khi dời component Web sâu thêm cấp thư mục (ví dụ `components/orders` → `components/features/orders`), dùng path alias `@/` thay cho import tương đối và chạy `npm run typecheck` để kiểm chứng.
 
 ---
 
