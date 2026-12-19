@@ -291,6 +291,21 @@ export function createProductService({ productRepository, auditLogRepository = n
 
   async function listProducts({ authUser, query }) {
     const allowCost = canViewCost(authUser);
+    if (!allowCost && query.sortBy && COST_FIELDS.has(query.sortBy)) {
+      await recordAudit(
+        {
+          actorUserId: authUser.id,
+          branchId: null,
+          actionType: AUDIT_ACTIONS.AUTH_DENIED,
+          entityType: "products",
+          entityId: null,
+          beforeValue: null,
+          afterValue: { reason: "SORT_BY_RESTRICTED_FIELD", field: query.sortBy },
+        },
+        null,
+      );
+      throw new AppError("AUTH-002");
+    }
     const result = await productRepository.listProducts({
       q: query.q ?? null,
       status: query.status ?? null,

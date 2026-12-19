@@ -550,3 +550,361 @@ describe("UC-02 Sản phẩm & Combo · API Integration", () => {
     expect(priceAudit.afterValue.unit_ref_cost_vnd).toBe(4000);
   });
 });
+
+describe("Checklist UC-02 — Kiểm thử tiêu cực 4 hướng (người kiểm thử khó tính)", () => {
+  it("Hướng 1: bỏ trống từng trường bắt buộc khi tạo sản phẩm → 400 VAL-001", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+
+    const base = {
+      name: "Sản phẩm bỏ trống",
+      shelf_life_days: 9,
+      unit_sale_price_vnd: 9000,
+      unit_ref_cost_vnd: 4500,
+    };
+    const requiredKeys = ["name", "shelf_life_days", "unit_sale_price_vnd", "unit_ref_cost_vnd"];
+    for (const key of requiredKeys) {
+      const body = { ...base };
+      delete body[key];
+      const res = await request(app).post("/api/products").set("Cookie", admin).send(body);
+      expect(res.status, `thiếu ${key}`).toBe(400);
+      expect(res.body.code, `thiếu ${key}`).toBe("VAL-001");
+    }
+
+    const emptyBody = await request(app).post("/api/products").set("Cookie", admin).send({});
+    expect(emptyBody.status).toBe(400);
+    expect(emptyBody.body.code).toBe("VAL-001");
+  });
+
+  it("Hướng 1: bỏ trống trường bắt buộc khi tạo combo, đổi trạng thái hoặc sửa combo → 400 VAL-001", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+
+    const comboBase = {
+      name: "Combo thiếu trường",
+      paid_quantity: 10,
+      bonus_quantity: 0,
+      combo_price_vnd: 90000,
+    };
+    for (const key of ["name", "paid_quantity", "bonus_quantity", "combo_price_vnd"]) {
+      const body = { ...comboBase };
+      delete body[key];
+      const res = await request(app)
+        .post("/api/products/1/combos")
+        .set("Cookie", admin)
+        .send(body);
+      expect(res.status, `combo thiếu ${key}`).toBe(400);
+      expect(res.body.code, `combo thiếu ${key}`).toBe("VAL-001");
+    }
+
+    const emptyStatus = await request(app)
+      .patch("/api/products/1/status")
+      .set("Cookie", admin)
+      .send({});
+    expect(emptyStatus.status).toBe(400);
+    expect(emptyStatus.body.code).toBe("VAL-001");
+
+    const emptyComboPatch = await request(app)
+      .patch("/api/combos/10")
+      .set("Cookie", admin)
+      .send({});
+    expect(emptyComboPatch.status).toBe(400);
+    expect(emptyComboPatch.body.code).toBe("VAL-001");
+  });
+
+  it("Hướng 2: nhập chữ vào ô số hoặc số thập phân vào cột VND → 400 VAL-001", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+
+    const badCases = [
+      {
+        label: "giá bán là chữ",
+        body: {
+          name: "SP chữ",
+          shelf_life_days: 9,
+          unit_sale_price_vnd: "chín nghìn",
+          unit_ref_cost_vnd: 4500,
+        },
+      },
+      {
+        label: "hạn dùng là chuỗi số",
+        body: {
+          name: "SP chuỗi",
+          shelf_life_days: "9",
+          unit_sale_price_vnd: 9000,
+          unit_ref_cost_vnd: 4500,
+        },
+      },
+      {
+        label: "giá vốn số thập phân",
+        body: {
+          name: "SP thập phân",
+          shelf_life_days: 9,
+          unit_sale_price_vnd: 9000,
+          unit_ref_cost_vnd: 4500.5,
+        },
+      },
+    ];
+    for (const item of badCases) {
+      const res = await request(app).post("/api/products").set("Cookie", admin).send(item.body);
+      expect(res.status, item.label).toBe(400);
+      expect(res.body.code, item.label).toBe("VAL-001");
+    }
+
+    const badCombo = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send({ name: "Combo chữ", paid_quantity: "năm", bonus_quantity: 0, combo_price_vnd: 45000 });
+    expect(badCombo.status).toBe(400);
+    expect(badCombo.body.code).toBe("VAL-001");
+
+    const badStatusEnum = await request(app)
+      .patch("/api/products/1/status")
+      .set("Cookie", admin)
+      .send({ status: "DELETED" });
+    expect(badStatusEnum.status).toBe(400);
+    expect(badStatusEnum.body.code).toBe("VAL-001");
+  });
+
+  it("Hướng 2: giá trị biên vô lý (expiring_soon > shelf_life, giá 0, số hộp âm) → 422 VAL-003", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+
+    const badExpiring = await request(app)
+      .post("/api/products")
+      .set("Cookie", admin)
+      .send({
+        name: "SP cảnh báo vượt hạn",
+        shelf_life_days: 9,
+        expiring_soon_days: 10,
+        unit_sale_price_vnd: 9000,
+        unit_ref_cost_vnd: 4500,
+      });
+    expect(badExpiring.status).toBe(422);
+    expect(badExpiring.body.code).toBe("VAL-003");
+
+    const badComboPrice = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send({ name: "Combo giá 0", paid_quantity: 10, bonus_quantity: 0, combo_price_vnd: 0 });
+    expect(badComboPrice.status).toBe(422);
+    expect(badComboPrice.body.code).toBe("VAL-003");
+
+    const badPaidQty = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send({ name: "Combo âm", paid_quantity: -5, bonus_quantity: 0, combo_price_vnd: 45000 });
+    expect(badPaidQty.status).toBe(422);
+    expect(badPaidQty.body.code).toBe("VAL-003");
+  });
+
+  it("Hướng 2: chuỗi dài 500 ký tự ở tên hoặc từ khóa tìm kiếm → 400 VAL-001", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+    const longName = "A".repeat(500);
+
+    const longProduct = await request(app)
+      .post("/api/products")
+      .set("Cookie", admin)
+      .send({
+        name: longName,
+        shelf_life_days: 9,
+        unit_sale_price_vnd: 9000,
+        unit_ref_cost_vnd: 4500,
+      });
+    expect(longProduct.status).toBe(400);
+    expect(longProduct.body.code).toBe("VAL-001");
+
+    const longCombo = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send({ name: longName, paid_quantity: 10, bonus_quantity: 0, combo_price_vnd: 45000 });
+    expect(longCombo.status).toBe(400);
+    expect(longCombo.body.code).toBe("VAL-001");
+
+    const longQuery = await request(app)
+      .get(`/api/products?q=${encodeURIComponent(longName)}`)
+      .set("Cookie", admin);
+    expect(longQuery.status).toBe(400);
+    expect(longQuery.body.code).toBe("VAL-001");
+  });
+
+  it("Hướng 2: :id rác trên URL và tham số query ngoài danh sách trắng → 400 VAL-001", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+
+    const badIds = [
+      ["patch", "/api/products/abc", { unit_ref_cost_vnd: 4000 }],
+      ["patch", "/api/products/0", { unit_ref_cost_vnd: 4000 }],
+      ["patch", "/api/products/-1", { unit_ref_cost_vnd: 4000 }],
+      ["patch", "/api/products/abc/status", { status: "DISCONTINUED" }],
+      ["patch", "/api/combos/abc", { bonus_quantity: 1 }],
+    ];
+    for (const [method, url, body] of badIds) {
+      const res = await request(app)[method](url).set("Cookie", admin).send(body);
+      expect(res.status, `${method.toUpperCase()} ${url}`).toBe(400);
+      expect(res.body.code, `${method.toUpperCase()} ${url}`).toBe("VAL-001");
+    }
+
+    const badQueries = [
+      "/api/products?page=0",
+      "/api/products?limit=101",
+      "/api/products?sort=hacker:asc",
+      "/api/products?fields=password_hash",
+    ];
+    for (const url of badQueries) {
+      const res = await request(app).get(url).set("Cookie", admin);
+      expect(res.status, url).toBe(400);
+      expect(res.body.code, url).toBe("VAL-001");
+    }
+  });
+
+  it("Hướng 3: gửi cùng 1 yêu cầu tạo sản phẩm 2 lần liên tiếp → lần 1 201, lần 2 409 BIZ-001 và chỉ có 1 bản ghi", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+    const payload = {
+      name: "Sữa chua chống trùng",
+      shelf_life_days: 9,
+      unit_sale_price_vnd: 9000,
+      unit_ref_cost_vnd: 4500,
+    };
+
+    const first = await request(app).post("/api/products").set("Cookie", admin).send(payload);
+    expect(first.status).toBe(201);
+
+    const second = await request(app).post("/api/products").set("Cookie", admin).send(payload);
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe("BIZ-001");
+
+    const list = await request(app)
+      .get(`/api/products?q=${encodeURIComponent(payload.name)}`)
+      .set("Cookie", admin);
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(1);
+  });
+
+  it("Hướng 3: gửi cùng 1 yêu cầu tạo combo 2 lần liên tiếp và trùng mốc paid_quantity → 409 BIZ-001", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+    const comboPayload = {
+      name: "Combo 10 chống trùng",
+      paid_quantity: 10,
+      bonus_quantity: 1,
+      combo_price_vnd: 90000,
+    };
+
+    const first = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send(comboPayload);
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send(comboPayload);
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe("BIZ-001");
+
+    const sameThreshold = await request(app)
+      .post("/api/products/1/combos")
+      .set("Cookie", admin)
+      .send({ name: "Combo tên khác cùng mốc", paid_quantity: 5, bonus_quantity: 0, combo_price_vnd: 45000 });
+    expect(sameThreshold.status).toBe(409);
+    expect(sameThreshold.body.code).toBe("BIZ-001");
+  });
+
+  it("Hướng 4: SALE_CSKH xin fields có unit_ref_cost_vnd vẫn không nhận được giá vốn", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const sale = await loginAs("sale.sg@local");
+
+    const res = await request(app)
+      .get("/api/products?fields=id,name,unit_ref_cost_vnd")
+      .set("Cookie", sale);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]).not.toHaveProperty("unit_ref_cost_vnd");
+    expect(res.body.data[0]).toEqual({ id: 1, name: "Sữa chua nếp cẩm" });
+  });
+
+  it("Hướng 4: SALE_CSKH sắp xếp theo unit_ref_cost_vnd bị chặn 403 AUTH-002 và ghi audit AUTH_DENIED; ADMIN/ACCOUNTANT vẫn 200", async () => {
+    const { app, loginAs, state } = await buildProductsHarness();
+    const [sale, admin, accountant] = await Promise.all([
+      loginAs("sale.sg@local"),
+      loginAs("admin@local"),
+      loginAs("ketoan@local"),
+    ]);
+
+    for (const url of [
+      "/api/products?sort=unit_ref_cost_vnd:desc",
+      "/api/products?sort=-unit_ref_cost_vnd",
+    ]) {
+      const res = await request(app).get(url).set("Cookie", sale);
+      expect(res.status, url).toBe(403);
+      expect(res.body.code, url).toBe("AUTH-002");
+    }
+
+    const deniedLogs = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED);
+    expect(deniedLogs.length).toBeGreaterThanOrEqual(2);
+
+    const resAdmin = await request(app)
+      .get("/api/products?sort=unit_ref_cost_vnd:desc")
+      .set("Cookie", admin);
+    expect(resAdmin.status).toBe(200);
+
+    const resAccountant = await request(app)
+      .get("/api/products?sort=unit_ref_cost_vnd:desc")
+      .set("Cookie", accountant);
+    expect(resAccountant.status).toBe(200);
+  });
+
+  it("Hướng 4: BRANCH_OPS và SHIPPER gọi cả 6 endpoint UC-02 đều 403 AUTH-002 và ghi audit AUTH_DENIED", async () => {
+    const { app, loginAs, state } = await buildProductsHarness();
+    const [bep, shipper] = await Promise.all([
+      loginAs("bep.sg@local"),
+      loginAs("shipper.sg@local"),
+    ]);
+
+    const calls = [
+      ["get", "/api/products", undefined],
+      ["post", "/api/products", { name: "SP trộm", shelf_life_days: 9, unit_sale_price_vnd: 9000, unit_ref_cost_vnd: 4500 }],
+      ["patch", "/api/products/1", { unit_ref_cost_vnd: 1 }],
+      ["patch", "/api/products/1/status", { status: "DISCONTINUED" }],
+      ["post", "/api/products/1/combos", { name: "Combo trộm", paid_quantity: 10, bonus_quantity: 0, combo_price_vnd: 90000 }],
+      ["patch", "/api/combos/10", { bonus_quantity: 2 }],
+    ];
+
+    let expectedDenied = 0;
+    for (const cookie of [bep, shipper]) {
+      for (const [method, url, body] of calls) {
+        const req = request(app)[method](url).set("Cookie", cookie);
+        const res = body ? await req.send(body) : await req;
+        expect(res.status, `${method.toUpperCase()} ${url}`).toBe(403);
+        expect(res.body.code).toBe("AUTH-002");
+        expectedDenied += 1;
+      }
+    }
+
+    const deniedLogs = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED);
+    expect(deniedLogs.length).toBeGreaterThanOrEqual(expectedDenied);
+  });
+
+  it("Hướng 4: đổi :id trên URL sang sản phẩm/combo không tồn tại → 404 APP-002", async () => {
+    const { app, loginAs } = await buildProductsHarness();
+    const admin = await loginAs("admin@local");
+
+    const statusNotFound = await request(app)
+      .patch("/api/products/999999/status")
+      .set("Cookie", admin)
+      .send({ status: "DISCONTINUED" });
+    expect(statusNotFound.status).toBe(404);
+    expect(statusNotFound.body.code).toBe("APP-002");
+
+    const comboNotFound = await request(app)
+      .post("/api/products/999999/combos")
+      .set("Cookie", admin)
+      .send({ name: "Combo mồ côi", paid_quantity: 10, bonus_quantity: 0, combo_price_vnd: 45000 });
+    expect(comboNotFound.status).toBe(404);
+    expect(comboNotFound.body.code).toBe("APP-002");
+  });
+});
