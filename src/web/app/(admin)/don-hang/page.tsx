@@ -140,6 +140,9 @@ export default function OrdersListPage() {
   const canCreateOrder = Boolean(
     me?.roles.some((r) => r.role_code === "ADMIN" || r.role_code === "SALE_CSKH"),
   );
+  const canRouteNextBatch = Boolean(
+    me?.roles.some((r) => r.role_code === "ADMIN" || r.role_code === "BRANCH_OPS"),
+  );
 
   return (
     <div className="flex flex-col" style={{ gap: "var(--space-xl)" }}>
@@ -425,6 +428,16 @@ export default function OrdersListPage() {
                               onClick={() => router.push(`/don-hang/${order.id}/sua`)}
                             >
                               Sửa
+                            </Button>
+                          )}
+                          {canRouteNextBatch && order.status === "WAITING_NEXT_BATCH" && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              onClick={() => router.push("/me-nau")}
+                            >
+                              Nấu bù
                             </Button>
                           )}
                         </div>

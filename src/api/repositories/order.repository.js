@@ -222,10 +222,12 @@ export function createOrderRepository(deps = {}) {
     async findOrderDetailById(id) {
       const pool = requirePool();
       const orderRes = await pool.query(
-        `SELECT o.*, b.code AS branch_code, picker.full_name AS picker_name
+        `SELECT o.*, b.code AS branch_code, picker.full_name AS picker_name,
+                shipper.full_name AS shipper_name
          FROM orders o
          JOIN branches b ON b.id = o.branch_id
          LEFT JOIN users picker ON picker.id = o.assigned_picker_user_id AND picker.deleted_at IS NULL
+         LEFT JOIN users shipper ON shipper.id = o.assigned_shipper_user_id AND shipper.deleted_at IS NULL
          WHERE o.deleted_at IS NULL AND o.id = $1`,
         [id],
       );
