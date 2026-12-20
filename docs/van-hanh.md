@@ -5,8 +5,8 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 0.4 |
-| **Cập nhật lần cuối** | 2026-12-19 |
+| **Phiên bản** | 0.5 |
+| **Cập nhật lần cuối** | 2026-12-20 |
 | **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD. Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → `/api/` và `/docs` tới `127.0.0.1:3001`, còn lại `/` tới `127.0.0.1:3003`, do cổng `3000` trên VPS bận dịch vụ khác) |
 
 ## 1. Môi trường
@@ -168,12 +168,49 @@ curl -fsS https://<staging-domain>/api/health     # trọn tuyến proxy?
 
 | Hạng mục | Tần suất | Lưu ở đâu | Thời gian giữ |
 |---|---|---|---|
-| Cơ sở dữ liệu | Hàng ngày | _..._ (Google Drive / Cloudflare R2 / Telegram) | _N_ ngày |
-| Tệp tải lên | Hàng ngày | _..._ | _N_ ngày |
-| Cấu hình `.env` | Mỗi lần đổi | Trình quản lý bí mật (không commit) | Không giới hạn |
+| Cơ sở dữ liệu | Hàng ngày (cron `02:00` giờ VN) | Cục bộ `/srv/nhungcogai-backups/{daily,monthly}` + đẩy ra ngoài VPS bằng `rclone` (Cloudflare R2 / Google Drive · `BACKUP_RCLONE_REMOTE`) | **7 bản ngày + 3 bản tháng** (cục bộ giữ đúng 7/3; remote xoá theo tuổi `--min-age 8d`/`95d`, cảnh báo quá 26 giờ bằng `--check-freshness`) |
+| Tệp tải lên | — | Không áp dụng ở v1.0 (chưa có endpoint upload; khi bổ sung ở Bản sau phải bổ sung vào `scripts/sao-luu.sh`) | — |
+| Cấu hình `.env`, khóa SSH, PAT GHCR | Mỗi lần đổi | Trình quản lý bí mật của Chủ dự án (Password Manager — không commit, không đưa vào bản dump) | Không giới hạn |
 
-- **Kiểm tra phục hồi hàng tháng**: khôi phục thử vào môi trường tạm và ghi kết quả.
-- Bản sao lưu chưa kiểm tra phục hồi thì **không tính là sao lưu**.
+- **Công cụ:** [scripts/sao-luu.sh](../scripts/sao-luu.sh) (`pg_dump` qua `docker compose exec -T postgres`, nén `gzip`, tên `nhungcogai-YYYYMMDD-HHmm.sql.gz`, không ghi đè, kiểm `gzip -t`, thoát mã khác `0` nếu lỗi) và [scripts/khoi-phuc.sh](../scripts/khoi-phuc.sh) (kiểm 4 lớp, bắt buộc gõ chuỗi xác nhận, dừng ngay khi lỗi, in từng bước + tổng thời gian khôi phục).
+- **Cron hằng đêm (`02:00`) và cảnh báo quá 26 giờ (`09:00`):** xem hướng dẫn cài trong [ket-qua-sao-luu-khoi-phuc-6b.md](ket-qua-sao-luu-khoi-phuc-6b.md) Phần 3 (`BACKUP_RCLONE_REMOTE=r2:nhungcogai-backups`).
+- **Hai chỉ tiêu mục tiêu:**
+  - **RPO (mất tối đa bao nhiêu dữ liệu): `24 giờ`** — một bản `pg_dump` hằng đêm lúc `02:00`; job cảnh báo `--check-freshness` lúc `09:00` báo lỗi nếu bản mới nhất đã quá **26 giờ**.
+  - **RTO (bao lâu chạy lại được sau sự cố): `< 5 phút`** cho khôi phục CSDL (đo thực tế buổi diễn tập bên dưới: **1 giây** thao tác khôi phục trên dữ liệu seed; khi lên dữ liệu thật còn tính thêm thời gian xác nhận/kiểm chứng thủ công).
+- **Kết quả diễn tập khôi phục ngày 2026-12-20** (chạy trên container `postgres:16-alpine` tạm `ncg-pg16-drill-6b`, cổng `127.0.0.1:55435`, không đụng staging/production; container đã dọn sạch sau khi xong):
+
+  | Bước | Kết quả đo |
+  |---|---|
+  | Dữ liệu nạp | `migrate up` (`001`, `002`) + `seed/001..003` → 17 bảng, `orders` = 12 · `production_batches` = 5 · `order_payments` = 4 |
+  | `scripts/sao-luu.sh` (`BACKUP_ALLOW_LOCAL_ONLY=1`) | Tệp `nhungcogai-20261220-2323.sql.gz` — **12 KB** (`9.9K` thực), thời gian **1 giây**, `gzip -t` đạt, `--check-freshness` thoát `0` |
+  | Xoá sạch DB (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`) | `0` bảng trước khi khôi phục |
+  | `scripts/khoi-phuc.sh` (truyền chuỗi `TOI DONG Y KHOI PHUC nhungcogai_drill`) | Thoát `0`, in đủ 5 bước + `schema_migrations = 001_init_auth_and_audit, 002_init_orders_and_catalog`, **tổng thời gian khôi phục: 1 giây** |
+  | Đối chiếu 3 bảng chính sau khôi phục | `orders` = **12** · `production_batches` = **5** · `order_payments` = **4** — **khớp 100%** trước sao lưu (17 bảng trong `public`) |
+
+- **Phân quyền tài khoản DB vận hành (`app`) — chỉ 4 quyền, không dùng `postgres` trong `.env` thực tế:**
+  ```sql
+  CREATE ROLE app LOGIN PASSWORD '<mật_khẩu_mạnh>';
+  REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+  GRANT CONNECT ON DATABASE nhungcogai TO app;
+  GRANT USAGE ON SCHEMA public TO app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app;
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO app;
+  ```
+  - Kiểm chứng trên container tạm: `SELECT count(*) FROM orders;` bằng `app` trả đúng `12`; **`DROP TABLE orders;` bị PostgreSQL từ chối (`ERROR: must be owner of table orders`, mã thoát 1)**; `CREATE TABLE hack_test (id int);` bị từ chối (`ERROR: permission denied for schema public`); bảng `orders` vẫn còn nguyên `12` dòng.
+  - Khi triển khai lên staging/production: chạy khối SQL trên bằng user quản trị rồi đổi `DATABASE_URL` trong `.env` sang user `app` (nhớ lưu mật khẩu vào Password Manager).
+
+- **Lịch bảo trì:**
+
+  | Tần suất | Việc cần làm | Ngưỡng / Bằng chứng |
+  |---|---|---|
+  | **Hằng ngày** | Kiểm log cron sao lưu (`/var/log/nhungcogai-sao-luu.log`), xác nhận `--check-freshness` thoát `0` và tệp mới trên remote `rclone` | Có ≥ 1 bản `.sql.gz` < 26 giờ |
+  | **Hằng tuần** | Rà `docker ps` (healthy), `df -h` (> 15% trống), `ss -tlnp` không lộ `5432`/`3001`/`3003` ra `0.0.0.0`, xem Sentry/5xx | Không có sự cố mở |
+  | **Hằng tháng** | Khôi phục thử 1 bản `.sql.gz` vào container tạm bằng `scripts/khoi-phuc.sh`, đối chiếu số dòng 3 bảng chính, ghi kết quả + RTO vào nhật ký; kiểm tra bản tháng | Bản sao lưu chưa kiểm tra phục hồi thì **không tính là sao lưu** |
+  | **Hằng quý** | Xoay mật khẩu DB `app` + `JWT_SECRET`, rà PAT GHCR hạn 90 ngày, kiểm tra `npm audit`/cập nhật bảo mật, xác nhận `.env` + khóa SSH còn trong Password Manager | Không có bí mật quá hạn |
 
 ## 6. Nhật ký & giám sát
 
@@ -208,6 +245,14 @@ curl -fsS https://<staging-domain>/api/health     # trọn tuyến proxy?
 | 502/503 | Ứng dụng chết hoặc quá tải | Xem log, khởi động lại |
 | Dữ liệu sai | Migration lỗi / bug nghiệp vụ | **Dừng lại**, không tự sửa dữ liệu thật, báo người phụ trách |
 | Chậm bất thường | Truy vấn nặng | Xem [database/truy-van.md](database/truy-van.md) |
+
+### Xử lý sự cố CSDL — 5 bước chuẩn
+
+1. **Dừng `api` khoanh vùng:** `cd /srv/nhungcogai-staging && docker compose -f docker-compose.staging.yml stop api` (khoá luồng ghi mới; nếu web vẫn gọi thì proxy sẽ trả `502/503` có chủ đích để tránh ghi bẩn).
+2. **Chụp hiện trạng / sao lưu khẩn cấp (nếu CSDL còn đọc được):** `docker compose -f docker-compose.staging.yml logs --tail=200 api postgres > /tmp/su-co-db.log 2>&1`; nếu `postgres` vẫn chạy và còn đọc được thì chạy ngay `BACKUP_ALLOW_LOCAL_ONLY=1 ./scripts/sao-luu.sh` để lưu bản trước khi sửa, tránh mất dấu vết.
+3. **Đối chiếu log & chọn bản sao lưu sạch gần nhất:** kiểm `schema_migrations` (`SELECT version FROM schema_migrations ORDER BY version;`), xem `/var/log/nhungcogai-sao-luu.log` và thư mục `/srv/nhungcogai-backups/daily/` (hoặc remote `rclone ls BACKUP_RCLONE_REMOTE:daily`). Ghi lại tên tệp `.sql.gz` hợp lệ gần nhất **trước thời điểm hỏng**.
+4. **Khôi phục bằng script có xác nhận:** chạy `./scripts/khoi-phuc.sh /srv/nhungcogai-backups/daily/nhungcogai-YYYYMMDD-HHmm.sql.gz` và **gõ đúng** chuỗi `TOI DONG Y KHOI PHUC <POSTGRES_DB>`. Script tự dừng ngay (`set -e` + `ON_ERROR_STOP=1`) nếu có lỗi; sau đó kiểm: `curl -fsS 'http://127.0.0.1:3001/api/health?check_db=true'` trả `200` (`database: "up"`) và đếm dòng 3 bảng chính (`orders`, `production_batches`, `order_payments`).
+5. **Bật lại dịch vụ, kiểm nghiệp vụ lõi và ghi biên bản:** script đã `start api`; kiểm `curl -fsS http://127.0.0.1:3003/login` + 1 màn hình đọc (VD `/api/reports/pnl`) rồi thông báo nội bộ. Ghi biên bản theo **Mục 8** (thời điểm phát hiện, ảnh hưởng, nguyên nhân gốc, tệp sao lưu đã khôi phục, thời gian khôi phục thực tế, biện pháp phòng ngừa).
 
 ### Quay lui (rollback) theo image tag — < 2 phút, không build lại
 

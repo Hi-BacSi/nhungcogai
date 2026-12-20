@@ -19,7 +19,12 @@ import { closePool } from "./db/pool.js";
 const env = loadEnvOrExit();
 initSentry(env);
 
-const app = createApp({ appEnv: env.APP_ENV, stagingDebugToken: env.STAGING_DEBUG_TOKEN });
+const app = createApp({
+  appEnv: env.APP_ENV,
+  stagingDebugToken: env.STAGING_DEBUG_TOKEN,
+  // Truyền tường minh khóa đã kiểm để `createApp` không bao giờ rơi về khóa test.
+  jwtSecret: env.JWT_SECRET,
+});
 
 const server = app.listen(env.PORT, () => {
   const base = `http://localhost:${env.PORT}`;

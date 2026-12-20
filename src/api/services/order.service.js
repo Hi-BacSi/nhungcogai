@@ -288,7 +288,12 @@ export function createOrderService({
         if (!canViewBranch) {
           if (hasAnyRole(authUser, [ROLES.SHIPPER])) {
             await guardWithAudit(
-              () => assertOwnerAccess(authUser, detail.assigned_shipper_user_id),
+              () => {
+                // Shipper phải thỏa CẢ HAI điều kiện (phan-quyen.md Mục 3.4):
+                // đơn được phân công cho mình VÀ chi nhánh thuộc phạm vi chức vụ SHIPPER.
+                assertBranchAccess(authUser, [ROLES.SHIPPER], detail.branch_id);
+                assertOwnerAccess(authUser, detail.assigned_shipper_user_id);
+              },
               {
                 authUser,
                 branchId: detail.branch_id,
@@ -308,7 +313,12 @@ export function createOrderService({
         }
       } else if (hasAnyRole(authUser, [ROLES.SHIPPER])) {
         await guardWithAudit(
-          () => assertOwnerAccess(authUser, detail.assigned_shipper_user_id),
+          () => {
+            // Shipper phải thỏa CẢ HAI điều kiện (phan-quyen.md Mục 3.4):
+            // đơn được phân công cho mình VÀ chi nhánh thuộc phạm vi chức vụ SHIPPER.
+            assertBranchAccess(authUser, [ROLES.SHIPPER], detail.branch_id);
+            assertOwnerAccess(authUser, detail.assigned_shipper_user_id);
+          },
           {
             authUser,
             branchId: detail.branch_id,

@@ -71,6 +71,7 @@ function clearAuthCookies(res, { secure }) {
  *     ipLimiter: import("express").RequestHandler,
  *     accountLimiter: import("express").RequestHandler,
  *   },
+ *   refreshRateLimiter?: import("express").RequestHandler,
  *   appEnv?: string,
  * }} deps
  */
@@ -78,6 +79,7 @@ export function createAuthRouter({
   authService,
   authn,
   loginRateLimiters,
+  refreshRateLimiter = (_req, _res, next) => next(),
   appEnv = "development",
 }) {
   const router = Router();
@@ -104,7 +106,8 @@ export function createAuthRouter({
   );
 
   // 2. Làm mới Access JWT bằng Refresh Token trong cookie `ncg_refresh`.
-  router.post("/refresh", async (req, res, next) => {
+  //    Rate limit theo IP chống bơm request liên tục (Bước 6.B — B4).
+  router.post("/refresh", refreshRateLimiter, async (req, res, next) => {
     try {
       const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
       const result = await authService.refresh({ refreshToken });
