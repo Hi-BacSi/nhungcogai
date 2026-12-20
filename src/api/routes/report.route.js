@@ -48,9 +48,14 @@ const pnlExportQuerySchema = z
 
 /**
  * Tạo router báo cáo Lãi lỗ gắn dưới tiền tố `/api/reports`.
- * @param {{ reportService: object, authn: import("express").RequestHandler, authz: object }} deps
+ * @param {{ reportService: object, authn: import("express").RequestHandler, authz: object, reportExportRateLimiter?: import("express").RequestHandler }} deps
  */
-export function createReportRouter({ reportService, authn, authz }) {
+export function createReportRouter({
+  reportService,
+  authn,
+  authz,
+  reportExportRateLimiter = (_req, _res, next) => next(),
+}) {
   const router = Router();
   const requirePnlRoles = authz.requireRoles(PNL_READ_ROLES, {
     entityType: "reports",
@@ -78,6 +83,8 @@ export function createReportRouter({ reportService, authn, authz }) {
     "/pnl/exports",
     authn,
     requirePnlRoles,
+    // Giới hạn tần suất theo tài khoản (Bước 6.B — T1): 10 lần/phút, tránh spam sinh PDF.
+    reportExportRateLimiter,
     validateQuery(pnlExportQuerySchema),
     async (req, res, next) => {
       try {

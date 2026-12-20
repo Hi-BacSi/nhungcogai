@@ -31,6 +31,8 @@ import { createReportRouter } from "./report.route.js";
  *   authn?: import("express").RequestHandler,
  *   authz?: object,
  *   loginRateLimiters?: object,
+ *   refreshRateLimiter?: import("express").RequestHandler,
+ *   reportExportRateLimiter?: import("express").RequestHandler,
  *   customerSearchRateLimiter?: import("express").RequestHandler,
  *   appEnv?: string,
  *   stagingDebugToken?: string,
@@ -48,6 +50,7 @@ export function createApiRouter(deps = {}) {
         authService: deps.authService,
         authn: deps.authn,
         loginRateLimiters: deps.loginRateLimiters,
+        refreshRateLimiter: deps.refreshRateLimiter,
         appEnv: deps.appEnv,
       }),
     );
@@ -170,6 +173,7 @@ export function createApiRouter(deps = {}) {
         reportService: deps.reportService,
         authn: deps.authn,
         authz: deps.authz,
+        reportExportRateLimiter: deps.reportExportRateLimiter,
       }),
     );
   }

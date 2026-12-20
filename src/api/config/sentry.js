@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/node";
 
-import { logger } from "./logger.js";
+import { logger, stripQueryString } from "./logger.js";
 
 /**
  * sentry.js — Theo dõi lỗi trên staging/production.
@@ -34,6 +34,11 @@ export function initSentry(env = {}) {
     beforeSend(event) {
       if (event.request) {
         delete event.request.cookies;
+        // Query string có thể chứa SĐT khách (`?q=...`) — bỏ trước khi gửi Sentry.
+        delete event.request.query_string;
+        if (typeof event.request.url === "string") {
+          event.request.url = stripQueryString(event.request.url);
+        }
         if (event.request.headers) {
           delete event.request.headers.cookie;
           delete event.request.headers.authorization;
@@ -60,7 +65,12 @@ export function captureApiException(err, context = {}) {
     if (context.traceId) scope.setTag("traceId", context.traceId);
     if (context.code) scope.setTag("errorCode", context.code);
     if (context.method) scope.setTag("http.method", context.method);
-    if (context.path) scope.setContext("request", { method: context.method, path: context.path });
+    if (context.path) {
+      scope.setContext("request", {
+        method: context.method,
+        path: stripQueryString(context.path),
+      });
+    }
     Sentry.captureException(err);
   });
 }

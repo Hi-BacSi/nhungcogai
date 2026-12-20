@@ -92,4 +92,56 @@ export function createCustomerSearchRateLimiter(options = {}) {
   });
 }
 
+/**
+ * Giới hạn tần suất gia hạn phiên `POST /api/auth/refresh`.
+ *
+ * `/login` đã có limiter IP + tài khoản; `/refresh` trước đây không có nên vẫn
+ * bơm được request liên tục (mỗi lần xoay token đều ghi CSDL). Mặc định
+ * 30 lần / 15 phút theo IP → vượt ngưỡng trả `429 APP-003`.
+ *
+ * @param {{ enabled?: boolean, windowMs?: number, max?: number }} [options]
+ */
+export function createRefreshRateLimiter(options = {}) {
+  const { enabled = true, windowMs = FIFTEEN_MINUTES_MS, max = 30 } = options;
+
+  if (!enabled) {
+    return (_req, _res, next) => next();
+  }
+
+  return rateLimit({
+    windowMs,
+    limit: max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, _res, next) => next(new AppError("APP-003")),
+  });
+}
+
+/**
+ * Giới hạn tần suất xuất báo cáo `GET /api/reports/pnl/exports`.
+ *
+ * Mỗi lần xuất đều dựng CSV/PDF bằng `pdfkit` (CPU-bound) nên cần chặn spam.
+ * Đếm theo TÀI KHOẢN đang đăng nhập (fallback IP); mặc định 10 lần / phút →
+ * vượt ngưỡng trả `429 APP-003`.
+ *
+ * @param {{ enabled?: boolean, windowMs?: number, max?: number }} [options]
+ */
+export function createReportExportRateLimiter(options = {}) {
+  const { enabled = true, windowMs = 60 * 1000, max = 10 } = options;
+
+  if (!enabled) {
+    return (_req, _res, next) => next();
+  }
+
+  return rateLimit({
+    windowMs,
+    limit: max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => (req.user?.id != null ? `user:${req.user.id}` : `ip:${req.ip}`),
+    validate: { keyGeneratorIpFallback: false },
+    handler: (_req, _res, next) => next(new AppError("APP-003")),
+  });
+}
+
 export default createLoginRateLimiters;

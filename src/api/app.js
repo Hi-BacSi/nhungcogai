@@ -10,6 +10,8 @@ import { createAuthz } from "./middlewares/authz.js";
 import {
   createCustomerSearchRateLimiter,
   createLoginRateLimiters,
+  createRefreshRateLimiter,
+  createReportExportRateLimiter,
 } from "./middlewares/rate-limit.js";
 import { notFoundHandler, errorHandler } from "./loi.js";
 import { createApiRouter } from "./routes/index.js";
@@ -65,14 +67,23 @@ const DEV_TEST_FALLBACK_JWT_SECRET =
  *   jwtRefreshExpiresIn?: string,
  *   passwordRounds?: number,
  *   loginRateLimitOptions?: object,
+ *   refreshRateLimitOptions?: object,
+ *   reportExportRateLimitOptions?: object,
  *   customerSearchRateLimitOptions?: object,
  *   extraRoutes?: (ctx: { router: import("express").Router, authn: Function, authz: object }) => void,
  * }} [deps] cho phép tiêm repository/cấu hình giả khi kiểm thử
  */
 export function createApp(deps = {}) {
   const appEnv = deps.appEnv ?? process.env.APP_ENV ?? "development";
-  const jwtSecret =
-    deps.jwtSecret ?? process.env.JWT_SECRET ?? DEV_TEST_FALLBACK_JWT_SECRET;
+
+  // Bước 6.B — T4: staging/production TUYỆT ĐỐI không được rơi về khóa test công khai.
+  const resolvedJwtSecret = deps.jwtSecret ?? process.env.JWT_SECRET ?? "";
+  if ((appEnv === "staging" || appEnv === "production") && !resolvedJwtSecret) {
+    throw new Error(
+      `JWT_SECRET bắt buộc phải được cấu hình khi APP_ENV=${appEnv} (không dùng khóa dự phòng của bộ test).`,
+    );
+  }
+  const jwtSecret = resolvedJwtSecret || DEV_TEST_FALLBACK_JWT_SECRET;
   const jwtExpiresIn = deps.jwtExpiresIn ?? process.env.JWT_EXPIRES_IN ?? "15m";
   const jwtRefreshExpiresIn =
     deps.jwtRefreshExpiresIn ?? process.env.JWT_REFRESH_EXPIRES_IN ?? "7d";
@@ -125,31 +136,45 @@ export function createApp(deps = {}) {
   const customerSearchRateLimiter = createCustomerSearchRateLimiter(
     deps.customerSearchRateLimitOptions,
   );
+  const refreshRateLimiter = createRefreshRateLimiter(deps.refreshRateLimitOptions);
+  const reportExportRateLimiter = createReportExportRateLimiter(
+    deps.reportExportRateLimitOptions,
+  );
 
   const app = express();
   app.disable("x-powered-by");
   // Tin cậy reverse proxy (Traefik / OpenResty) 1 lớp để rate-limit đọc đúng IP thật.
   app.set("trust proxy", 1);
 
-  // Bảo mật header; tắt CSP để Swagger UI hiển thị được tài nguyên nội tuyến.
-  app.use(helmet({ contentSecurityPolicy: false }));
+  // Bảo mật header (Bước 6.B — T3): CSP bật cho toàn bộ API; chỉ nới riêng cho
+  // Swagger UI nội tuyến ở `/docs` và chỉ ở môi trường không phải production.
+  const strictHelmet = helmet();
+  const docsHelmet = helmet({ contentSecurityPolicy: false });
+  app.use((req, res, next) => {
+    const isDocsRoute =
+      appEnv !== "production" && (req.path === "/docs" || req.path.startsWith("/docs/"));
+    return isDocsRoute ? docsHelmet(req, res, next) : strictHelmet(req, res, next);
+  });
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
   app.use(traceIdMiddleware);
   app.use(requestLoggerMiddleware);
 
   // --- Tài liệu API tự sinh: http://localhost:3001/docs ---
-  app.get("/docs.json", (req, res) => {
-    res.status(200).json(openApiDocument);
-  });
-  app.use(
-    "/docs",
-    swaggerUi.serve,
-    swaggerUi.setup(openApiDocument, {
-      customSiteTitle: "Những Cô Gái — Tài liệu API",
-      swaggerOptions: { persistAuthorization: true, docExpansion: "list" },
-    }),
-  );
+  // Bước 6.B — T2: production KHÔNG mở tài liệu API (tránh lộ toàn bộ hợp đồng).
+  if (appEnv !== "production") {
+    app.get("/docs.json", (req, res) => {
+      res.status(200).json(openApiDocument);
+    });
+    app.use(
+      "/docs",
+      swaggerUi.serve,
+      swaggerUi.setup(openApiDocument, {
+        customSiteTitle: "Những Cô Gái — Tài liệu API",
+        swaggerOptions: { persistAuthorization: true, docExpansion: "list" },
+      }),
+    );
+  }
 
   // --- Toàn bộ endpoint nghiệp vụ nằm dưới /api ---
   const apiRouter = createApiRouter({
@@ -167,6 +192,8 @@ export function createApp(deps = {}) {
     authn,
     authz,
     loginRateLimiters,
+    refreshRateLimiter,
+    reportExportRateLimiter,
     customerSearchRateLimiter,
     appEnv,
     stagingDebugToken: deps.stagingDebugToken ?? process.env.STAGING_DEBUG_TOKEN ?? "",

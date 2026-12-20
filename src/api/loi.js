@@ -12,7 +12,7 @@
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
-import { logger } from "./config/logger.js";
+import { logger, stripQueryString } from "./config/logger.js";
 import { captureApiException } from "./config/sentry.js";
 
 /**
@@ -290,7 +290,7 @@ export function errorHandler(err, req, res, _next) {
     code: body.code,
     httpStatus,
     method: req?.method,
-    path: req?.originalUrl,
+    path: stripQueryString(req?.originalUrl),
   };
   if (httpStatus >= 500) {
     logger.error({ ...logPayload, stack: err?.stack, meta: err?.meta }, "Lỗi máy chủ");

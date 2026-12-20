@@ -7,6 +7,7 @@
  */
 
 import { AUDIT_ACTIONS } from "../config/roles.js";
+import { stripQueryString } from "../config/logger.js";
 import { AppError } from "../loi.js";
 import { assertAllRolesOnBranch, assertBranchAccess } from "../lib/scope.js";
 
@@ -38,7 +39,7 @@ export function createAuthz({ auditLogRepository = null } = {}) {
         actionType: AUDIT_ACTIONS.AUTH_DENIED,
         entityType: entityType || req.baseUrl || "unknown",
         entityId,
-        reason: reason || `${req.method} ${req.originalUrl}`,
+        reason: reason || `${req.method} ${stripQueryString(req.originalUrl)}`,
       });
     } catch {
       // Không để lỗi ghi log phụ làm mất mã trả về chuẩn 403 AUTH-002.
@@ -73,7 +74,7 @@ export function createAuthz({ auditLogRepository = null } = {}) {
             branchId,
             entityType,
             entityId,
-            reason: `Từ chối quyền tại ${req.method} ${req.originalUrl}`,
+            reason: `Từ chối quyền tại ${req.method} ${stripQueryString(req.originalUrl)}`,
           });
         }
         return next(err);
@@ -107,7 +108,7 @@ export function createAuthz({ auditLogRepository = null } = {}) {
             branchId,
             entityType,
             entityId,
-            reason: `Thiếu quyền kép tại ${req.method} ${req.originalUrl}`,
+            reason: `Thiếu quyền kép tại ${req.method} ${stripQueryString(req.originalUrl)}`,
           });
         }
         return next(err);

@@ -14,12 +14,14 @@ import { createApp } from "../../src/api/app.js";
 const healthyRepository = { ping: async () => ({ ok: true }) };
 
 const DEBUG_TOKEN = "token-gia-lap-dung-cho-test";
+const TEST_JWT_SECRET = "test-debug-jwt-secret-must-be-at-least-32-chars";
 
 function stagingApp() {
   return createApp({
     healthRepository: healthyRepository,
     appEnv: "staging",
     stagingDebugToken: DEBUG_TOKEN,
+    jwtSecret: TEST_JWT_SECRET,
   });
 }
 
@@ -28,6 +30,7 @@ function productionApp() {
     healthRepository: healthyRepository,
     appEnv: "production",
     stagingDebugToken: DEBUG_TOKEN,
+    jwtSecret: TEST_JWT_SECRET,
   });
 }
 
@@ -59,6 +62,7 @@ describe("POST /api/debug/sentry-test — chặn ở production", () => {
       healthRepository: healthyRepository,
       appEnv: "staging",
       stagingDebugToken: "",
+      jwtSecret: TEST_JWT_SECRET,
     });
 
     const res = await request(app).post("/api/debug/sentry-test");
