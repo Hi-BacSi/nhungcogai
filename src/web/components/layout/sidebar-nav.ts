@@ -56,6 +56,13 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
         icon: "delivery",
         roles: ["ADMIN", "SHIPPER", "BRANCH_OPS", "ACCOUNTANT"],
       },
+      {
+        id: "SCR-15",
+        label: "Chăm sóc khách hàng",
+        href: "/cham-soc-khach-hang",
+        icon: "care",
+        roles: ["ADMIN", "SALE_CSKH"],
+      },
     ],
   },
   {

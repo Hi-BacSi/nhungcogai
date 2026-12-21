@@ -620,7 +620,7 @@ describe("Checklist UC-16 · API thu tiền POST /api/orders/:id/payments (Integ
     const auditE8a = state.audits.find((a) => a.actionType === AUDIT_ACTIONS.LOYALTY_EARNED && a.afterValue?.e8_redeem_skipped);
     expect(auditE8a).toBeTruthy();
 
-    // E8b: đơn bị sửa còn 4 hũ trả tiền → 0 dòng sổ cái, ghi LOYALTY_REVERT_CLAMPED.
+    // E8b: đơn bị sửa còn 4 hũ trả tiền → 0 dòng sổ cái, ghi LOYALTY_E8_SKIPPED.
     const e8b = await request(app)
       .post(PAY_URL(17))
       .set("Cookie", shipper)
@@ -628,7 +628,7 @@ describe("Checklist UC-16 · API thu tiền POST /api/orders/:id/payments (Integ
     expect(e8b.status).toBe(201);
     expect(e8b.body.loyalty).toEqual({ stamp_count: 4, redeemed: false });
     expect(
-      state.audits.some((a) => a.actionType === AUDIT_ACTIONS.LOYALTY_REVERT_CLAMPED),
+      state.audits.some((a) => a.actionType === AUDIT_ACTIONS.LOYALTY_E8_SKIPPED),
     ).toBe(true);
     expect(customers.find((c) => c.id === 5).loyalty_stamp_count).toBe(4);
   });

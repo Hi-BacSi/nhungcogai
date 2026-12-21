@@ -65,11 +65,21 @@ export function logout(): Promise<{ revoked: boolean }> {
   });
 }
 
+let pendingGetMe: { key: string; promise: Promise<MeResponse> } | null = null;
+
 export function getMe(
   options: Pick<ApiRequestOptions, "skipUnauthorizedRedirect"> = {},
 ): Promise<MeResponse> {
-  return apiRequest<MeResponse>("/auth/me", {
+  const key = options.skipUnauthorizedRedirect ? "skip" : "default";
+  if (pendingGetMe && pendingGetMe.key === key) {
+    return pendingGetMe.promise;
+  }
+  const promise = apiRequest<MeResponse>("/auth/me", {
     method: "GET",
     skipUnauthorizedRedirect: options.skipUnauthorizedRedirect,
+  }).finally(() => {
+    if (pendingGetMe?.promise === promise) pendingGetMe = null;
   });
+  pendingGetMe = { key, promise };
+  return promise;
 }

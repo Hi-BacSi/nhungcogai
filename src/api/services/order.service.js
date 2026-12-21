@@ -176,6 +176,7 @@ export function createOrderService({
   auditLogRepository = null,
   deliveryRepository = null,
   cashbookRepository = null,
+  careReminderService = null,
 }) {
   /** Kiểm tra tổng hợp lỗi tồn khả dụng khi tạo/sửa đơn thường (chưa trừ kho thật). */
   async function checkStockOrDecideStatus({ branchId, calculatedItems, allowWaitNextBatch, client }) {
@@ -793,6 +794,14 @@ export function createOrderService({
             redeemed: calculated.loyalty.redeemed,
           });
           await customerRepository.updateLoyaltyStampCount(customer.id, newStampCount, client);
+
+          if (careReminderService?.syncReminderForCompletedOrder) {
+            await careReminderService.syncReminderForCompletedOrder({
+              order,
+              completedAt: payment.paid_at,
+              client,
+            });
+          }
         }
 
         if (auditLogRepository?.recordAuditLog) {

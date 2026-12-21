@@ -99,6 +99,8 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `ACCOUNTANT` Được · còn lại `403 AUTH-002`.",
   marketingExpense:
     "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403 AUTH-002`.",
+  careReminder:
+    "`ADMIN` Được · `SALE_CSKH` Của mình (phạm vi CN) · còn lại `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -172,6 +174,10 @@ export const openApiDocument = {
     {
       name: "Chi phí vận hành",
       description: "Lập phiếu chi vận hành chi nhánh, duyệt/từ chối và trừ quỹ khi duyệt (UC-29 SCR-13).",
+    },
+    {
+      name: "Chăm sóc khách hàng",
+      description: "Danh sách nhắc gọi khách hàng mua lại theo 5 mốc số hộp (UC-25 SCR-15).",
     },
   ],
   components: {
@@ -1553,6 +1559,66 @@ export const openApiDocument = {
               },
             },
           },
+        },
+      },
+      CareReminder: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          customer_id: { type: "integer", example: 12 },
+          customer_name: { type: "string", example: "Chị Lan" },
+          customer_phone: { type: "string", example: "0901234567" },
+          source_order_id: { type: "integer", example: 42 },
+          order_code: { type: "string", example: "ORD-SG-20261201-001" },
+          assigned_sale_user_id: { type: "integer", example: 2 },
+          assigned_sale_name: { type: "string", example: "Sale Sài Gòn" },
+          paid_box_quantity: { type: "integer", example: 10 },
+          reminder_days: { type: "integer", example: 5 },
+          due_date: { type: "string", format: "date", example: "2026-12-06" },
+          status: {
+            type: "string",
+            enum: ["PENDING", "COMPLETED", "SUPERSEDED", "CANCELLED"],
+            example: "PENDING",
+          },
+          is_overdue: { type: "boolean", example: false },
+          superseded_by_reminder_id: { type: "integer", nullable: true, example: null },
+          closed_at: { type: "string", format: "date-time", nullable: true },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      CareReminderDetail: {
+        allOf: [
+          { $ref: "#/components/schemas/CareReminder" },
+          {
+            type: "object",
+            properties: {
+              recent_orders: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "integer", example: 42 },
+                    order_code: { type: "string", example: "ORD-SG-20261201-001" },
+                    status: { type: "string", example: "COMPLETED" },
+                    paid_at: { type: "string", format: "date-time", nullable: true },
+                    paid_box_quantity: { type: "integer", example: 10 },
+                    total_quantity: { type: "integer", example: 11 },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+      CareReminderListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/CareReminder" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
         },
       },
       AdjustLossRequest: {
@@ -4098,6 +4164,76 @@ export const openApiDocument = {
           "VAL-004",
           "BIZ-016",
         ],
+      },
+    },
+    "/api/care-reminders": {
+      get: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Danh sách nhắc gọi khách hàng mua lại (SCR-15, UC-25)",
+        operationId: "listCareReminders",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Danh sách khách cần nhắc mua lại theo 5 mốc số hộp (`<5`: 3d, `=5`: 4d, `6–10`: 5d, `11–19`: 6d, `>=20`: 7d), hỗ trợ lọc nhanh `due_scope` (`today`/`overdue`/`upcoming`/`all`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "due_scope", in: "query", required: false, schema: { type: "string", enum: ["today", "overdue", "upcoming", "all"] } },
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "assigned_sale_user_id", in: "query", required: false, schema: { type: "integer", example: 2 } },
+          { name: "status", in: "query", required: false, schema: { type: "string", example: "PENDING" } },
+          { name: "q", in: "query", required: false, schema: { type: "string", maxLength: 500 } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-11-21" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
+          { name: "sort", in: "query", required: false, schema: { type: "string", example: "due_date:asc" } },
+          { name: "fields", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách lịch nhắc gọi mua lại có phân trang.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CareReminderListResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/care-reminders/{id}": {
+      get: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Chi tiết nhắc gọi khách mua lại & lịch sử đơn gần nhất (SCR-15, UC-25)",
+        operationId: "getCareReminderDetail",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Chi tiết 1 lịch nhắc mua lại kèm tối đa 5 đơn hoàn tất gần nhất của khách; `SALE_CSKH` không phụ trách khách nhận `403 AUTH-002` + `audit_logs.AUTH_DENIED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "Chi tiết lịch nhắc mua lại và lịch sử đơn hoàn tất gần nhất.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CareReminderDetail" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
       },
     },
   },

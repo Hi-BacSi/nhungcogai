@@ -180,6 +180,7 @@ export function createPaymentService({
   customerRepository,
   auditLogRepository = null,
   cashbookRepository = null,
+  careReminderService = null,
 }) {
   /** Ghi nhật ký `AUTH_DENIED` ngoài transaction để không mất dấu khi rollback. */
   async function logAuthDenied({ authUser, branchId = null, entityId = null, reason }) {
@@ -219,7 +220,7 @@ export function createPaymentService({
     const actionType =
       plan.eligiblePaidQty >= LOYALTY_MIN_PAID_CUPS
         ? AUDIT_ACTIONS.LOYALTY_EARNED
-        : AUDIT_ACTIONS.LOYALTY_REVERT_CLAMPED;
+        : AUDIT_ACTIONS.LOYALTY_E8_SKIPPED;
     await auditLogRepository.recordAuditLog(
       {
         actorUserId: authUser.id,
@@ -398,6 +399,14 @@ export function createPaymentService({
         );
 
         const loyalty = await settleOrderLoyalty({ authUser, order, client });
+
+        if (careReminderService?.syncReminderForCompletedOrder) {
+          await careReminderService.syncReminderForCompletedOrder({
+            order,
+            completedAt: payment.paid_at,
+            client,
+          });
+        }
 
         return {
           id: updatedOrder.id,
