@@ -1,17 +1,10 @@
 "use client";
 
 import type { InventoryBatchItem } from "@/api/inventory";
-import { Badge } from "@/components/ui/Badge";
-import { MoneyText } from "@/components/ui/MoneyText";
+import { InventoryBatchRow } from "@/components/features/inventory/InventoryBatchRow";
 import { Pagination, type PaginationMeta } from "@/components/ui/Pagination";
 import { StateView } from "@/components/ui/StateView";
 import type { UiErrorState } from "@/hooks/use-inventory";
-import {
-  expiryStatusMeta,
-  formatDaysRemaining,
-  formatIsoDateVn,
-  formatYmdVn,
-} from "./inventory-utils";
 
 export interface InventoryBatchTableProps {
   items: InventoryBatchItem[];
@@ -91,45 +84,13 @@ export function InventoryBatchTable({
                 </tr>
               </thead>
               <tbody>
-                {items.map((batch) => {
-                  const status = expiryStatusMeta(batch.expiry_status);
-                  return (
-                    <tr
-                      key={String(batch.id)}
-                      data-testid={`inventory-row-${batch.batch_code}`}
-                      style={{ borderBottom: "1px solid var(--color-border)" }}
-                    >
-                      <td className="py-3 pr-4 font-medium ncg-num">{batch.batch_code}</td>
-                      <td className="py-3 pr-4">
-                        {batch.branch_name ?? batch.branch_code ?? "—"}
-                      </td>
-                      <td className="py-3 pr-4">{batch.product_name ?? "—"}</td>
-                      <td className="py-3 pr-4 ncg-num">
-                        {formatYmdVn(batch.cooked_date)}
-                      </td>
-                      <td className="py-3 pr-4 ncg-num">
-                        {formatIsoDateVn(batch.expires_at)}
-                      </td>
-                      <td className="py-3 pr-4 ncg-num">
-                        {batch.expiry_status === "DA_QUA_HAN"
-                          ? "Đã quá hạn"
-                          : formatDaysRemaining(batch.days_remaining)}
-                      </td>
-                      <td className="py-3 pr-4 ncg-num">{batch.initial_quantity}</td>
-                      <td className="py-3 pr-4 ncg-num font-semibold">
-                        {batch.remaining_quantity}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <Badge label={status.label} tone={status.tone} />
-                      </td>
-                      {showCost && (
-                        <td className="py-3">
-                          <MoneyText amountVnd={batch.unit_actual_cost_vnd} />
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
+                {items.map((batch) => (
+                  <InventoryBatchRow
+                    key={String(batch.id)}
+                    batch={batch}
+                    showCost={showCost}
+                  />
+                ))}
               </tbody>
             </table>
           </div>

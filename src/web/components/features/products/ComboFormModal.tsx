@@ -11,7 +11,8 @@ import type {
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { mapProductApiError, type UiActionError } from "./product-error";
+import { Select } from "@/components/ui/Select";
+import { mapApiError, type UiActionError } from "@/lib/api-error";
 
 type ComboFormValues = {
   product_id: string;
@@ -133,7 +134,7 @@ export function ComboFormModal({
       await onSubmit(buildComboPayload(values, Boolean(combo)), values.product_id);
       onClose();
     } catch (err) {
-      const mapped = mapProductApiError(err);
+      const mapped = mapApiError(err);
       setFieldErrors(mapped.fieldErrors);
       setGeneralError(mapped.general);
     } finally {
@@ -172,37 +173,22 @@ export function ComboFormModal({
           className="flex flex-col"
           style={{ gap: "var(--space-md)", marginTop: "var(--space-lg)" }}
         >
-          <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-            <label
-              htmlFor="combo-product-id"
-              className="font-medium"
-              style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-            >
-              Sản phẩm
-              <span style={{ color: "var(--color-error)" }}> *</span>
-            </label>
-            <select
-              id="combo-product-id"
-              className="ncg-touch-target w-full px-3"
-              disabled={submitting || Boolean(combo)}
-              value={values.product_id}
-              onChange={(e) =>
-                setValues((prev) => ({ ...prev, product_id: e.target.value }))
-              }
-              style={{
-                borderRadius: "var(--radius-control)",
-                border: "1px solid var(--color-border)",
-                backgroundColor: "var(--color-bg)",
-                fontSize: "16px",
-              }}
-            >
-              {products.map((product) => (
-                <option key={String(product.id)} value={String(product.id)}>
-                  {product.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            id="combo-product-id"
+            label="Sản phẩm"
+            requiredMark
+            disabled={submitting || Boolean(combo)}
+            value={values.product_id}
+            onChange={(e) =>
+              setValues((prev) => ({ ...prev, product_id: e.target.value }))
+            }
+          >
+            {products.map((product) => (
+              <option key={String(product.id)} value={String(product.id)}>
+                {product.name}
+              </option>
+            ))}
+          </Select>
 
           {COMBO_FIELDS.map((field) => (
             <Input

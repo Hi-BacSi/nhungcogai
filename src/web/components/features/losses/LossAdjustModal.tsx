@@ -4,9 +4,10 @@ import { useState } from "react";
 
 import { ApiError } from "@/api/client";
 import { adjustLoss, type LossItem, type LossReasonCode } from "@/api/losses";
+import { LOSS_REASON_OPTIONS } from "@/components/features/losses/loss-utils";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { LOSS_REASON_OPTIONS } from "./loss-utils";
+import { Select } from "@/components/ui/Select";
 
 export interface LossAdjustModalProps {
   original: LossItem;
@@ -91,20 +92,19 @@ export function LossAdjustModal({ original, onClose, onAdjusted }: LossAdjustMod
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm">
-          <span>Lý do *</span>
-          <select
-            value={reasonCode}
-            onChange={(e) => setReasonCode(e.target.value as LossReasonCode)}
-            className="rounded border p-2"
-          >
-            {LOSS_REASON_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          id="loss-adjust-reason"
+          label="Lý do"
+          requiredMark
+          value={reasonCode}
+          onChange={(e) => setReasonCode(e.target.value as LossReasonCode)}
+        >
+          {LOSS_REASON_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Select>
 
         <label className="flex flex-col gap-1 text-sm">
           <span>Ghi chú giải trình *</span>

@@ -22,7 +22,7 @@ import { ComboTable } from "@/components/features/products/ComboTable";
 import { ProductFilterBar } from "@/components/features/products/ProductFilterBar";
 import { ProductFormModal } from "@/components/features/products/ProductFormModal";
 import { ProductTable } from "@/components/features/products/ProductTable";
-import { mapProductApiError, type UiActionError } from "@/components/features/products/product-error";
+import { mapApiError, type UiActionError } from "@/lib/api-error";
 import { useProducts } from "@/hooks/use-products";
 
 /**
@@ -189,7 +189,7 @@ export default function ProductsPage() {
                   const nextStatus: ProductStatus =
                     product.status === "ACTIVE" ? "DISCONTINUED" : "ACTIVE";
                   void toggleProductStatus(product.id, nextStatus).catch((err) =>
-                    setActionError(mapProductApiError(err).general),
+                    setActionError(mapApiError(err).general),
                   );
                 }}
               />

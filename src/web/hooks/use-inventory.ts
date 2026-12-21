@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getMe, type MeResponse } from "@/api/auth";
-import { ApiError } from "@/api/client";
 import {
   fetchInventoryBatches,
   type ExpiryStatus,
@@ -11,13 +9,14 @@ import {
   type InventoryListParams,
   type InventorySummary,
 } from "@/api/inventory";
-import { fetchProductOptions, type ProductOption } from "@/api/products";
 import type { PaginationMeta } from "@/components/ui/Pagination";
+import {
+  useInventoryReference,
+  type InventoryUiErrorState,
+} from "@/hooks/use-inventory-reference";
+import { toUiErrorState } from "@/lib/api-error";
 
-export interface UiErrorState {
-  code?: string | null;
-  message: string;
-}
+export type UiErrorState = InventoryUiErrorState;
 
 export type InventoryFilterParams = {
   q: string;
@@ -44,17 +43,9 @@ const DEFAULT_SUMMARY: InventorySummary = {
   expired_quantity: 0,
 };
 
-function toUiError(err: unknown): UiErrorState {
-  if (err instanceof ApiError) return { code: err.code, message: err.message };
-  return {
-    code: "APP-000",
-    message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
-  };
-}
-
 /**
- * Nạp dữ liệu nền cho `SCR-04` (phiên đăng nhập + danh mục sản phẩm cho ô chọn)
- * và quản lý danh sách lô tồn kho FEFO kèm 3 chỉ số tổng hợp.
+ * Nạp dữ liệu nền cho `SCR-04` (qua `useInventoryReference`) và quản lý
+ * danh sách lô tồn kho FEFO kèm 3 chỉ số tổng hợp.
  *
  * `requestIdRef` chống race khi người dùng đổi bộ lọc liên tiếp: chỉ phản hồi của
  * lượt gọi mới nhất được ghi vào state.
@@ -72,9 +63,8 @@ export function useInventory(initialParams: Partial<InventoryFilterParams> = {})
     limit: initialParams.limit ?? 20,
   });
 
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [products, setProducts] = useState<ProductOption[]>([]);
-  const [initError, setInitError] = useState<UiErrorState | null>(null);
+  const { me, products, initError, reloadReferenceData } = useInventoryReference();
+
   const [items, setItems] = useState<InventoryBatchItem[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>(DEFAULT_META);
   const [summary, setSummary] = useState<InventorySummary>(DEFAULT_SUMMARY);
@@ -103,24 +93,6 @@ export function useInventory(initialParams: Partial<InventoryFilterParams> = {})
     [],
   );
 
-  const loadReferenceData = useCallback(() => {
-    setInitError(null);
-    Promise.all([getMe({ skipUnauthorizedRedirect: true }), fetchProductOptions()])
-      .then(([meRes, productRes]) => {
-        if (!mountedRef.current) return;
-        setMe(meRes);
-        setProducts(productRes.data);
-      })
-      .catch((err) => {
-        if (!mountedRef.current) return;
-        setInitError(toUiError(err));
-      });
-  }, []);
-
-  useEffect(() => {
-    loadReferenceData();
-  }, [loadReferenceData]);
-
   const refetch = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     setLoading(true);
@@ -144,7 +116,7 @@ export function useInventory(initialParams: Partial<InventoryFilterParams> = {})
       setSummary(res.summary);
     } catch (err) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setError(toUiError(err));
+      setError(toUiErrorState(err));
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) {
         setLoading(false);
@@ -185,7 +157,7 @@ export function useInventory(initialParams: Partial<InventoryFilterParams> = {})
     params,
     setParams,
     refetch,
-    reloadReferenceData: loadReferenceData,
+    reloadReferenceData,
   };
 }
 

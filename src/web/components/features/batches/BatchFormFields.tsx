@@ -1,69 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import type { AuthBranchSummary } from "@/api/auth";
 import type { FundingSource } from "@/api/batches";
 import type { ProductOption } from "@/api/products";
 import { Input } from "@/components/ui/Input";
+import { SELECT_BASE_STYLE, Select } from "@/components/ui/Select";
 
 const FUNDING_OPTIONS: Array<{ value: FundingSource; label: string }> = [
   { value: "BRANCH_FUND", label: "Quỹ chi nhánh" },
   { value: "EXTERNAL_OUT_OF_POCKET", label: "Ứng tiền ngoài quỹ" },
 ];
-
-export function FieldShell({
-  id,
-  label,
-  requiredMark = false,
-  error = null,
-  children,
-}: {
-  id: string;
-  label: string;
-  requiredMark?: boolean;
-  error?: string | null;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-      <label
-        htmlFor={id}
-        className="font-medium"
-        style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-      >
-        {label}
-        {requiredMark && (
-          <span style={{ color: "var(--color-error)" }} aria-hidden="true">
-            {" "}
-            *
-          </span>
-        )}
-      </label>
-      {children}
-      {error && (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}
-        >
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-export const selectStyle: React.CSSProperties = {
-  borderRadius: "var(--radius-control)",
-  border: "1px solid var(--color-border)",
-  backgroundColor: "var(--color-bg)",
-  color: "var(--color-text)",
-  paddingInline: "var(--space-lg)",
-  paddingBlock: "var(--space-md)",
-  fontSize: "16px",
-  width: "100%",
-};
 
 function branchStatusLabel(status: string): string {
   if (status === "ACTIVE") return "";
@@ -121,32 +67,44 @@ export function BatchFormFields({
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <FieldShell id="batch-branch-id" label="Chi nhánh" requiredMark error={fieldErrors.branch_id}>
-          {isAdmin ? (
-            <select
-              id="batch-branch-id"
-              className="ncg-touch-target"
-              style={selectStyle}
-              value={branchId}
-              disabled={submitting}
-              onChange={(event) => onBranchChange(event.target.value)}
+        {isAdmin ? (
+          <Select
+            id="batch-branch-id"
+            label="Chi nhánh"
+            requiredMark
+            error={fieldErrors.branch_id ?? null}
+            value={branchId}
+            disabled={submitting}
+            onChange={(event) => onBranchChange(event.target.value)}
+          >
+            <option value="">— Chọn chi nhánh —</option>
+            {branches.map((branch) => (
+              <option
+                key={String(branch.id)}
+                value={String(branch.id)}
+                disabled={branch.status !== "ACTIVE"}
+              >
+                {`${branch.name}${branchStatusLabel(branch.status)}`}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
+            <label
+              htmlFor="batch-branch-id"
+              className="font-medium"
+              style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
             >
-              <option value="">— Chọn chi nhánh —</option>
-              {branches.map((branch) => (
-                <option
-                  key={String(branch.id)}
-                  value={String(branch.id)}
-                  disabled={branch.status !== "ACTIVE"}
-                >
-                  {`${branch.name}${branchStatusLabel(branch.status)}`}
-                </option>
-              ))}
-            </select>
-          ) : (
+              Chi nhánh
+              <span style={{ color: "var(--color-error)" }} aria-hidden="true">
+                {" "}
+                *
+              </span>
+            </label>
             <input
               id="batch-branch-id"
               className="ncg-touch-target"
-              style={selectStyle}
+              style={SELECT_BASE_STYLE}
               value={
                 ownBranch
                   ? `${ownBranch.name} (khóa theo chi nhánh)`
@@ -155,26 +113,34 @@ export function BatchFormFields({
               readOnly
               disabled
             />
-          )}
-        </FieldShell>
+            {fieldErrors.branch_id && (
+              <p
+                id="batch-branch-id-error"
+                role="alert"
+                style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}
+              >
+                {fieldErrors.branch_id}
+              </p>
+            )}
+          </div>
+        )}
 
-        <FieldShell id="batch-product-id" label="Sản phẩm" requiredMark error={fieldErrors.product_id}>
-          <select
-            id="batch-product-id"
-            className="ncg-touch-target"
-            style={selectStyle}
-            value={productId}
-            disabled={submitting}
-            onChange={(event) => onProductChange(event.target.value)}
-          >
-            <option value="">— Chọn sản phẩm —</option>
-            {products.map((product) => (
-              <option key={String(product.id)} value={String(product.id)}>
-                {`${product.name} (hạn ${product.shelf_life_days} ngày)`}
-              </option>
-            ))}
-          </select>
-        </FieldShell>
+        <Select
+          id="batch-product-id"
+          label="Sản phẩm"
+          requiredMark
+          error={fieldErrors.product_id ?? null}
+          value={productId}
+          disabled={submitting}
+          onChange={(event) => onProductChange(event.target.value)}
+        >
+          <option value="">— Chọn sản phẩm —</option>
+          {products.map((product) => (
+            <option key={String(product.id)} value={String(product.id)}>
+              {`${product.name} (hạn ${product.shelf_life_days} ngày)`}
+            </option>
+          ))}
+        </Select>
 
         <Input
           id="batch-cooked-date"
@@ -216,22 +182,19 @@ export function BatchFormFields({
           onChange={(event) => onCostChange(event.target.value)}
         />
 
-        <FieldShell id="batch-funding-source" label="Nguồn chi">
-          <select
-            id="batch-funding-source"
-            className="ncg-touch-target"
-            style={selectStyle}
-            value={fundingSource}
-            disabled={submitting}
-            onChange={(event) => onFundingSourceChange(event.target.value as FundingSource)}
-          >
-            {FUNDING_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </FieldShell>
+        <Select
+          id="batch-funding-source"
+          label="Nguồn chi"
+          value={fundingSource}
+          disabled={submitting}
+          onChange={(event) => onFundingSourceChange(event.target.value as FundingSource)}
+        >
+          {FUNDING_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <Input

@@ -3,6 +3,7 @@
 import type { PnlBranchBreakdown, PnlReportResponse } from "@/api/reports";
 import { Badge } from "@/components/ui/Badge";
 import { MoneyText } from "@/components/ui/MoneyText";
+import { BRANCH_STATUS } from "@/lib/constants";
 
 export interface PnlBranchCardsProps {
   report: PnlReportResponse;
@@ -15,7 +16,7 @@ interface CardConfig {
 }
 
 function PnlBranchCard({ title, block }: Omit<CardConfig, "key">) {
-  const isNotOpened = block.branch_status === "NOT_OPENED";
+  const isNotOpened = block.branch_status === BRANCH_STATUS.NOT_OPENED;
   const netNegative = block.net_profit_vnd < 0;
 
   return (

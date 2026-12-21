@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { CashbookSummary } from "@/api/cashbook";
 import { Input } from "@/components/ui/Input";
 import { MoneyText } from "@/components/ui/MoneyText";
-import { formatVnd, formatSignedVnd } from "./cashbook-utils";
+import { formatVnd, formatSignedVnd } from "@/components/features/cashbook/cashbook-utils";
 
 export interface CashbookSummaryCardsProps {
   summary: CashbookSummary;

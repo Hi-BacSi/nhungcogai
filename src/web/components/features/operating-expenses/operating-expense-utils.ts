@@ -5,6 +5,9 @@ import type {
   OperatingExpenseStatus,
   PaymentChannel,
 } from "@/api/operating-expenses";
+import { formatDateVn, getMonthBoundsVn, todayYmdVn } from "@/lib/date-vn";
+
+export { formatDateVn, getMonthBoundsVn, todayYmdVn };
 
 export const EXPENSE_CATEGORY_OPTIONS: Array<{
   value: OperatingExpenseCategory;
@@ -66,22 +69,4 @@ const VND_FORMATTER = new Intl.NumberFormat("vi-VN");
 export function formatVnd(amount: number | null | undefined): string {
   const safe = Number(amount ?? 0);
   return `${VND_FORMATTER.format(Number.isFinite(safe) ? safe : 0)} đ`;
-}
-
-export function formatDateVn(ymd: string | null | undefined): string {
-  if (!ymd) return "—";
-  const datePart = ymd.slice(0, 10);
-  const parts = datePart.split("-");
-  if (parts.length !== 3) return datePart;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-export function todayYmdVn(now = new Date()): string {
-  const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  return vnTime.toISOString().slice(0, 10);
-}
-
-export function getMonthBoundsVn(now = new Date()): { monthStart: string; today: string } {
-  const today = todayYmdVn(now);
-  return { monthStart: `${today.slice(0, 7)}-01`, today };
 }

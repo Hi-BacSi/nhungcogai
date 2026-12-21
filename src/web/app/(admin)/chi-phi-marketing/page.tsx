@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import type { MarketingExpenseCategory } from "@/api/marketing-expenses";
 import { ExpenseTabs } from "@/components/features/expenses/ExpenseTabs";
 import { MarketingExpenseFormCard } from "@/components/features/marketing-expenses/MarketingExpenseFormCard";
 import { MarketingExpenseTable } from "@/components/features/marketing-expenses/MarketingExpenseTable";
@@ -12,8 +13,8 @@ import {
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { useMarketingExpenses } from "@/hooks/use-marketing-expenses";
-import type { MarketingExpenseCategory } from "@/api/marketing-expenses";
 
 /**
  * SCR-14: Chi phí Marketing theo chi nhánh (`/chi-phi-marketing`, UC-30 v1.1).
@@ -33,6 +34,7 @@ export default function MarketingExpensesPage() {
     params,
     setParams,
     refetch,
+    submitMarketingExpense,
     reloadInit,
   } = useMarketingExpenses();
 
@@ -96,13 +98,14 @@ export default function MarketingExpensesPage() {
           {showForm && canCreate && (
             <MarketingExpenseFormCard
               branches={branches}
+              onSubmit={submitMarketingExpense}
               onCreated={handleCreated}
               onCancel={() => setShowForm(false)}
             />
           )}
 
           <div
-            className="flex flex-wrap items-end gap-4"
+            className="ncg-card flex flex-wrap items-end gap-4"
             style={{
               padding: "var(--space-lg)",
               border: "1px solid var(--color-border)",
@@ -110,40 +113,30 @@ export default function MarketingExpensesPage() {
               backgroundColor: "var(--color-bg)",
             }}
           >
-            <Input
-              id="mkt-filter-from"
-              label="Từ ngày"
-              type="date"
-              value={params.from}
-              onChange={(e) => setParams({ from: e.target.value, page: 1 })}
-            />
-            <Input
-              id="mkt-filter-to"
-              label="Đến ngày"
-              type="date"
-              value={params.to}
-              onChange={(e) => setParams({ to: e.target.value, page: 1 })}
-            />
-            <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-              <label
-                htmlFor="mkt-filter-branch"
-                className="font-medium"
-                style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-              >
-                Chi nhánh
-              </label>
-              <select
+            <div className="min-w-[150px] flex-1">
+              <Input
+                id="mkt-filter-from"
+                label="Từ ngày"
+                type="date"
+                value={params.from}
+                onChange={(e) => setParams({ from: e.target.value, page: 1 })}
+              />
+            </div>
+            <div className="min-w-[150px] flex-1">
+              <Input
+                id="mkt-filter-to"
+                label="Đến ngày"
+                type="date"
+                value={params.to}
+                onChange={(e) => setParams({ to: e.target.value, page: 1 })}
+              />
+            </div>
+            <div className="min-w-[170px] flex-1">
+              <Select
                 id="mkt-filter-branch"
+                label="Chi nhánh"
                 value={params.branch_id}
                 onChange={(e) => setParams({ branch_id: e.target.value, page: 1 })}
-                className="ncg-touch-target rounded border px-3 py-2"
-                style={{
-                  borderRadius: "var(--radius-control)",
-                  borderColor: "var(--color-border)",
-                  backgroundColor: "var(--color-bg)",
-                  color: "var(--color-text)",
-                  fontSize: "16px",
-                }}
               >
                 <option value="">Tất cả chi nhánh</option>
                 {branches.map((branch) => (
@@ -151,18 +144,12 @@ export default function MarketingExpensesPage() {
                     {branch.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
-            <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-              <label
-                htmlFor="mkt-filter-category"
-                className="font-medium"
-                style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-              >
-                Hạng mục
-              </label>
-              <select
+            <div className="min-w-[170px] flex-1">
+              <Select
                 id="mkt-filter-category"
+                label="Hạng mục"
                 value={params.category}
                 onChange={(e) =>
                   setParams({
@@ -170,14 +157,6 @@ export default function MarketingExpensesPage() {
                     page: 1,
                   })
                 }
-                className="ncg-touch-target rounded border px-3 py-2"
-                style={{
-                  borderRadius: "var(--radius-control)",
-                  borderColor: "var(--color-border)",
-                  backgroundColor: "var(--color-bg)",
-                  color: "var(--color-text)",
-                  fontSize: "16px",
-                }}
               >
                 <option value="">Tất cả hạng mục</option>
                 {MARKETING_CATEGORY_OPTIONS.map((opt) => (
@@ -185,7 +164,7 @@ export default function MarketingExpensesPage() {
                     {opt.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 

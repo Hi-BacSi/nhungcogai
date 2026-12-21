@@ -10,7 +10,7 @@ import type {
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { mapProductApiError, type UiActionError } from "./product-error";
+import { mapApiError, type UiActionError } from "@/lib/api-error";
 
 type ProductFormKey =
   | "name"
@@ -118,7 +118,7 @@ export function ProductFormModal({
       await onSubmit(buildProductPayload(values));
       onClose();
     } catch (err) {
-      const mapped = mapProductApiError(err);
+      const mapped = mapApiError(err);
       setFieldErrors(mapped.fieldErrors);
       setGeneralError(mapped.general);
     } finally {

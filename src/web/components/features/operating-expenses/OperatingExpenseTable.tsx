@@ -12,7 +12,7 @@ import {
   FUNDING_SOURCE_LABEL,
   PAYMENT_CHANNEL_LABEL,
   formatDateVn,
-} from "./operating-expense-utils";
+} from "@/components/features/operating-expenses/operating-expense-utils";
 
 export interface OperatingExpenseTableProps {
   items: OperatingExpenseItem[];

@@ -1,28 +1,23 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { BatchItem } from "@/api/batches";
 import type { AuthBranchSummary } from "@/api/auth";
 import type { ProductOption } from "@/api/products";
+import {
+  formatIsoDateVn,
+  formatYmdVn,
+  fundingSourceLabel,
+} from "@/components/features/batches/batch-utils";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { MoneyText } from "@/components/ui/MoneyText";
 import { Pagination, type PaginationMeta } from "@/components/ui/Pagination";
+import { Select } from "@/components/ui/Select";
 import { StateView } from "@/components/ui/StateView";
 import type { BatchFilterParams, UiErrorState } from "@/hooks/use-batches";
-import { formatIsoDateVn, formatYmdVn, fundingSourceLabel } from "./batch-utils";
-
-const selectStyle: React.CSSProperties = {
-  borderRadius: "var(--radius-control)",
-  border: "1px solid var(--color-border)",
-  backgroundColor: "var(--color-bg)",
-  color: "var(--color-text)",
-  paddingInline: "var(--space-lg)",
-  paddingBlock: "var(--space-md)",
-  fontSize: "16px",
-};
 
 export interface BatchHistoryTableProps {
   items: BatchItem[];
@@ -52,6 +47,10 @@ export function BatchHistoryTable({
 }: BatchHistoryTableProps) {
   const [draftQ, setDraftQ] = useState(filters.q);
   const showBranchFilter = branches.length > 1;
+
+  useEffect(() => {
+    setDraftQ(filters.q);
+  }, [filters.q]);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,58 +84,38 @@ export function BatchHistoryTable({
         />
 
         {showBranchFilter && (
-          <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-            <label
-              htmlFor="batch-filter-branch"
-              className="font-medium"
-              style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-            >
-              Chi nhánh
-            </label>
-            <select
-              id="batch-filter-branch"
-              className="ncg-touch-target"
-              style={selectStyle}
-              value={filters.branch_id}
-              onChange={(event) =>
-                onFilterChange({ branch_id: event.target.value, page: 1 })
-              }
-            >
-              <option value="">Tất cả chi nhánh</option>
-              {branches.map((branch) => (
-                <option key={String(branch.id)} value={String(branch.id)}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="batch-filter-product"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Sản phẩm
-          </label>
-          <select
-            id="batch-filter-product"
-            className="ncg-touch-target"
-            style={selectStyle}
-            value={filters.product_id}
+          <Select
+            id="batch-filter-branch"
+            label="Chi nhánh"
+            value={filters.branch_id}
             onChange={(event) =>
-              onFilterChange({ product_id: event.target.value, page: 1 })
+              onFilterChange({ branch_id: event.target.value, page: 1 })
             }
           >
-            <option value="">Tất cả sản phẩm</option>
-            {products.map((product) => (
-              <option key={String(product.id)} value={String(product.id)}>
-                {product.name}
+            <option value="">Tất cả chi nhánh</option>
+            {branches.map((branch) => (
+              <option key={String(branch.id)} value={String(branch.id)}>
+                {branch.name}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        )}
+
+        <Select
+          id="batch-filter-product"
+          label="Sản phẩm"
+          value={filters.product_id}
+          onChange={(event) =>
+            onFilterChange({ product_id: event.target.value, page: 1 })
+          }
+        >
+          <option value="">Tất cả sản phẩm</option>
+          {products.map((product) => (
+            <option key={String(product.id)} value={String(product.id)}>
+              {product.name}
+            </option>
+          ))}
+        </Select>
 
         <Input
           id="batch-filter-from"

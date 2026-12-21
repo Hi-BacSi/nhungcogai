@@ -3,23 +3,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getMe, type MeResponse } from "@/api/auth";
-import { ApiError } from "@/api/client";
 import {
+  createMarketingExpense,
   fetchBranchesForMarketing,
   fetchMarketingExpenses,
   type BranchOption,
+  type CreateMarketingExpensePayload,
   type MarketingExpenseCategory,
   type MarketingExpenseItem,
   type MarketingExpenseListParams,
   type MarketingExpenseSummary,
 } from "@/api/marketing-expenses";
-import { getMonthBoundsVn } from "@/components/features/marketing-expenses/marketing-expense-utils";
 import type { PaginationMeta } from "@/components/ui/Pagination";
+import { toUiErrorState, type UiActionError } from "@/lib/api-error";
+import { getMonthBoundsVn } from "@/lib/date-vn";
 
-export interface UiErrorState {
-  code?: string | null;
-  message: string;
-}
+export type UiErrorState = UiActionError;
 
 export type MarketingExpenseFilterParams = {
   branch_id: string;
@@ -36,18 +35,10 @@ const DEFAULT_SUMMARY: MarketingExpenseSummary = {
   by_branch: [],
 };
 
-function toUiError(err: unknown): UiErrorState {
-  if (err instanceof ApiError) return { code: err.code, message: err.message };
-  return {
-    code: "APP-000",
-    message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
-  };
-}
-
 export function useMarketingExpenses(
   initialParams: Partial<MarketingExpenseFilterParams> = {},
 ) {
-  const monthBounds = useMemo(() => getMonthBoundsVn(), []);
+  const [monthBounds] = useState(() => getMonthBoundsVn());
   const [params, setParamsState] = useState<MarketingExpenseFilterParams>({
     branch_id: initialParams.branch_id ?? "",
     category: initialParams.category ?? "",
@@ -114,7 +105,7 @@ export function useMarketingExpenses(
       }
     } catch (err) {
       if (!mountedRef.current) return;
-      setInitError(toUiError(err));
+      setInitError(toUiErrorState(err));
     }
   }, []);
 
@@ -159,7 +150,7 @@ export function useMarketingExpenses(
       setSummary(res.summary);
     } catch (err) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setError(toUiError(err));
+      setError(toUiErrorState(err));
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) setLoading(false);
     }
@@ -168,6 +159,15 @@ export function useMarketingExpenses(
   useEffect(() => {
     void refetch();
   }, [refetch]);
+
+  const submitMarketingExpense = useCallback(
+    async (payload: CreateMarketingExpensePayload): Promise<MarketingExpenseItem> => {
+      const created = await createMarketingExpense(payload);
+      await refetch();
+      return created;
+    },
+    [refetch],
+  );
 
   return {
     me,
@@ -183,6 +183,7 @@ export function useMarketingExpenses(
     params,
     setParams,
     refetch,
+    submitMarketingExpense,
     reloadInit: loadInit,
   };
 }

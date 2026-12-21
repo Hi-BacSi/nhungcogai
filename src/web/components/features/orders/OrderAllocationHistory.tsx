@@ -2,7 +2,7 @@
 
 import type { OrderDetail } from "@/api/orders";
 
-import { formatDateTimeVn } from "./order-utils";
+import { formatDateTimeVn } from "@/components/features/orders/order-utils";
 
 export interface OrderAllocationHistoryProps {
   allocations: OrderDetail["allocations"];

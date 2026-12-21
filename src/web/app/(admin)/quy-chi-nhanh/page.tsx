@@ -9,6 +9,7 @@ import { CodRemittanceSection } from "@/components/features/cashbook/CodRemittan
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { StateView } from "@/components/ui/StateView";
 import { useCashbook } from "@/hooks/use-cashbook";
 
@@ -41,6 +42,7 @@ export default function CashbookPage() {
     setCodParams,
     refetchCashbook,
     refetchCod,
+    submitCodRemittance,
     reloadMe,
   } = useCashbook();
 
@@ -122,28 +124,14 @@ export default function CashbookPage() {
               }}
             >
               {!isBranchLocked && branches.length > 0 && (
-                <div className="flex min-w-[180px] flex-col" style={{ gap: "var(--space-sm)" }}>
-                  <label
-                    htmlFor="cashbook-branch-filter"
-                    className="font-medium"
-                    style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-                  >
-                    Chi nhánh
-                  </label>
-                  <select
+                <div className="min-w-[180px] flex-1">
+                  <Select
                     id="cashbook-branch-filter"
+                    label="Chi nhánh"
                     value={params.branch_id}
                     onChange={(e) =>
                       setParams((prev) => ({ ...prev, branch_id: e.target.value, page: 1 }))
                     }
-                    className="ncg-touch-target rounded border px-3 py-2"
-                    style={{
-                      borderRadius: "var(--radius-control)",
-                      borderColor: "var(--color-border)",
-                      backgroundColor: "var(--color-bg)",
-                      color: "var(--color-text)",
-                      fontSize: "16px",
-                    }}
                   >
                     <option value="">Toàn hệ thống</option>
                     {branches.map((b) => (
@@ -151,7 +139,7 @@ export default function CashbookPage() {
                         {b.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
 
@@ -244,9 +232,8 @@ export default function CashbookPage() {
             isShipperOnly={isShipperOnly}
             onRetry={() => void refetchCod()}
             onPageChange={(page) => setCodParams((prev) => ({ ...prev, page }))}
-            onSubmitted={() => {
-              void refetchCod();
-              if (canViewCashbook) void refetchCashbook();
+            onSubmit={async (payload) => {
+              await submitCodRemittance(payload);
             }}
           />
         </>

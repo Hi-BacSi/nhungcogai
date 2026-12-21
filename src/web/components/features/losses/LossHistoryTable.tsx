@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { StateView } from "@/components/ui/StateView";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 import { Pagination } from "@/components/ui/Pagination";
-import { LOSS_REASON_LABEL, formatDateTime, formatVnd } from "./loss-utils";
+import { LOSS_REASON_LABEL, formatDateTime, formatVnd } from "@/components/features/losses/loss-utils";
 
 export interface LossHistoryTableProps {
   items: LossItem[];

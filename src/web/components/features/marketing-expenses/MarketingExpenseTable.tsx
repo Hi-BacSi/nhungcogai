@@ -12,7 +12,7 @@ import {
   MARKETING_FUNDING_LABEL,
   PAYMENT_CHANNEL_LABEL,
   formatDateVn,
-} from "./marketing-expense-utils";
+} from "@/components/features/marketing-expenses/marketing-expense-utils";
 
 export interface MarketingExpenseTableProps {
   items: MarketingExpenseItem[];
