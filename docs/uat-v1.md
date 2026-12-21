@@ -148,12 +148,12 @@
 
 | | |
 |---|---|
-| **Ngày chạy UAT** | `____ / ____ / 2026` |
-| **Môi trường** | staging (`https://<staging-domain>`) |
-| **Người kiểm thử** | ____________________ |
+| **Ngày chạy UAT** | `21 / 12 / 2026` |
+| **Môi trường** | `staging (https://staging.nhungcogai.com) — commit 2f03c48 (PR #27)` |
+| **Người kiểm thử** | `Chủ dự án (kiểm thử thực tế trên điện thoại qua 6 lượt, phủ trọn 8/8 UC Must)` |
 | **Tổng số test case** | **57** (`UC-01`: 6 · `UC-02`: 6 · `UC-04`: 6 · `UC-06`: 5 · `UC-09`: 12 · `UC-14`: 9 · `UC-16`: 7 · `UC-32`: 6) |
-| **Kết quả** | Đạt: `____` · Lỗi: `____` · Chưa chạy: `____` |
-| **Lỗi chặn (blocker)** | ____________________________________________ |
-| **Kết luận** | ☐ **Đạt** — đủ điều kiện gắn tag `v1.0.0` · ☐ **Chưa đạt** — cần sửa và chạy lại |
+| **Kết quả** | `6/6 lượt Đạt (UC-01, UC-02, UC-04 lô SG-20261221-01, UC-06, UC-09 đơn #ORD-SG-20261221-001 + POS 18.000đ, UC-14, UC-16 45.000đ, UC-32 63.000đ + CSV/PDF) · Lỗi còn mở: 0` |
+| **Lỗi chặn (blocker)** | `Không có (2 lỗi nhỏ phát hiện lúc UAT — che địa chỉ chi tiết cho Bếp ở maskAddress và menu POS còn comingSoon: true — đã vá tại PR #27 / 2f03c48 và kiểm lại Đạt trên điện thoại)` |
+| **Kết luận** | ☑ **Đạt** — đủ điều kiện gắn tag `v1.0.0` · ☐ **Chưa đạt** — cần sửa và chạy lại |
 
 > **Quy tắc:** Bất kỳ test case nào ở cột `Kết quả` là **Lỗi** thuộc luồng chính (tạo đơn, xuất FEFO, thu tiền, phân quyền `403`) ⇒ **Chưa đạt**, không gắn tag `v1.0.0` cho đến khi sửa và kiểm lại.
