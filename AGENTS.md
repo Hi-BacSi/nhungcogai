@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Production **`v1.0.0`** đã Go-Live tại `https://app.nhungcogai.com` (image `2f03c48`, `/srv/nhungcogai-prod`, cổng `127.0.0.1:3101`/`3103`, tắt `/docs`, user DB `app` 4 quyền, cron backup `02:15`/`09:15` → `gdrive:nhungcogai-backups-prod`, đăng nhập Admin thật thành công); cấu hình & tài liệu đóng phiên đã commit trên nhánh `ops/production-v1-setup`.
-- **Việc tiếp theo:** Mở PR merge `ops/production-v1-setup` vào `main`; hoàn tất nhập sản phẩm/nhân sự thật trên Production, xoay PAT GHCR cũ (`B1`) nếu chưa làm, kiểm tra log cron đêm đầu tiên (`/var/log/nhungcogai-prod-sao-luu.log`); lên kế hoạch `v1.1.0` (màn hình quản trị Chi nhánh & Nhân sự).
-- **Lưu ý nóng:** Không `git add .` (giữ untracked các tệp báo cáo/nháp `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/doi-chieu-*`, `docs/vps-*`); SSH VPS phải dùng `ssh vps-hibacsi` (không dùng `ubuntu@vps-hibacsi`); `npm test`/`test:e2e`/ghi `.git` chạy **ngoài sandbox**; tác vụ DB & `/soat-chat-luong` chỉ báo cáo; nợ `TD-004`–`TD-019` đang Mở.
+- **Đang dừng ở đâu:** Nhánh `feat/v1.1-tai-chinh-hao-hut` đã chốt mốc **`UC-31`** (`9a30cd3`) nối tiếp `UC-07` (`6dcca46`) trên nền `main` `49e5617` (`v1.0.0` Production đang chạy ổn định); `npm test` 315/315 xanh, build 14/14 trang.
+- **Việc tiếp theo:** Lập kế hoạch & triển khai **`UC-29`** (`SCR-13` `/chi-phi`), tiếp `UC-30` (`SCR-14`), cập nhật `UC-32` đóng `TD-002` rồi mở PR vào `main`; song song hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`.
+- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; nợ `TD-004`–`TD-021` đang Mở.
