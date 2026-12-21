@@ -47,7 +47,7 @@ function buildE4Warnings(uncostedCount, missingCoreOpexCount) {
   return [];
 }
 
-const CSV_METRIC_ROWS = Object.freeze([
+export const CSV_METRIC_ROWS = Object.freeze([
   ["Doanh thu thực thu", "actual_revenue_vnd"],
   ["Doanh thu gói tháng", "subscription_revenue_vnd"],
   ["Giá vốn & nguyên liệu (gồm hộp tặng)", "cogs_vnd"],
@@ -224,61 +224,77 @@ function drawPdfSummaryCards(doc, report) {
     ["Chi nhánh Bảo Lộc", report.branches.BL],
     ["Tổng hợp toàn hệ thống", report.total],
   ];
-  const startX = 40;
-  const cardWidth = 165;
+  const marginLeft = doc.page.margins?.left ?? 40;
+  const marginRight = doc.page.margins?.right ?? 40;
+  const contentWidth = Math.max(300, (doc.page.width ?? 595) - marginLeft - marginRight);
   const gap = 10;
-  const y = 108;
+  const cardWidth = (contentWidth - gap * (cards.length - 1)) / cards.length;
+  const innerWidth = cardWidth - 20;
+  const y = doc.y ?? 108;
+  const cardHeight = 92;
+  const rowStep = Math.max(14, (cardHeight - 20) / 4);
+
   cards.forEach(([title, block], index) => {
-    const x = startX + index * (cardWidth + gap);
-    doc.roundedRect(x, y, cardWidth, 92, 6).lineWidth(0.8).strokeColor("#d6d3d1").stroke();
+    const x = marginLeft + index * (cardWidth + gap);
+    doc
+      .roundedRect(x, y, cardWidth, cardHeight, 6)
+      .lineWidth(0.8)
+      .strokeColor("#d6d3d1")
+      .stroke();
     doc.font("bold").fontSize(9).fillColor("#44403c").text(title, x + 10, y + 10, {
-      width: cardWidth - 20,
+      width: innerWidth,
     });
     doc
       .font("regular")
       .fontSize(8.5)
       .fillColor("#1c1917")
-      .text(`DT thực thu: ${formatVnd(block.actual_revenue_vnd)}`, x + 10, y + 28, {
-        width: cardWidth - 20,
+      .text(`DT thực thu: ${formatVnd(block.actual_revenue_vnd)}`, x + 10, y + 10 + rowStep, {
+        width: innerWidth,
       })
-      .text(`Giá vốn (+tặng): ${formatVnd(block.cogs_vnd)}`, x + 10, y + 43, {
-        width: cardWidth - 20,
+      .text(`Giá vốn (+tặng): ${formatVnd(block.cogs_vnd)}`, x + 10, y + 10 + rowStep * 2, {
+        width: innerWidth,
       })
       .text(
         `CP hao hụt/vận hành/MKT: ${formatVnd(
           block.wastage_cost_vnd + block.operating_cost_vnd + block.marketing_cost_vnd,
         )}`,
         x + 10,
-        y + 58,
-        { width: cardWidth - 20 },
+        y + 10 + rowStep * 3,
+        { width: innerWidth },
       );
     doc
       .font("bold")
       .fontSize(10)
       .fillColor(block.net_profit_vnd < 0 ? "#b91c1c" : "#15803d")
-      .text(`LÃI RÒNG: ${formatVnd(block.net_profit_vnd)}`, x + 10, y + 73, {
-        width: cardWidth - 20,
+      .text(`LÃI RÒNG: ${formatVnd(block.net_profit_vnd)}`, x + 10, y + cardHeight - 19, {
+        width: innerWidth,
       });
   });
+
+  doc.y = y + cardHeight + 24;
 }
 
 function drawPdfBreakdownTable(doc, report) {
-  const labelX = 40;
-  const sgX = 260;
-  const blX = 360;
-  const totalX = 460;
-  const colWidth = 95;
-  let y = 224;
+  const marginLeft = doc.page.margins?.left ?? 40;
+  const marginRight = doc.page.margins?.right ?? 40;
+  const contentWidth = Math.max(300, (doc.page.width ?? 595) - marginLeft - marginRight);
+  const labelWidth = contentWidth * 0.41;
+  const colWidth = (contentWidth - labelWidth) / 3;
+  const labelX = marginLeft;
+  const sgX = labelX + labelWidth;
+  const blX = sgX + colWidth;
+  const totalX = blX + colWidth;
+  let y = doc.y ?? 224;
 
-  doc.font("bold").fontSize(11).fillColor("#1c1917").text("Bảng bóc tách chi tiết cấu phần", 40, y);
+  doc.font("bold").fontSize(11).fillColor("#1c1917").text("Bảng bóc tách chi tiết cấu phần", labelX, y);
   y += 20;
   doc.font("bold").fontSize(8.5);
-  doc.text("Chỉ tiêu", labelX, y, { width: 210 });
+  doc.text("Chỉ tiêu", labelX, y, { width: labelWidth });
   doc.text("Sài Gòn", sgX, y, { width: colWidth, align: "right" });
   doc.text("Bảo Lộc", blX, y, { width: colWidth, align: "right" });
   doc.text("Tổng hợp", totalX, y, { width: colWidth, align: "right" });
   y += 16;
-  doc.moveTo(40, y).lineTo(555, y).lineWidth(0.8).strokeColor("#a8a29e").stroke();
+  doc.moveTo(labelX, y).lineTo(marginLeft + contentWidth, y).lineWidth(0.8).strokeColor("#a8a29e").stroke();
   y += 6;
 
   CSV_METRIC_ROWS.forEach(([label, key], index) => {
@@ -287,17 +303,23 @@ function drawPdfBreakdownTable(doc, report) {
       .font(isNet ? "bold" : "regular")
       .fontSize(8.5)
       .fillColor(isNet && report.total[key] < 0 ? "#b91c1c" : "#1c1917");
-    doc.text(label, labelX, y, { width: 210 });
+    doc.text(label, labelX, y, { width: labelWidth });
     doc.text(formatVnd(report.branches.SG[key]), sgX, y, { width: colWidth, align: "right" });
     doc.text(formatVnd(report.branches.BL[key]), blX, y, { width: colWidth, align: "right" });
     doc.text(formatVnd(report.total[key]), totalX, y, { width: colWidth, align: "right" });
     y += 20;
     if (index < CSV_METRIC_ROWS.length - 1) {
-      doc.moveTo(40, y - 5).lineTo(555, y - 5).lineWidth(0.4).strokeColor("#e7e5e4").stroke();
+      doc
+        .moveTo(labelX, y - 5)
+        .lineTo(marginLeft + contentWidth, y - 5)
+        .lineWidth(0.4)
+        .strokeColor("#e7e5e4")
+        .stroke();
     }
   });
 
-  return y + 12;
+  doc.y = y + 12;
+  return doc.y;
 }
 
 /** Dựng tệp PDF A4 tiếng Việt có dấu cho báo cáo Lãi lỗ. */

@@ -4,10 +4,11 @@ import Link from "next/link";
 
 import type { MeResponse } from "@/api/auth";
 import type { DeliveryCard as DeliveryCardData } from "@/api/deliveries";
+import { formatDateTimeVn } from "@/components/features/orders/order-utils";
 import { Badge, OrderStatusBadge, PaymentStatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { MoneyText } from "@/components/ui/MoneyText";
-import { formatDateTimeVn } from "@/components/features/orders/order-utils";
+import { DELIVERY_METHODS, ROLES } from "@/lib/constants";
 
 export interface DeliveryCardProps {
   card: DeliveryCardData;
@@ -21,8 +22,8 @@ export interface DeliveryCardProps {
 /** Xác định người dùng hiện tại có được phép thao tác giao đơn này không. */
 function canOperateDelivery(me: MeResponse | null, card: DeliveryCardData): boolean {
   if (!me) return false;
-  if (me.roles.some((r) => r.role_code === "ADMIN")) return true;
-  const isShipper = me.roles.some((r) => r.role_code === "SHIPPER");
+  if (me.roles.some((r) => r.role_code === ROLES.ADMIN)) return true;
+  const isShipper = me.roles.some((r) => r.role_code === ROLES.SHIPPER);
   if (!isShipper) return false;
   return (
     card.assigned_shipper_user_id != null &&
@@ -33,15 +34,16 @@ function canOperateDelivery(me: MeResponse | null, card: DeliveryCardData): bool
 /** Xác định người dùng hiện tại có được phép thu tiền đơn này theo UC-16 không. */
 function canCollectPayment(me: MeResponse | null, card: DeliveryCardData): boolean {
   if (!me || card.payment_status !== "UNPAID") return false;
-  if (card.delivery_method === "INTERNAL_BIKE") {
+  if (card.delivery_method === DELIVERY_METHODS.INTERNAL_BIKE) {
     return card.status === "DELIVERING" && canOperateDelivery(me, card);
   }
-  if (card.delivery_method === "SELF_PICKUP") {
+  if (card.delivery_method === DELIVERY_METHODS.SELF_PICKUP) {
     if (card.status !== "READY_FOR_DELIVERY") return false;
-    if (me.roles.some((r) => r.role_code === "ADMIN")) return true;
+    if (me.roles.some((r) => r.role_code === ROLES.ADMIN)) return true;
     return me.roles.some(
       (r) =>
-        r.role_code === "BRANCH_OPS" && String(r.branch_id) === String(card.branch_id),
+        r.role_code === ROLES.BRANCH_OPS &&
+        String(r.branch_id) === String(card.branch_id),
     );
   }
   return false;
@@ -63,7 +65,7 @@ export function DeliveryCard({
   const canStart =
     canOperate &&
     card.status === "READY_FOR_DELIVERY" &&
-    card.delivery_method === "INTERNAL_BIKE" &&
+    card.delivery_method === DELIVERY_METHODS.INTERNAL_BIKE &&
     card.assigned_shipper_user_id != null;
   const canFail = canOperate && card.status === "DELIVERING";
   const canPay = canCollectPayment(me, card);
@@ -87,7 +89,9 @@ export function DeliveryCard({
           </h2>
           <OrderStatusBadge status={card.status} />
           <PaymentStatusBadge status={card.payment_status} />
-          {card.is_first_order_freeship && <Badge label="Freeship đơn đầu" tone="success" />}
+          {card.is_first_order_freeship && (
+            <Badge label="Freeship đơn đầu" tone="success" />
+          )}
         </div>
         <span style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}>
           Hẹn {formatDateTimeVn(card.delivery_scheduled_at)}
@@ -108,7 +112,7 @@ export function DeliveryCard({
         <p>
           <span style={{ color: "var(--color-text-muted)" }}>Phương thức: </span>
           <span>
-            {card.delivery_method === "SELF_PICKUP"
+            {card.delivery_method === DELIVERY_METHODS.SELF_PICKUP
               ? "Khách tự ghé lấy"
               : "Giao xe máy"}
           </span>

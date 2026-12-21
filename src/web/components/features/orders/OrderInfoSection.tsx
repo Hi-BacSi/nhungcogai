@@ -3,7 +3,7 @@
 import type { OrderDetail } from "@/api/orders";
 import { MoneyText } from "@/components/ui/MoneyText";
 
-import { formatDateTimeVn } from "./order-utils";
+import { formatDateTimeVn } from "@/components/features/orders/order-utils";
 
 export interface OrderInfoSectionProps {
   data: OrderDetail;

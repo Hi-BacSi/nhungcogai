@@ -1,6 +1,8 @@
 "use client";
 
 import type { PnlExportFormat } from "@/api/reports";
+import { PnlExportButtons } from "@/components/features/reports/PnlExportButtons";
+import { PnlPresetSwitch } from "@/components/features/reports/PnlPresetSwitch";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { PnlPeriodPreset } from "@/hooks/use-pnl-report";
@@ -19,12 +21,6 @@ export interface PnlFilterBarProps {
   onExport: (format: PnlExportFormat) => void;
 }
 
-const PRESETS: Array<{ value: PnlPeriodPreset; label: string }> = [
-  { value: "THIS_MONTH", label: "Tháng này" },
-  { value: "THIS_WEEK", label: "Tuần này" },
-  { value: "CUSTOM", label: "Tùy chọn" },
-];
-
 /** Thanh chọn kỳ báo cáo + nút `[2] Xem báo cáo` & `[1] Xuất CSV/PDF` (SCR-09). */
 export function PnlFilterBar({
   preset,
@@ -39,8 +35,6 @@ export function PnlFilterBar({
   onViewReport,
   onExport,
 }: PnlFilterBarProps) {
-  const exportBusy = exportingFormat !== null;
-
   return (
     <section
       className="ncg-card flex flex-col"
@@ -59,62 +53,15 @@ export function PnlFilterBar({
             Múi giờ Việt Nam (UTC+7) · tối đa 366 ngày.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Xuất báo cáo">
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={exportingFormat === "csv"}
-            loadingText="Đang xuất..."
-            disabled={!canExport || (exportBusy && exportingFormat !== "csv")}
-            onClick={() => onExport("csv")}
-          >
-            Xuất CSV
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={exportingFormat === "pdf"}
-            loadingText="Đang xuất..."
-            disabled={!canExport || (exportBusy && exportingFormat !== "pdf")}
-            onClick={() => onExport("pdf")}
-          >
-            Xuất PDF
-          </Button>
-        </div>
+        <PnlExportButtons
+          exportingFormat={exportingFormat}
+          canExport={canExport}
+          onExport={onExport}
+        />
       </div>
 
       <div className="flex flex-wrap items-end gap-4">
-        <div
-          className="inline-flex rounded-lg border p-1"
-          style={{
-            borderColor: "var(--color-border)",
-            backgroundColor: "#faf7f2",
-            borderRadius: "var(--radius-control)",
-          }}
-          role="group"
-          aria-label="Chọn nhanh kỳ báo cáo"
-        >
-          {PRESETS.map((item) => {
-            const active = preset === item.value;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => onPresetChange(item.value)}
-                aria-pressed={active}
-                className="ncg-touch-target rounded-md px-3 py-1.5 text-sm font-medium"
-                style={{
-                  backgroundColor: active ? "var(--color-bg)" : "transparent",
-                  color: active ? "var(--color-primary)" : "var(--color-text-muted)",
-                  border: active ? "1px solid #fdba74" : "1px solid transparent",
-                  borderRadius: "6px",
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+        <PnlPresetSwitch preset={preset} onPresetChange={onPresetChange} />
 
         <div className="w-full sm:w-44">
           <Input
@@ -136,10 +83,14 @@ export function PnlFilterBar({
         </div>
 
         <Button
+          type="button"
           variant="primary"
           loading={isLoading}
           loadingText="Đang tải..."
-          onClick={onViewReport}
+          disabled={isLoading}
+          onClick={() => {
+            if (!isLoading) onViewReport();
+          }}
         >
           Xem báo cáo
         </Button>

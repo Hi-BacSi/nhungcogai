@@ -13,16 +13,28 @@ import { DELIVERY_METHODS } from "../lib/order-pricing.js";
 import {
   assertBranchAccess,
   hasAnyRole,
+  hasRoleOnBranch,
   resolveAllowedBranchIds,
 } from "../lib/scope.js";
 import { maskAddress, maskPhone } from "../lib/phone.js";
+import { parseSort as parseSortWith } from "../lib/query-helpers.js";
 
 const PREP_ROLES = [ROLES.ADMIN, ROLES.BRANCH_OPS];
+const PII_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.SHIPPER];
 const MAX_LIST_SPAN_DAYS = 366;
 const DELIVERY_SORT_FIELDS = new Set(["delivery_scheduled_at", "created_at"]);
 
-/** Kiểm tra người gọi có phải `BRANCH_OPS` đơn lẻ hay không (che SĐT + địa chỉ). */
-export function shouldMaskCustomerPii(authUser) {
+/**
+ * Kiểm tra xem người gọi có bị che SĐT + địa chỉ giao trên dòng giao thuộc `branchId` hay không.
+ * Nếu truyền `branchId`, xét theo quyền của từng vai trò × chi nhánh của dòng (TD-018).
+ * Nếu bỏ trống `branchId`, giữ hành vi cũ để tương thích ngược.
+ * @param {object} authUser
+ * @param {string | number | null} [branchId]
+ */
+export function shouldMaskCustomerPii(authUser, branchId = null) {
+  if (branchId != null) {
+    return !hasRoleOnBranch(authUser, PII_VIEW_ROLES, branchId);
+  }
   const roles = new Set((authUser?.assignments ?? []).map((item) => item.role_code));
   return roles.size === 1 && roles.has(ROLES.BRANCH_OPS);
 }
@@ -78,6 +90,61 @@ function buildRequiredItems(items) {
     .filter((line) => line.requiredQuantity > 0);
 }
 
+/** Tiêu thụ các lô FEFO còn hạn cho 1 dòng hàng; cập nhật `remainingByBatch`, `takenByItemBatch`, `previewByProduct`. */
+function consumeBatchesForItem(
+  item,
+  productBatches,
+  remainingByBatch,
+  takenByItemBatch,
+  previewByProduct,
+) {
+  const productKey = String(item.productId);
+  let need = item.requiredQuantity;
+
+  if (!previewByProduct.has(productKey)) {
+    previewByProduct.set(productKey, {
+      product_id: item.productId,
+      product_name: item.productName,
+      required_quantity: 0,
+      batches: productBatches.map((batch) => ({
+        batch_id: batch.id,
+        batch_code: batch.batch_code,
+        expires_at: batch.expires_at,
+        remaining_quantity: batch.remaining_quantity,
+        take_quantity: 0,
+      })),
+    });
+  }
+  previewByProduct.get(productKey).required_quantity += item.requiredQuantity;
+
+  for (const batch of productBatches) {
+    if (need <= 0) break;
+    const key = String(batch.id);
+    const available = remainingByBatch.has(key)
+      ? remainingByBatch.get(key)
+      : Number(batch.remaining_quantity);
+    const take = Math.min(need, available);
+    if (take <= 0) continue;
+
+    remainingByBatch.set(key, available - take);
+    need -= take;
+    takenByItemBatch.push({
+      order_item_id: item.orderItemId,
+      product_id: item.productId,
+      batch_id: batch.id,
+      batch_code: batch.batch_code,
+      expires_at: batch.expires_at,
+      quantity: take,
+      unit_actual_cost_vnd: Number(batch.unit_actual_cost_vnd),
+    });
+
+    const preview = previewByProduct.get(productKey).batches.find((b) => b.batch_id === batch.id);
+    if (preview) preview.take_quantity += take;
+  }
+
+  return need <= 0;
+}
+
 /**
  * Phân bổ FEFO thuần (không I/O) cho danh sách dòng hàng và các lô còn hạn.
  * Mỗi sản phẩm xuất hết lô hết hạn sớm trước; nếu thiếu ở bất kỳ sản phẩm nào trả `sufficient: false`.
@@ -102,49 +169,14 @@ export function planFefoAllocations(items, batches) {
   for (const item of requiredItems) {
     const productKey = String(item.productId);
     const productBatches = batchesByProduct.get(productKey) ?? [];
-    let need = item.requiredQuantity;
-
-    if (!previewByProduct.has(productKey)) {
-      previewByProduct.set(productKey, {
-        product_id: item.productId,
-        product_name: item.productName,
-        required_quantity: 0,
-        batches: productBatches.map((batch) => ({
-          batch_id: batch.id,
-          batch_code: batch.batch_code,
-          expires_at: batch.expires_at,
-          remaining_quantity: batch.remaining_quantity,
-          take_quantity: 0,
-        })),
-      });
-    }
-    previewByProduct.get(productKey).required_quantity += item.requiredQuantity;
-
-    for (const batch of productBatches) {
-      if (need <= 0) break;
-      const key = String(batch.id);
-      const available = remainingByBatch.has(key)
-        ? remainingByBatch.get(key)
-        : Number(batch.remaining_quantity);
-      const take = Math.min(need, available);
-      if (take <= 0) continue;
-
-      remainingByBatch.set(key, available - take);
-      need -= take;
-      takenByItemBatch.push({
-        order_item_id: item.orderItemId,
-        product_id: item.productId,
-        batch_id: batch.id,
-        batch_code: batch.batch_code,
-        expires_at: batch.expires_at,
-        quantity: take,
-        unit_actual_cost_vnd: Number(batch.unit_actual_cost_vnd),
-      });
-
-      const preview = previewByProduct.get(productKey).batches.find((b) => b.batch_id === batch.id);
-      if (preview) preview.take_quantity += take;
-    }
-    if (need > 0) sufficient = false;
+    const covered = consumeBatchesForItem(
+      item,
+      productBatches,
+      remainingByBatch,
+      takenByItemBatch,
+      previewByProduct,
+    );
+    if (!covered) sufficient = false;
   }
 
   const batchById = new Map(batches.map((batch) => [String(batch.id), batch]));
@@ -197,19 +229,10 @@ function resolveDeliveryScope(authUser) {
 
 /** Chuẩn hóa tham số sắp xếp `sort` của `GET /api/deliveries`. */
 function parseSort(sort) {
-  if (!sort) return { sortBy: "delivery_scheduled_at", sortDir: "ASC" };
-  if (typeof sort === "object" && sort.sortBy) return sort;
-  const text = String(sort).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    return DELIVERY_SORT_FIELDS.has(col) ? { sortBy: col, sortDir: "DESC" } : null;
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!DELIVERY_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
+  return parseSortWith(sort, DELIVERY_SORT_FIELDS, {
+    sortBy: "delivery_scheduled_at",
+    sortDir: "ASC",
+  });
 }
 
 /** Chuẩn hóa dòng danh sách giao hàng (giữ trường snapshot và thêm tên gọn cho SCR-08). */
@@ -220,6 +243,132 @@ function serializeDeliveryRow(row) {
     delivery_address: row.delivery_address_snapshot,
     total_amount_vnd: row.total_payable_vnd,
   };
+}
+
+/** Kiểm tra quyền lọc theo `query.branchId` trên danh sách giao hàng. */
+async function assertBranchFilterAllowed({ authUser, scope, branchId, logAuthDenied }) {
+  if (branchId == null) return;
+  const allowed =
+    scope.isGlobal ||
+    scope.branchOpsBranchIds.includes(String(branchId)) ||
+    (scope.hasShipper &&
+      (scope.shipperBranchIds == null || scope.shipperBranchIds.includes(String(branchId))));
+  if (!allowed) {
+    await logAuthDenied({
+      authUser,
+      branchId,
+      reason: "Xem danh sách giao hàng ngoài phạm vi chi nhánh",
+    });
+    throw new AppError("AUTH-002");
+  }
+}
+
+/** Kiểm tra điều kiện tiên quyết trước khi xuất kho FEFO. */
+function assertFefoPreconditions(order, payload) {
+  if (order.status !== "PREPARING") {
+    throw new AppError("BIZ-007", [{ field: "status", issue: "INVALID_STATUS" }]);
+  }
+  if (
+    payload.delivery_method === DELIVERY_METHODS.INTERNAL_BIKE &&
+    !String(order.delivery_address_snapshot ?? "").trim()
+  ) {
+    throw new AppError("VAL-001", [{ field: "delivery_address", issue: "REQUIRED" }]);
+  }
+}
+
+/** Ghi các dòng phân bổ OUTBOUND và trả danh sách đã chèn. */
+async function persistAllocations({ deliveryRepository, authUser, plan, client }) {
+  return deliveryRepository.insertBatchAllocationsMulti(
+    plan.allocations.map((alloc) => ({
+      orderItemId: alloc.order_item_id,
+      productionBatchId: alloc.batch_id,
+      allocatedByUserId: authUser.id,
+      allocationType: "OUTBOUND",
+      quantity: alloc.quantity,
+      unitActualCostVnd: alloc.unit_actual_cost_vnd,
+    })),
+    client,
+  );
+}
+
+/** Ghi nhật ký `INVENTORY_ALLOCATED` sau khi xuất FEFO. */
+async function recordAllocateAudit({
+  auditLogRepository,
+  authUser,
+  order,
+  payload,
+  insertedAllocations,
+  client,
+}) {
+  if (!auditLogRepository?.recordAuditLog) return;
+  await auditLogRepository.recordAuditLog(
+    {
+      actorUserId: authUser.id,
+      branchId: order.branch_id,
+      actionType: AUDIT_ACTIONS.INVENTORY_ALLOCATED,
+      entityType: "orders",
+      entityId: order.id,
+      afterValue: {
+        order_code: order.order_code,
+        delivery_method: payload.delivery_method,
+        allocations: insertedAllocations.map((a) => ({
+          batch_id: a.production_batch_id,
+          quantity: a.quantity,
+        })),
+      },
+      reason: "Xuất kho FEFO cho đơn giao hàng",
+    },
+    client,
+  );
+}
+
+/** Kiểm tra đơn `DELIVERY_FAILED` chưa hoàn tủ và trả danh sách `OUTBOUND`. */
+function assertRestockable(allocations) {
+  const outbounds = allocations.filter((a) => a.allocation_type === "OUTBOUND");
+  const restocks = allocations.filter((a) => a.allocation_type === "RETURN_RESTOCK");
+  if (outbounds.length === 0 || restocks.length > 0) {
+    throw new AppError("BIZ-007", [{ field: "allocations", issue: "ALREADY_RESTOCKED" }]);
+  }
+  return outbounds;
+}
+
+/** Đảm bảo mọi lô hoàn tủ chưa quá hạn (quá hạn phải xử lý ở UC-07). */
+function assertBatchesNotExpired(lockedBatches) {
+  const now = Date.now();
+  const expired = lockedBatches.find((batch) => new Date(batch.expires_at).getTime() <= now);
+  if (expired) {
+    throw new AppError("BIZ-007", [
+      {
+        field: "production_batch_id",
+        issue: "BATCH_EXPIRED_USE_UC07",
+        batch_code: expired.batch_code,
+        message:
+          "Lô cần hoàn đã quá hạn; vui lòng không nhập lại tủ và chuyển xử lý hao hụt ở UC-07.",
+      },
+    ]);
+  }
+}
+
+/** Gom số lượng hoàn theo từng lô và dựng dòng phân bổ `RETURN_RESTOCK`. */
+function buildRestockRows(outbounds, authUser) {
+  const updatesByBatch = new Map();
+  for (const alloc of outbounds) {
+    const batchId = Number(alloc.production_batch_id);
+    updatesByBatch.set(batchId, (updatesByBatch.get(batchId) ?? 0) + Number(alloc.quantity));
+  }
+  const updates = [...updatesByBatch.entries()].map(([batchId, quantity]) => ({
+    batchId,
+    quantity,
+  }));
+  const restockRows = outbounds.map((alloc) => ({
+    orderItemId: alloc.order_item_id,
+    productionBatchId: alloc.production_batch_id,
+    allocatedByUserId: authUser.id,
+    allocationType: "RETURN_RESTOCK",
+    quantity: Number(alloc.quantity),
+    unitActualCostVnd: Number(alloc.unit_actual_cost_vnd),
+  }));
+  return { updates, restockRows };
 }
 
 /**
@@ -337,22 +486,12 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
         throw err;
       }
 
-      if (query.branchId != null) {
-        const allowed =
-          scope.isGlobal ||
-          scope.branchOpsBranchIds.includes(String(query.branchId)) ||
-          (scope.hasShipper &&
-            (scope.shipperBranchIds == null ||
-              scope.shipperBranchIds.includes(String(query.branchId))));
-        if (!allowed) {
-          await logAuthDenied({
-            authUser,
-            branchId: query.branchId,
-            reason: "Xem danh sách giao hàng ngoài phạm vi chi nhánh",
-          });
-          throw new AppError("AUTH-002");
-        }
-      }
+      await assertBranchFilterAllowed({
+        authUser,
+        scope,
+        branchId: query.branchId,
+        logAuthDenied,
+      });
 
       const { from, to } = normalizeDateRange(query.from, query.to);
       const sort = parseSort(query.sort);
@@ -380,9 +519,10 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
         limit,
       });
 
-      const shouldMask = shouldMaskCustomerPii(authUser);
       return {
-        data: rows.map((row) => serializeDeliveryRow(maskDeliveryRow(row, shouldMask))),
+        data: rows.map((row) =>
+          serializeDeliveryRow(maskDeliveryRow(row, shouldMaskCustomerPii(authUser, row.branch_id))),
+        ),
         meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
       };
     },
@@ -473,15 +613,7 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
           },
         );
 
-        if (order.status !== "PREPARING") {
-          throw new AppError("BIZ-007", [{ field: "status", issue: "INVALID_STATUS" }]);
-        }
-        if (
-          payload.delivery_method === DELIVERY_METHODS.INTERNAL_BIKE &&
-          !String(order.delivery_address_snapshot ?? "").trim()
-        ) {
-          throw new AppError("VAL-001", [{ field: "delivery_address", issue: "REQUIRED" }]);
-        }
+        assertFefoPreconditions(order, payload);
 
         const shipper = await resolveShipperAssignment({
           authUser,
@@ -514,17 +646,12 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
           throw new AppError("BIZ-005");
         }
 
-        const insertedAllocations = await deliveryRepository.insertBatchAllocationsMulti(
-          plan.allocations.map((alloc) => ({
-            orderItemId: alloc.order_item_id,
-            productionBatchId: alloc.batch_id,
-            allocatedByUserId: authUser.id,
-            allocationType: "OUTBOUND",
-            quantity: alloc.quantity,
-            unitActualCostVnd: alloc.unit_actual_cost_vnd,
-          })),
+        const insertedAllocations = await persistAllocations({
+          deliveryRepository,
+          authUser,
+          plan,
           client,
-        );
+        });
 
         const updated = await deliveryRepository.updateOrderRow(
           order.id,
@@ -548,27 +675,14 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
           client,
         );
 
-        if (auditLogRepository?.recordAuditLog) {
-          await auditLogRepository.recordAuditLog(
-            {
-              actorUserId: authUser.id,
-              branchId: order.branch_id,
-              actionType: AUDIT_ACTIONS.INVENTORY_ALLOCATED,
-              entityType: "orders",
-              entityId: order.id,
-              afterValue: {
-                order_code: order.order_code,
-                delivery_method: payload.delivery_method,
-                allocations: insertedAllocations.map((a) => ({
-                  batch_id: a.production_batch_id,
-                  quantity: a.quantity,
-                })),
-              },
-              reason: "Xuất kho FEFO cho đơn giao hàng",
-            },
-            client,
-          );
-        }
+        await recordAllocateAudit({
+          auditLogRepository,
+          authUser,
+          order,
+          payload,
+          insertedAllocations,
+          client,
+        });
 
         return {
           id: updated.id,
@@ -687,11 +801,7 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
         }
 
         const allocations = await deliveryRepository.listAllocationsByOrderId(order.id, client);
-        const outbounds = allocations.filter((a) => a.allocation_type === "OUTBOUND");
-        const restocks = allocations.filter((a) => a.allocation_type === "RETURN_RESTOCK");
-        if (outbounds.length === 0 || restocks.length > 0) {
-          throw new AppError("BIZ-007", [{ field: "allocations", issue: "ALREADY_RESTOCKED" }]);
-        }
+        const outbounds = assertRestockable(allocations);
 
         const batchIds = [...new Set(outbounds.map((a) => Number(a.production_batch_id)))];
         const lockedBatches = await deliveryRepository.lockBatchesByIdsForUpdate(batchIds, client);
@@ -700,45 +810,15 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
             { field: "production_batch_id", issue: "BATCH_NOT_FOUND" },
           ]);
         }
-        const now = Date.now();
-        const expired = lockedBatches.find(
-          (batch) => new Date(batch.expires_at).getTime() <= now,
-        );
-        if (expired) {
-          throw new AppError("BIZ-007", [
-            {
-              field: "production_batch_id",
-              issue: "BATCH_EXPIRED_USE_UC07",
-              batch_code: expired.batch_code,
-              message:
-                "Lô cần hoàn đã quá hạn; vui lòng không nhập lại tủ và chuyển xử lý hao hụt ở UC-07.",
-            },
-          ]);
-        }
+        assertBatchesNotExpired(lockedBatches);
 
-        const updatesByBatch = new Map();
-        for (const alloc of outbounds) {
-          const batchId = Number(alloc.production_batch_id);
-          updatesByBatch.set(batchId, (updatesByBatch.get(batchId) ?? 0) + Number(alloc.quantity));
-        }
-        const updates = [...updatesByBatch.entries()].map(([batchId, quantity]) => ({
-          batchId,
-          quantity,
-        }));
+        const { updates, restockRows } = buildRestockRows(outbounds, authUser);
 
         const updatedCount = await deliveryRepository.incrementBatchQuantities(updates, client);
         if (updatedCount !== updates.length) {
           throw new AppError("BIZ-007", [{ field: "allocations", issue: "RESTOCK_CONFLICT" }]);
         }
 
-        const restockRows = outbounds.map((alloc) => ({
-          orderItemId: alloc.order_item_id,
-          productionBatchId: alloc.production_batch_id,
-          allocatedByUserId: authUser.id,
-          allocationType: "RETURN_RESTOCK",
-          quantity: Number(alloc.quantity),
-          unitActualCostVnd: Number(alloc.unit_actual_cost_vnd),
-        }));
         await deliveryRepository.insertBatchAllocationsMulti(restockRows, client);
 
         const restockedQuantity = restockRows.reduce((sum, r) => sum + r.quantity, 0);

@@ -9,6 +9,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ROLES } from "../config/roles.js";
+import { parseSort as parseSortWith } from "../lib/query-helpers.js";
 import { validateBody, validateParams, validateQuery } from "../middlewares/validate.js";
 
 const PRODUCT_OPTION_ROLES = [
@@ -44,19 +45,7 @@ const ALLOWED_RETURN_FIELDS = new Set([
 ]);
 
 function parseSort(raw) {
-  if (!raw) return { sortBy: "created_at", sortDir: "DESC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
+  return parseSortWith(raw, ALLOWED_SORT_FIELDS, { sortBy: "created_at", sortDir: "DESC" });
 }
 
 const idParamSchema = z.object({

@@ -6,6 +6,7 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { createRequirePool } from "../lib/query-helpers.js";
 
 const SORT_COLUMN_MAP = Object.freeze({
   recorded_at: "il.recorded_at",
@@ -17,18 +18,6 @@ const EMPTY_SUMMARY = Object.freeze({
   total_quantity: 0,
   total_loss_value_vnd: 0,
 });
-
-function createRequirePool(resolvePool) {
-  return () => {
-    const pool = resolvePool();
-    if (!pool) {
-      const err = new Error("Cơ sở dữ liệu chưa được cấu hình (DATABASE_URL).");
-      err.code = "ECONNREFUSED";
-      throw err;
-    }
-    return pool;
-  };
-}
 
 function buildListWhere({
   branchIds = null,
@@ -91,6 +80,30 @@ const SELECT_LOSS_COLUMNS = `
   il.recorded_at,
   il.created_at
 `;
+
+function buildLossCountAndListSql({ whereSql, sortCol, dir, paramCount }) {
+  const countSql = `
+    SELECT COUNT(*)::int AS total,
+           COALESCE(SUM(il.quantity), 0)::int AS total_quantity,
+           COALESCE(SUM(il.total_loss_value_vnd), 0)::int AS total_loss_value_vnd
+    FROM inventory_losses il
+    JOIN production_batches pb ON pb.id = il.production_batch_id
+    ${whereSql}
+  `;
+  const listSql = `
+    SELECT ${SELECT_LOSS_COLUMNS}
+    FROM inventory_losses il
+    JOIN production_batches pb ON pb.id = il.production_batch_id
+    JOIN branches b ON b.id = il.branch_id
+    JOIN products p ON p.id = il.product_id
+    JOIN users u ON u.id = il.recorded_by_user_id
+    ${whereSql}
+    ORDER BY ${sortCol} ${dir}, il.id DESC
+    LIMIT $${paramCount + 1}
+    OFFSET $${paramCount + 2}
+  `;
+  return { countSql, listSql };
+}
 
 /**
  * Tạo repository hao hụt.
@@ -156,28 +169,13 @@ export function createLossRepository(deps = {}) {
       const sortCol = SORT_COLUMN_MAP[sortBy] ?? "il.recorded_at";
       const dir = sortDir === "ASC" ? "ASC" : "DESC";
       const offset = (page - 1) * limit;
-
-      const countSql = `
-        SELECT COUNT(*)::int AS total,
-               COALESCE(SUM(il.quantity), 0)::int AS total_quantity,
-               COALESCE(SUM(il.total_loss_value_vnd), 0)::int AS total_loss_value_vnd
-        FROM inventory_losses il
-        JOIN production_batches pb ON pb.id = il.production_batch_id
-        ${whereSql}
-      `;
+      const { countSql, listSql } = buildLossCountAndListSql({
+        whereSql,
+        sortCol,
+        dir,
+        paramCount: base.params.length,
+      });
       const listParams = [...base.params, limit, offset];
-      const listSql = `
-        SELECT ${SELECT_LOSS_COLUMNS}
-        FROM inventory_losses il
-        JOIN production_batches pb ON pb.id = il.production_batch_id
-        JOIN branches b ON b.id = il.branch_id
-        JOIN products p ON p.id = il.product_id
-        JOIN users u ON u.id = il.recorded_by_user_id
-        ${whereSql}
-        ORDER BY ${sortCol} ${dir}, il.id DESC
-        LIMIT $${base.params.length + 1}
-        OFFSET $${base.params.length + 2}
-      `;
 
       const [countRes, listRes] = await Promise.all([
         pool.query(countSql, base.params),

@@ -1,7 +1,8 @@
 "use client";
 
 import type { InventorySummary } from "@/api/inventory";
-import { formatQuantity } from "./inventory-utils";
+import { KpiCard } from "@/components/features/inventory/KpiCard";
+import { formatQuantity } from "@/components/features/inventory/inventory-utils";
 
 export interface InventorySummaryCardsProps {
   summary: InventorySummary;
@@ -9,12 +10,11 @@ export interface InventorySummaryCardsProps {
   isSaleOnly?: boolean;
 }
 
-interface KpiCard {
+interface KpiConfig {
   testId: string;
   title: string;
   value: number;
   accent: string;
-  hint?: string;
 }
 
 /**
@@ -27,7 +27,7 @@ export function InventorySummaryCards({
   summary,
   isSaleOnly = false,
 }: InventorySummaryCardsProps) {
-  const cards: KpiCard[] = [
+  const cards: KpiConfig[] = [
     {
       testId: "kpi-available",
       title: "Tồn khả dụng để bán",
@@ -51,46 +51,16 @@ export function InventorySummaryCards({
   return (
     <section aria-label="Tóm tắt tồn kho tủ lạnh" className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-3">
-        {cards.map((card) => {
-          const isHighlighted = isSaleOnly && card.testId === "kpi-available";
-          return (
-            <div
-              key={card.testId}
-              data-testid={card.testId}
-              className="ncg-card flex flex-col"
-              style={{
-                padding: "var(--space-xl)",
-                gap: "var(--space-sm)",
-                border: isHighlighted
-                  ? "2px solid var(--color-primary)"
-                  : "1px solid var(--color-border)",
-                borderRadius: "var(--radius-card)",
-                backgroundColor: "var(--color-bg)",
-              }}
-            >
-              <p
-                className="font-semibold uppercase tracking-wide"
-                style={{
-                  color: "var(--color-text-muted)",
-                  fontSize: "var(--text-caption)",
-                }}
-              >
-                {card.title}
-              </p>
-              <p
-                className="ncg-num font-semibold"
-                data-testid={`${card.testId}-value`}
-                style={{
-                  color: card.accent,
-                  fontSize: "var(--text-heading-page)",
-                  lineHeight: 1.2,
-                }}
-              >
-                {formatQuantity(card.value)}
-              </p>
-            </div>
-          );
-        })}
+        {cards.map((card) => (
+          <KpiCard
+            key={card.testId}
+            testId={card.testId}
+            title={card.title}
+            valueLabel={formatQuantity(card.value)}
+            accent={card.accent}
+            highlighted={isSaleOnly && card.testId === "kpi-available"}
+          />
+        ))}
       </div>
       <p
         style={{

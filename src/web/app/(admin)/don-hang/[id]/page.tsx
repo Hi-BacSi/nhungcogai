@@ -168,7 +168,7 @@ export default function OrderDetailPage() {
           <div className="flex flex-col" style={{ gap: "var(--space-xl)" }}>
             <OrderInfoSection data={data} />
             <OrderPrepSection data={data} me={me} onChanged={refetch} />
-            <OrderAllocationHistory allocations={data.allocations} />
+            <OrderAllocationHistory allocations={data.allocations} status={data.status} />
           </div>
         )}
       </StateView>

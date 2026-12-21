@@ -3,22 +3,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getMe, type MeResponse } from "@/api/auth";
-import { ApiError } from "@/api/client";
 import {
+  approveOperatingExpense,
+  createOperatingExpense,
   fetchOperatingExpenses,
+  rejectOperatingExpense,
+  type CreateOperatingExpensePayload,
   type OperatingExpenseCategory,
   type OperatingExpenseItem,
   type OperatingExpenseListParams,
   type OperatingExpenseStatus,
   type OperatingExpenseSummary,
 } from "@/api/operating-expenses";
-import { getMonthBoundsVn } from "@/components/features/operating-expenses/operating-expense-utils";
 import type { PaginationMeta } from "@/components/ui/Pagination";
+import { toUiErrorState, type UiActionError } from "@/lib/api-error";
+import { getMonthBoundsVn } from "@/lib/date-vn";
 
-export interface UiErrorState {
-  code?: string | null;
-  message: string;
-}
+export type UiErrorState = UiActionError;
 
 export type OperatingExpenseFilterParams = {
   branch_id: string;
@@ -37,18 +38,10 @@ const DEFAULT_SUMMARY: OperatingExpenseSummary = {
   missing_electricity_or_fuel_in_month: false,
 };
 
-function toUiError(err: unknown): UiErrorState {
-  if (err instanceof ApiError) return { code: err.code, message: err.message };
-  return {
-    code: "APP-000",
-    message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
-  };
-}
-
 export function useOperatingExpenses(
   initialParams: Partial<OperatingExpenseFilterParams> = {},
 ) {
-  const monthBounds = useMemo(() => getMonthBoundsVn(), []);
+  const [monthBounds] = useState(() => getMonthBoundsVn());
   const [params, setParamsState] = useState<OperatingExpenseFilterParams>({
     branch_id: initialParams.branch_id ?? "",
     status: initialParams.status ?? "",
@@ -94,7 +87,7 @@ export function useOperatingExpenses(
       setMe(meRes);
     } catch (err) {
       if (!mountedRef.current) return;
-      setInitError(toUiError(err));
+      setInitError(toUiErrorState(err));
     }
   }, []);
 
@@ -145,7 +138,7 @@ export function useOperatingExpenses(
       setSummary(res.summary);
     } catch (err) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setError(toUiError(err));
+      setError(toUiErrorState(err));
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) setLoading(false);
     }
@@ -167,6 +160,33 @@ export function useOperatingExpenses(
     void refetch();
   }, [refetch]);
 
+  const createExpense = useCallback(
+    async (payload: CreateOperatingExpensePayload): Promise<OperatingExpenseItem> => {
+      const created = await createOperatingExpense(payload);
+      await refetch();
+      return created;
+    },
+    [refetch],
+  );
+
+  const approveExpense = useCallback(
+    async (expenseId: number | string): Promise<OperatingExpenseItem> => {
+      const updated = await approveOperatingExpense(expenseId);
+      await refetch();
+      return updated;
+    },
+    [refetch],
+  );
+
+  const rejectExpense = useCallback(
+    async (expenseId: number | string, reason: string): Promise<OperatingExpenseItem> => {
+      const updated = await rejectOperatingExpense(expenseId, reason);
+      await refetch();
+      return updated;
+    },
+    [refetch],
+  );
+
   return {
     me,
     roleCodes,
@@ -185,6 +205,9 @@ export function useOperatingExpenses(
     params,
     setParams,
     refetch,
+    createExpense,
+    approveExpense,
+    rejectExpense,
     reloadMe: loadMe,
   };
 }

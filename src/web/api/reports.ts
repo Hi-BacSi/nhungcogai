@@ -4,7 +4,7 @@
  * Mọi request đi qua `apiRequest`/`apiDownloadBlob` thuộc `api/client.ts`.
  */
 
-import { apiDownloadBlob, apiRequest } from "@/api/client";
+import { ApiError, apiDownloadBlob, apiRequest } from "@/api/client";
 
 export type PnlExportFormat = "csv" | "pdf";
 
@@ -66,7 +66,7 @@ export function getPnlReport(params: PnlPeriodQuery = {}): Promise<PnlReportResp
 
 /**
  * Xuất báo cáo CSV/PDF rồi kích hoạt tải tệp trên trình duyệt.
- * Lỗi từ API được ném dưới dạng `ApiError` để UI xử lý `E6` mà không đụng số liệu đang xem.
+ * Lỗi từ API hoặc tệp rỗng 0 byte đều ném `ApiError` để UI xử lý `E6` mà không đụng số liệu đang xem.
  */
 export async function exportPnlReport(
   params: PnlPeriodQuery & { format: PnlExportFormat },
@@ -75,6 +75,17 @@ export async function exportPnlReport(
     `/reports/pnl/exports${buildPnlSearch(params)}`,
     { method: "GET" },
   );
+
+  if (!blob || blob.size === 0) {
+    throw new ApiError(
+      {
+        code: "APP-000",
+        message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+        details: [],
+      },
+      500,
+    );
+  }
 
   const objectUrl = URL.createObjectURL(blob);
   try {

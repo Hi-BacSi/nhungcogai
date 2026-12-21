@@ -13,56 +13,19 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ROLES } from "../config/roles.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { parseSort as parseSortWith } from "../lib/query-helpers.js";
 import { validateBody, validateParams, validateQuery } from "../middlewares/validate.js";
+import { OPERATING_EXPENSE_ALLOWED_FIELDS } from "../services/operating-expense.service.js";
 
 const EXPENSE_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 const EXPENSE_CREATE_ROLES = [ROLES.ADMIN, ROLES.BRANCH_OPS];
 const EXPENSE_REVIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT];
 
 const EXPENSE_SORT_FIELDS = new Set(["expense_date", "amount_vnd"]);
-const EXPENSE_ALLOWED_FIELDS = new Set([
-  "id",
-  "branch_id",
-  "branch_code",
-  "branch_name",
-  "created_by_user_id",
-  "created_by_name",
-  "reviewed_by_user_id",
-  "reviewed_by_name",
-  "category",
-  "expense_date",
-  "amount_vnd",
-  "funding_source",
-  "payment_channel",
-  "status",
-  "note",
-  "rejection_reason",
-  "reviewed_at",
-  "created_at",
-  "updated_at",
-]);
-
-function isValidCalendarYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  return new Date(ms).toISOString().slice(0, 10) === value;
-}
 
 function parseSort(raw) {
-  if (!raw) return { sortBy: "expense_date", sortDir: "DESC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!EXPENSE_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!EXPENSE_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
+  return parseSortWith(raw, EXPENSE_SORT_FIELDS, { sortBy: "expense_date", sortDir: "DESC" });
 }
 
 const listExpensesQuerySchema = z
@@ -100,7 +63,7 @@ const listExpensesQuerySchema = z
           .filter(Boolean),
       )
       .refine(
-        (list) => list.length > 0 && list.every((item) => EXPENSE_ALLOWED_FIELDS.has(item)),
+        (list) => list.length > 0 && list.every((item) => OPERATING_EXPENSE_ALLOWED_FIELDS.has(item)),
         "Danh sách trường trả về không hợp lệ.",
       )
       .optional(),

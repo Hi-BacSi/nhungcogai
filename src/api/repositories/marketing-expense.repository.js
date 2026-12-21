@@ -6,6 +6,7 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { createRequirePool } from "../lib/query-helpers.js";
 
 const MARKETING_SORT_COLUMN_MAP = Object.freeze({
   expense_date: "me.expense_date",
@@ -14,15 +15,90 @@ const MARKETING_SORT_COLUMN_MAP = Object.freeze({
 
 const BRANCH_ORDER_SQL = "CASE b.code WHEN 'SG' THEN 1 WHEN 'BL' THEN 2 ELSE 3 END";
 
-function createRequirePool(resolvePool) {
-  return () => {
-    const pool = resolvePool();
-    if (!pool) {
-      const err = new Error("Cơ sở dữ liệu chưa được cấu hình (DATABASE_URL).");
-      err.code = "ECONNREFUSED";
-      throw err;
-    }
-    return pool;
+function buildMarketingListQueries({ base, branchId, sortBy, sortDir, limit, offset }) {
+  const whereSql = `WHERE ${base.conditions.join(" AND ")}`;
+  const sortCol = MARKETING_SORT_COLUMN_MAP[sortBy] ?? "me.expense_date";
+  const dir = sortDir === "ASC" ? "ASC" : "DESC";
+  const countSql = `
+    SELECT COUNT(*)::int AS total,
+           COALESCE(SUM(me.total_amount_vnd), 0)::bigint AS total_amount_vnd
+    FROM marketing_expenses me
+    ${whereSql}
+  `;
+  const listParams = [...base.params, limit, offset];
+  const listSql = `
+    SELECT me.id,
+           me.created_by_user_id,
+           cu.full_name AS created_by_name,
+           me.category,
+           me.expense_date::text AS expense_date,
+           me.total_amount_vnd,
+           me.funding_source,
+           me.payment_channel,
+           me.note,
+           me.created_at,
+           me.updated_at,
+           COALESCE(
+             (
+               SELECT json_agg(
+                 json_build_object(
+                   'id', mea.id,
+                   'marketing_expense_id', mea.marketing_expense_id,
+                   'branch_id', mea.branch_id,
+                   'branch_code', b.code,
+                   'branch_name', b.name,
+                   'allocated_amount_vnd', mea.allocated_amount_vnd
+                 )
+                 ORDER BY ${BRANCH_ORDER_SQL}, mea.branch_id ASC
+               )
+               FROM marketing_expense_allocations mea
+               JOIN branches b ON b.id = mea.branch_id
+               WHERE mea.marketing_expense_id = me.id
+                 AND mea.deleted_at IS NULL
+             ),
+             '[]'::json
+           ) AS allocations
+    FROM marketing_expenses me
+    JOIN users cu ON cu.id = me.created_by_user_id
+    ${whereSql}
+    ORDER BY ${sortCol} ${dir}, me.id DESC
+    LIMIT $${base.params.length + 1}
+    OFFSET $${base.params.length + 2}
+  `;
+  const byBranchParams = [...base.params];
+  const byBranchConditions = ["mea.deleted_at IS NULL", ...base.conditions];
+  if (branchId != null) {
+    byBranchParams.push(Number(branchId));
+    byBranchConditions.push(`mea.branch_id = $${byBranchParams.length}`);
+  }
+  const byBranchSql = `
+    SELECT b.id AS branch_id,
+           b.code AS branch_code,
+           COALESCE(SUM(mea.allocated_amount_vnd), 0)::bigint AS allocated_vnd
+    FROM marketing_expense_allocations mea
+    JOIN marketing_expenses me ON me.id = mea.marketing_expense_id
+    JOIN branches b ON b.id = mea.branch_id
+    WHERE ${byBranchConditions.join(" AND ")}
+    GROUP BY b.id, b.code
+    ORDER BY ${BRANCH_ORDER_SQL}, b.id ASC
+  `;
+  return { countSql, listSql, listParams, byBranchSql, byBranchParams };
+}
+
+function mapMarketingExpenseRow(row) {
+  return {
+    ...row,
+    id: Number(row.id),
+    created_by_user_id: Number(row.created_by_user_id),
+    total_amount_vnd: Number(row.total_amount_vnd),
+    allocations: (Array.isArray(row.allocations) ? row.allocations : []).map((item) => ({
+      id: Number(item.id),
+      marketing_expense_id: Number(item.marketing_expense_id),
+      branch_id: Number(item.branch_id),
+      branch_code: item.branch_code,
+      branch_name: item.branch_name,
+      allocated_amount_vnd: Number(item.allocated_amount_vnd),
+    })),
   };
 }
 
@@ -181,77 +257,15 @@ export function createMarketingExpenseRepository(deps = {}) {
     }) {
       const pool = requirePool();
       const base = buildListWhere({ branchId, category, fromYmd, toYmd });
-      const whereSql = `WHERE ${base.conditions.join(" AND ")}`;
-      const sortCol = MARKETING_SORT_COLUMN_MAP[sortBy] ?? "me.expense_date";
-      const dir = sortDir === "ASC" ? "ASC" : "DESC";
-      const offset = (page - 1) * limit;
-
-      const countSql = `
-        SELECT COUNT(*)::int AS total,
-               COALESCE(SUM(me.total_amount_vnd), 0)::bigint AS total_amount_vnd
-        FROM marketing_expenses me
-        ${whereSql}
-      `;
-
-      const listParams = [...base.params, limit, offset];
-      const listSql = `
-        SELECT me.id,
-               me.created_by_user_id,
-               cu.full_name AS created_by_name,
-               me.category,
-               me.expense_date::text AS expense_date,
-               me.total_amount_vnd,
-               me.funding_source,
-               me.payment_channel,
-               me.note,
-               me.created_at,
-               me.updated_at,
-               COALESCE(
-                 (
-                   SELECT json_agg(
-                     json_build_object(
-                       'id', mea.id,
-                       'marketing_expense_id', mea.marketing_expense_id,
-                       'branch_id', mea.branch_id,
-                       'branch_code', b.code,
-                       'branch_name', b.name,
-                       'allocated_amount_vnd', mea.allocated_amount_vnd
-                     )
-                     ORDER BY ${BRANCH_ORDER_SQL}, mea.branch_id ASC
-                   )
-                   FROM marketing_expense_allocations mea
-                   JOIN branches b ON b.id = mea.branch_id
-                   WHERE mea.marketing_expense_id = me.id
-                     AND mea.deleted_at IS NULL
-                 ),
-                 '[]'::json
-               ) AS allocations
-        FROM marketing_expenses me
-        JOIN users cu ON cu.id = me.created_by_user_id
-        ${whereSql}
-        ORDER BY ${sortCol} ${dir}, me.id DESC
-        LIMIT $${base.params.length + 1}
-        OFFSET $${base.params.length + 2}
-      `;
-
-      const byBranchParams = [...base.params];
-      const byBranchConditions = ["mea.deleted_at IS NULL", ...base.conditions];
-      if (branchId != null) {
-        byBranchParams.push(Number(branchId));
-        byBranchConditions.push(`mea.branch_id = $${byBranchParams.length}`);
-      }
-
-      const byBranchSql = `
-        SELECT b.id AS branch_id,
-               b.code AS branch_code,
-               COALESCE(SUM(mea.allocated_amount_vnd), 0)::bigint AS allocated_vnd
-        FROM marketing_expense_allocations mea
-        JOIN marketing_expenses me ON me.id = mea.marketing_expense_id
-        JOIN branches b ON b.id = mea.branch_id
-        WHERE ${byBranchConditions.join(" AND ")}
-        GROUP BY b.id, b.code
-        ORDER BY ${BRANCH_ORDER_SQL}, b.id ASC
-      `;
+      const { countSql, listSql, listParams, byBranchSql, byBranchParams } =
+        buildMarketingListQueries({
+          base,
+          branchId,
+          sortBy,
+          sortDir,
+          limit,
+          offset: (page - 1) * limit,
+        });
 
       const [countRes, listRes, byBranchRes] = await Promise.all([
         pool.query(countSql, base.params),
@@ -270,23 +284,8 @@ export function createMarketingExpenseRepository(deps = {}) {
           ? byBranch.reduce((acc, row) => acc + row.allocated_vnd, 0)
           : Number(summaryRow.total_amount_vnd ?? 0);
 
-      const data = listRes.rows.map((row) => ({
-        ...row,
-        id: Number(row.id),
-        created_by_user_id: Number(row.created_by_user_id),
-        total_amount_vnd: Number(row.total_amount_vnd),
-        allocations: (Array.isArray(row.allocations) ? row.allocations : []).map((item) => ({
-          id: Number(item.id),
-          marketing_expense_id: Number(item.marketing_expense_id),
-          branch_id: Number(item.branch_id),
-          branch_code: item.branch_code,
-          branch_name: item.branch_name,
-          allocated_amount_vnd: Number(item.allocated_amount_vnd),
-        })),
-      }));
-
       return {
-        data,
+        data: listRes.rows.map(mapMarketingExpenseRow),
         total: Number(summaryRow.total ?? 0),
         summary: {
           total_amount_vnd: totalAmountVnd,

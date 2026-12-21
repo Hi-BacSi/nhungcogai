@@ -7,12 +7,9 @@ export const LOSS_REASON_OPTIONS: Array<{ value: LossReasonCode; label: string }
   { value: "DAMAGED_STORAGE_TRANSIT", label: "Hỏng / vỡ trong quá trình bảo quản & vận chuyển" },
 ];
 
-export const LOSS_REASON_LABEL: Record<LossReasonCode, string> = {
-  EXPIRED_DISPOSAL: "Hết hạn quá 9 ngày phải bỏ",
-  CUSTOMER_SAMPLE: "Tặng khách dùng thử",
-  INTERNAL_CONSUMPTION: "Người nhà / Chủ shop lấy ăn",
-  DAMAGED_STORAGE_TRANSIT: "Hỏng / vỡ khi bảo quản & vận chuyển",
-};
+export const LOSS_REASON_LABEL: Record<LossReasonCode, string> = Object.fromEntries(
+  LOSS_REASON_OPTIONS.map((item) => [item.value, item.label]),
+) as Record<LossReasonCode, string>;
 
 export function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString("vi-VN")} đ`;

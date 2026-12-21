@@ -772,5 +772,14 @@ describe("Checklist UC-14 · Nghiệp vụ Soạn, FEFO, Giao hàng & Hoàn tủ
       expect(shouldMaskCustomerPii(ADMIN)).toBe(false);
       expect(shouldMaskCustomerPii(SHIPPER_SG)).toBe(false);
     });
+
+    it("TD-018: xét theo branch_id dòng khi kiêm nhiệm chéo chi nhánh (BRANCH_OPS SG + SALE_CSKH BL)", () => {
+      const multiCrossBranch = makeAuthUser(20, "Bếp SG kiêm Sale BL", [
+        { role_code: ROLES.BRANCH_OPS, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 },
+        { role_code: ROLES.SALE_CSKH, scope_type: SCOPE_TYPES.BRANCH, branch_id: 2 },
+      ]);
+      expect(shouldMaskCustomerPii(multiCrossBranch, 1)).toBe(true);
+      expect(shouldMaskCustomerPii(multiCrossBranch, 2)).toBe(false);
+    });
   });
 });

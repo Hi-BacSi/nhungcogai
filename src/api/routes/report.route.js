@@ -10,14 +10,8 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { validateQuery } from "../middlewares/validate.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
 import { PNL_READ_ROLES } from "../services/report.service.js";
-
-function isValidCalendarYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  return new Date(ms).toISOString().slice(0, 10) === value;
-}
 
 const fromSchema = z
   .string()

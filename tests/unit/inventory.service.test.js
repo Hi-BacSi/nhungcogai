@@ -24,6 +24,15 @@ const ADMIN = makeAuthUser(1, ROLES.ADMIN);
 const ACCOUNTANT = makeAuthUser(5, ROLES.ACCOUNTANT);
 const BRANCH_OPS_SG = makeAuthUser(3, ROLES.BRANCH_OPS, SCOPE_TYPES.BRANCH, 1);
 const SALE_SG = makeAuthUser(2, ROLES.SALE_CSKH, SCOPE_TYPES.BRANCH, 1);
+const MULTI_ROLE_SG_BL = {
+  id: 20,
+  username: "multi.sg.bl@local",
+  full_name: "Bếp SG kiêm Sale Bảo Lộc",
+  assignments: [
+    { role_code: ROLES.BRANCH_OPS, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 },
+    { role_code: ROLES.SALE_CSKH, scope_type: SCOPE_TYPES.BRANCH, branch_id: 2 },
+  ],
+};
 
 const DAY_MS = 86400000;
 
@@ -388,6 +397,43 @@ describe("Checklist UC-06 · Nghiệp vụ tồn kho FEFO (Unit)", () => {
       expect(res.data[0].ingredient_cost_vnd).toBe(250000);
       expect(res.data[0].unit_actual_cost_vnd).toBe(3906);
     }
+  });
+
+  it("TD-018: tài khoản kiêm BRANCH_OPS SG + SALE_CSKH BL chỉ thấy giá vốn dòng SG, ẩn giá vốn dòng BL", async () => {
+    const rows = [
+      ...buildSeedLikeRows(),
+      {
+        id: 201,
+        branch_id: 2,
+        branch_code: "BL",
+        branch_name: "Bảo Lộc",
+        product_id: 1,
+        product_name: "Sữa chua nếp cẩm",
+        shelf_life_days: 9,
+        expiring_soon_days: 2,
+        funding_source: "BRANCH_FUND",
+        purchase_note: null,
+        batch_code: "BL-20261218-01",
+        cooked_date: "2026-12-18",
+        expires_at: isoFromNow(8),
+        initial_quantity: 40,
+        remaining_quantity: 30,
+        ingredient_cost_vnd: 180000,
+        unit_actual_cost_vnd: 4500,
+      },
+    ];
+    const { service } = buildService(rows);
+    const res = await service.listInventoryBatches({ authUser: MULTI_ROLE_SG_BL, query: {} });
+    const sgRow = res.data.find((row) => Number(row.branch_id) === 1);
+    const blRow = res.data.find((row) => Number(row.branch_id) === 2);
+
+    expect(sgRow).toBeTruthy();
+    expect(sgRow.ingredient_cost_vnd).toBe(250000);
+    expect(sgRow.unit_actual_cost_vnd).toBe(3906);
+
+    expect(blRow).toBeTruthy();
+    expect(blRow).not.toHaveProperty("ingredient_cost_vnd");
+    expect(blRow).not.toHaveProperty("unit_actual_cost_vnd");
   });
 
   it("TC-29: chặn chéo chi nhánh BRANCH_OPS/SALE_CSKH truyền branch_id=2 → AUTH-002", async () => {

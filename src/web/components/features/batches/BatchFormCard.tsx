@@ -11,15 +11,16 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { MoneyText } from "@/components/ui/MoneyText";
 import {
   addDaysToYmd,
-  computeUnitActualCost,
-  DEFAULT_REF_COST_VND,
   formatTodayVnYmd,
   formatYmdVn,
+} from "@/lib/date-vn";
+import { mapApiError, type UiActionError } from "@/lib/api-error";
+import {
+  computeUnitActualCost,
+  DEFAULT_REF_COST_VND,
   isAbnormalUnitCost,
-  mapBatchApiError,
-  type UiActionError,
-} from "./batch-utils";
-import { BatchFormFields } from "./BatchFormFields";
+} from "@/components/features/batches/batch-utils";
+import { BatchFormFields } from "@/components/features/batches/BatchFormFields";
 
 /** Câu `VAL-001` lấy nguyên văn từ `docs/bang-ma-loi.md`. */
 const VALIDATION_MESSAGE =
@@ -111,6 +112,11 @@ export function BatchFormCard({ me, products, branches, onSubmit }: BatchFormCar
       : null;
 
   function resetForm() {
+    setPendingPayload(null);
+    if (isAdmin) {
+      const activeBranch = branches.find((branch) => branch.status === "ACTIVE");
+      if (activeBranch) setBranchId(String(activeBranch.id));
+    }
     setProductId(products[0] ? String(products[0].id) : "");
     setCookedDate(formatTodayVnYmd());
     setQuantityRaw("");
@@ -136,7 +142,7 @@ export function BatchFormCard({ me, products, branches, onSubmit }: BatchFormCar
       setPurchaseNote("");
       setPendingPayload(null);
     } catch (err) {
-      const mapped = mapBatchApiError(err);
+      const mapped = mapApiError(err);
       setFieldErrors(mapped.fieldErrors);
       setGeneralError(mapped.general);
       setPendingPayload(null);

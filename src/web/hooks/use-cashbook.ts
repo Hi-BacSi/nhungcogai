@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getMe, type MeResponse } from "@/api/auth";
 import {
+  createCodRemittance,
   fetchCashbookEntries,
   fetchCashbookSummary,
   fetchCodRemittances,
@@ -13,15 +14,14 @@ import {
   type CashbookSummary,
   type CodRemittance,
   type CodRemittancesResponse,
+  type CreateCodRemittancePayload,
   type PaymentChannel,
 } from "@/api/cashbook";
-import { ApiError } from "@/api/client";
 import type { PaginationMeta } from "@/components/ui/Pagination";
+import { toUiErrorState, type UiActionError } from "@/lib/api-error";
+import { getMonthBoundsVn } from "@/lib/date-vn";
 
-export interface UiErrorState {
-  code?: string | null;
-  message: string;
-}
+export type UiErrorState = UiActionError;
 
 export type CashbookFilterParams = {
   branch_id: string;
@@ -42,24 +42,29 @@ export type CodFilterParams = {
 
 const DEFAULT_META: PaginationMeta = { page: 1, limit: 20, total: 0, total_pages: 0 };
 
-function getMonthBounds() {
-  const now = new Date();
-  const vnDate = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  const today = vnDate.toISOString().slice(0, 10);
-  const monthStart = `${today.slice(0, 7)}-01`;
-  return { monthStart, today };
-}
+const DEFAULT_REMITTANCES_SUMMARY: CodRemittancesResponse["summary"] = {
+  total_remitted_vnd: 0,
+  total_variance_vnd: 0,
+  pending_by_channel: { CASH: 0, BANK_TRANSFER: 0, total_vnd: 0 },
+};
 
-function toUiError(err: unknown): UiErrorState {
-  if (err instanceof ApiError) return { code: err.code, message: err.message };
+const RANGE_ERROR_MESSAGE =
+  "Khoảng thời gian không hợp lệ: ngày bắt đầu không được sau ngày kết thúc và tối đa 366 ngày.";
+
+function resolveRoleFlags(me: MeResponse | null) {
+  const roleCodes = new Set((me?.roles ?? []).map((r) => r.role_code));
+  const canViewCashbook =
+    roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT") || roleCodes.has("BRANCH_OPS");
   return {
-    code: "APP-000",
-    message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+    canViewCashbook,
+    canViewCod: canViewCashbook || roleCodes.has("SHIPPER"),
+    canSubmitCod: roleCodes.has("ADMIN") || roleCodes.has("SHIPPER"),
+    canReconcile: roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT"),
   };
 }
 
 export function useCashbook() {
-  const bounds = useMemo(() => getMonthBounds(), []);
+  const [bounds] = useState(() => getMonthBoundsVn());
   const [params, setParamsState] = useState<CashbookFilterParams>({
     branch_id: "",
     from: bounds.monthStart,
@@ -78,21 +83,12 @@ export function useCashbook() {
 
   const [me, setMe] = useState<MeResponse | null>(null);
   const [initError, setInitError] = useState<UiErrorState | null>(null);
-
   const [summary, setSummary] = useState<CashbookSummary | null>(null);
   const [entries, setEntries] = useState<CashbookEntry[]>([]);
   const [entriesMeta, setEntriesMeta] = useState<PaginationMeta>(DEFAULT_META);
-
   const [remittances, setRemittances] = useState<CodRemittance[]>([]);
   const [remittancesMeta, setRemittancesMeta] = useState<PaginationMeta>(DEFAULT_META);
-  const [remittancesSummary, setRemittancesSummary] = useState<
-    CodRemittancesResponse["summary"]
-  >({
-    total_remitted_vnd: 0,
-    total_variance_vnd: 0,
-    pending_by_channel: { CASH: 0, BANK_TRANSFER: 0, total_vnd: 0 },
-  });
-
+  const [remittancesSummary, setRemittancesSummary] = useState(DEFAULT_REMITTANCES_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [codLoading, setCodLoading] = useState(true);
   const [error, setError] = useState<UiErrorState | null>(null);
@@ -131,7 +127,7 @@ export function useCashbook() {
       setMe(meRes);
     } catch (err) {
       if (!mountedRef.current) return;
-      setInitError(toUiError(err));
+      setInitError(toUiErrorState(err));
     }
   }, []);
 
@@ -139,13 +135,10 @@ export function useCashbook() {
     void loadMe();
   }, [loadMe]);
 
-  const roleCodes = useMemo(() => new Set((me?.roles ?? []).map((r) => r.role_code)), [me]);
-  const canViewCashbook =
-    roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT") || roleCodes.has("BRANCH_OPS");
-  const canViewCod =
-    canViewCashbook || roleCodes.has("SHIPPER");
-  const canSubmitCod = roleCodes.has("ADMIN") || roleCodes.has("SHIPPER");
-  const canReconcile = roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT");
+  const { canViewCashbook, canViewCod, canSubmitCod, canReconcile } = useMemo(
+    () => resolveRoleFlags(me),
+    [me],
+  );
   const isBranchLocked = Boolean(me && !me.roles.some((r) => r.scope_type === "GLOBAL"));
   const lockedBranchId = String(me?.allowed_branches[0]?.id ?? "");
 
@@ -156,20 +149,14 @@ export function useCashbook() {
     }
     if (params.from && params.to && params.from > params.to) {
       setLoading(false);
-      setError({
-        code: "VAL-005",
-        message:
-          "Khoảng thời gian không hợp lệ: ngày bắt đầu không được sau ngày kết thúc và tối đa 366 ngày.",
-      });
+      setError({ code: "VAL-005", message: RANGE_ERROR_MESSAGE });
       return;
     }
     const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
-      const effectiveBranchId = isBranchLocked
-        ? lockedBranchId
-        : params.branch_id || null;
+      const effectiveBranchId = isBranchLocked ? lockedBranchId : params.branch_id || null;
       const [sumRes, entriesRes] = await Promise.all([
         fetchCashbookSummary({
           branch_id: effectiveBranchId,
@@ -193,7 +180,7 @@ export function useCashbook() {
       setEntriesMeta(entriesRes.meta);
     } catch (err) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
-      setError(toUiError(err));
+      setError(toUiErrorState(err));
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) setLoading(false);
     }
@@ -216,8 +203,16 @@ export function useCashbook() {
     void refetchCashbook();
   }, [refetchCashbook]);
 
+  const hasInvalidRange = Boolean(
+    canViewCashbook && params.from && params.to && params.from > params.to,
+  );
+
   const refetchCod = useCallback(async () => {
     if (!me || !canViewCod) {
+      setCodLoading(false);
+      return;
+    }
+    if (hasInvalidRange) {
       setCodLoading(false);
       return;
     }
@@ -225,9 +220,7 @@ export function useCashbook() {
     setCodLoading(true);
     setCodError(null);
     try {
-      const effectiveBranchId = isBranchLocked
-        ? lockedBranchId
-        : params.branch_id || null;
+      const effectiveBranchId = isBranchLocked ? lockedBranchId : params.branch_id || null;
       const res = await fetchCodRemittances({
         branch_id: effectiveBranchId,
         payment_channel: codParams.payment_channel || null,
@@ -242,7 +235,7 @@ export function useCashbook() {
       setRemittancesSummary(res.summary);
     } catch (err) {
       if (!mountedRef.current || requestId !== codRequestIdRef.current) return;
-      setCodError(toUiError(err));
+      setCodError(toUiErrorState(err));
     } finally {
       if (mountedRef.current && requestId === codRequestIdRef.current) setCodLoading(false);
     }
@@ -250,6 +243,7 @@ export function useCashbook() {
     me,
     canViewCod,
     canViewCashbook,
+    hasInvalidRange,
     params.branch_id,
     params.from,
     params.to,
@@ -263,6 +257,16 @@ export function useCashbook() {
   useEffect(() => {
     void refetchCod();
   }, [refetchCod]);
+
+  const submitCodRemittance = useCallback(
+    async (payload: CreateCodRemittancePayload): Promise<CodRemittance> => {
+      const created = await createCodRemittance(payload);
+      await refetchCod();
+      if (canViewCashbook) await refetchCashbook();
+      return created;
+    },
+    [refetchCod, refetchCashbook, canViewCashbook],
+  );
 
   return {
     me,
@@ -290,6 +294,7 @@ export function useCashbook() {
     setCodParams,
     refetchCashbook,
     refetchCod,
+    submitCodRemittance,
     reloadMe: loadMe,
   };
 }

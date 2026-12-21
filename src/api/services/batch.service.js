@@ -9,7 +9,11 @@
 
 import { ROLES } from "../config/roles.js";
 import { AppError } from "../loi.js";
+import { addDaysToYmd, formatLocalDateYmd } from "../lib/date-vn.js";
+import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess } from "../lib/scope.js";
+
+export { addDaysToYmd, formatLocalDateYmd };
 
 const BATCH_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 const BATCH_WRITE_ROLES = [ROLES.ADMIN, ROLES.BRANCH_OPS];
@@ -40,19 +44,6 @@ const ALLOWED_FIELDS = new Set([
   "updated_at",
 ]);
 
-/** Định dạng ngày YYYY-MM-DD theo giờ Việt Nam (UTC+7). */
-export function formatLocalDateYmd(date = new Date()) {
-  const vnTime = new Date(date.getTime() + 7 * 60 * 60 * 1000);
-  return vnTime.toISOString().slice(0, 10);
-}
-
-/** Cộng/trừ số ngày lịch trên chuỗi YYYY-MM-DD (không phụ thuộc múi giờ máy chủ). */
-export function addDaysToYmd(ymd, days) {
-  const baseMs = Date.parse(`${ymd}T00:00:00Z`);
-  const next = new Date(baseMs + days * 86400000);
-  return next.toISOString().slice(0, 10);
-}
-
 /** Tính mốc hết hạn `23:59:59+07:00` của ngày `cooked_date + shelf_life_days`. */
 export function computeExpiresAtIso(cookedDateYmd, shelfLifeDays) {
   const expiresDateYmd = addDaysToYmd(cookedDateYmd, shelfLifeDays);
@@ -81,18 +72,6 @@ export function normalizeDateRange(rawFrom, rawTo, now = new Date()) {
   }
 
   return { from, to };
-}
-
-function filterFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!ALLOWED_FIELDS.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
 }
 
 /**
@@ -161,7 +140,7 @@ export function createBatchService({ batchRepository, cashbookRepository = null 
     });
 
     return {
-      data: filterFields(data, fields),
+      data: pickFields(data, fields, ALLOWED_FIELDS),
       meta: {
         page,
         limit,

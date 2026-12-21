@@ -658,4 +658,64 @@ describe("UC-29 operating-expense.service — unit", () => {
       }),
     ).rejects.toMatchObject({ code: "BIZ-015" });
   });
+
+  it("TD-022: chặn gửi đúp phiếu chi vận hành trong cửa sổ ngắn → 409 BIZ-015", async () => {
+    const { service, state, operatingExpenseRepository } = createInMemoryHarness();
+    operatingExpenseRepository.findRecentDuplicateOperatingExpense = async (params) =>
+      state.expenses.find(
+        (e) =>
+          !e.deleted_at &&
+          e.branch_id === params.branchId &&
+          e.category === params.category &&
+          e.expense_date === params.expenseDate &&
+          e.amount_vnd === params.amountVnd &&
+          e.funding_source === params.fundingSource &&
+          e.payment_channel === params.paymentChannel &&
+          e.status === "PENDING_APPROVAL",
+      ) ?? null;
+
+    const bepSg = makeAuthUser(ROLES.BRANCH_OPS, { id: 3, branchId: 1 });
+    const payload = {
+      category: "DELIVERY_FUEL",
+      expense_date: "2026-12-21",
+      amount_vnd: 150000,
+      funding_source: "EXTERNAL_OUT_OF_POCKET",
+      payment_channel: "CASH",
+    };
+
+    const first = await service.createOperatingExpense({ authUser: bepSg, payload });
+    expect(first.status).toBe("PENDING_APPROVAL");
+
+    await expect(
+      service.createOperatingExpense({ authUser: bepSg, payload }),
+    ).rejects.toMatchObject({ code: "BIZ-015" });
+    expect(state.expenses).toHaveLength(1);
+  });
+
+  it("TD-022: approveOperatingExpense ánh xạ 23505 từ cashbook sang 409 BIZ-015", async () => {
+    const { service, seedOpeningBalance, cashbookRepository } = createInMemoryHarness();
+    seedOpeningBalance(1, "CASH", 500000);
+    cashbookRepository.insertCashbookEntry = async () => {
+      const err = new Error("duplicate key");
+      err.code = "23505";
+      throw err;
+    };
+
+    const bepSg = makeAuthUser(ROLES.BRANCH_OPS, { id: 3, branchId: 1 });
+    const keToan = makeAuthUser(ROLES.ACCOUNTANT, { id: 5 });
+    const created = await service.createOperatingExpense({
+      authUser: bepSg,
+      payload: {
+        category: "DELIVERY_FUEL",
+        expense_date: "2026-12-21",
+        amount_vnd: 150000,
+        funding_source: "BRANCH_FUND",
+        payment_channel: "CASH",
+      },
+    });
+
+    await expect(
+      service.approveOperatingExpense({ authUser: keToan, id: created.id }),
+    ).rejects.toMatchObject({ code: "BIZ-015" });
+  });
 });

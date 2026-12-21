@@ -6,9 +6,6 @@ import type {
   CashbookSourceType,
   PaymentChannel,
 } from "@/api/cashbook";
-import { Badge } from "@/components/ui/Badge";
-import { Pagination, type PaginationMeta } from "@/components/ui/Pagination";
-import { StateView } from "@/components/ui/StateView";
 import {
   DIRECTION_LABEL,
   PAYMENT_CHANNEL_LABEL,
@@ -18,7 +15,11 @@ import {
   directionTone,
   formatDateTime,
   formatSignedVnd,
-} from "./cashbook-utils";
+} from "@/components/features/cashbook/cashbook-utils";
+import { Badge } from "@/components/ui/Badge";
+import { Pagination, type PaginationMeta } from "@/components/ui/Pagination";
+import { Select } from "@/components/ui/Select";
+import { StateView } from "@/components/ui/StateView";
 
 export interface CashbookEntriesTableProps {
   items: CashbookEntry[];
@@ -58,51 +59,27 @@ export function CashbookEntriesTable({
   return (
     <div className="flex flex-col" style={{ gap: "var(--space-lg)" }}>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="cashbook-direction-filter"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Loại giao dịch
-          </label>
-          <select
+        <div className="min-w-[160px]">
+          <Select
             id="cashbook-direction-filter"
+            label="Loại giao dịch"
             value={directionFilter}
-            onChange={(e) => onDirectionChange(e.target.value as CashbookDirection | "")}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
+            onChange={(e) =>
+              onDirectionChange(e.target.value as CashbookDirection | "")
+            }
           >
             <option value="">Tất cả thu &amp; chi</option>
             <option value="IN">Thu</option>
             <option value="OUT">Chi</option>
-          </select>
+          </Select>
         </div>
 
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="cashbook-channel-filter"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Kênh tiền
-          </label>
-          <select
+        <div className="min-w-[160px]">
+          <Select
             id="cashbook-channel-filter"
+            label="Kênh tiền"
             value={channelFilter}
             onChange={(e) => onChannelChange(e.target.value as PaymentChannel | "")}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
           >
             <option value="">Tất cả kênh</option>
             {PAYMENT_CHANNEL_OPTIONS.map((opt) => (
@@ -110,28 +87,17 @@ export function CashbookEntriesTable({
                 {opt.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="cashbook-source-filter"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Nguồn phát sinh
-          </label>
-          <select
+        <div className="min-w-[180px]">
+          <Select
             id="cashbook-source-filter"
+            label="Nguồn phát sinh"
             value={sourceFilter}
-            onChange={(e) => onSourceChange(e.target.value as CashbookSourceType | "")}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
+            onChange={(e) =>
+              onSourceChange(e.target.value as CashbookSourceType | "")
+            }
           >
             <option value="">Tất cả nguồn</option>
             {SOURCE_TYPE_OPTIONS.map((opt) => (
@@ -139,7 +105,7 @@ export function CashbookEntriesTable({
                 {opt.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

@@ -6,6 +6,7 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { createRequirePool } from "../lib/query-helpers.js";
 
 const SORT_COLUMN_MAP = Object.freeze({
   expires_at: "pb.expires_at",
@@ -13,16 +14,43 @@ const SORT_COLUMN_MAP = Object.freeze({
   batch_code: "pb.batch_code",
 });
 
-function createRequirePool(resolvePool) {
-  return () => {
-    const pool = resolvePool();
-    if (!pool) {
-      const err = new Error("Cơ sở dữ liệu chưa được cấu hình (DATABASE_URL).");
-      err.code = "ECONNREFUSED";
-      throw err;
-    }
-    return pool;
-  };
+function buildBatchWhereClause({
+  branchIds = null,
+  isGlobal = true,
+  branchId = null,
+  productId = null,
+  q = null,
+  from,
+  to,
+}) {
+  const conditions = ["pb.deleted_at IS NULL"];
+  const params = [];
+
+  params.push(from);
+  conditions.push(`pb.cooked_date >= $${params.length}::date`);
+  params.push(to);
+  conditions.push(`pb.cooked_date <= $${params.length}::date`);
+
+  if (branchId != null) {
+    params.push(branchId);
+    conditions.push(`pb.branch_id = $${params.length}`);
+  } else if (!isGlobal) {
+    const numericIds = (branchIds ?? []).map(Number).filter(Number.isInteger);
+    if (numericIds.length === 0) return { emptyScope: true, conditions, params };
+    params.push(numericIds);
+    conditions.push(`pb.branch_id = ANY($${params.length}::bigint[])`);
+  }
+
+  if (productId != null) {
+    params.push(productId);
+    conditions.push(`pb.product_id = $${params.length}`);
+  }
+  if (q) {
+    params.push(`%${q}%`);
+    conditions.push(`pb.batch_code ILIKE $${params.length}`);
+  }
+
+  return { emptyScope: false, conditions, params };
 }
 
 /**
@@ -85,32 +113,16 @@ export function createBatchRepository(deps = {}) {
       limit = 20,
     }) {
       const pool = requirePool();
-      const conditions = ["pb.deleted_at IS NULL"];
-      const params = [];
-
-      params.push(from);
-      conditions.push(`pb.cooked_date >= $${params.length}::date`);
-      params.push(to);
-      conditions.push(`pb.cooked_date <= $${params.length}::date`);
-
-      if (branchId != null) {
-        params.push(branchId);
-        conditions.push(`pb.branch_id = $${params.length}`);
-      } else if (!isGlobal) {
-        const numericIds = (branchIds ?? []).map(Number).filter(Number.isInteger);
-        if (numericIds.length === 0) return { data: [], total: 0 };
-        params.push(numericIds);
-        conditions.push(`pb.branch_id = ANY($${params.length}::bigint[])`);
-      }
-
-      if (productId != null) {
-        params.push(productId);
-        conditions.push(`pb.product_id = $${params.length}`);
-      }
-      if (q) {
-        params.push(`%${q}%`);
-        conditions.push(`pb.batch_code ILIKE $${params.length}`);
-      }
+      const { emptyScope, conditions, params } = buildBatchWhereClause({
+        branchIds,
+        isGlobal,
+        branchId,
+        productId,
+        q,
+        from,
+        to,
+      });
+      if (emptyScope) return { data: [], total: 0 };
 
       const whereSql = conditions.join(" AND ");
       const countRes = await pool.query(

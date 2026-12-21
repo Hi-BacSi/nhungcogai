@@ -9,7 +9,8 @@
  */
 
 import { ROLES } from "../config/roles.js";
-import { assertBranchAccess, hasAnyRole } from "../lib/scope.js";
+import { pickFields } from "../lib/query-helpers.js";
+import { assertBranchAccess, hasRoleOnBranch } from "../lib/scope.js";
 import {
   addDaysToYmd,
   formatLocalDateYmd,
@@ -71,18 +72,6 @@ export function classifyExpiryStatus(expiresAt, expiringSoonDays = 2, now = new 
   return "CON_HAN";
 }
 
-function filterFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!ALLOWED_FIELDS.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
-}
-
 function toBatchView(row, now, canViewCost) {
   const view = {
     ...row,
@@ -140,11 +129,12 @@ export function createInventoryService({ inventoryRepository }) {
     });
 
     const now = new Date();
-    const canViewCost = hasAnyRole(authUser, COST_VIEW_ROLES);
-    const views = data.map((row) => toBatchView(row, now, canViewCost));
+    const views = data.map((row) =>
+      toBatchView(row, now, hasRoleOnBranch(authUser, COST_VIEW_ROLES, row.branch_id)),
+    );
 
     return {
-      data: filterFields(views, fields),
+      data: pickFields(views, fields, ALLOWED_FIELDS),
       meta: {
         page,
         limit,

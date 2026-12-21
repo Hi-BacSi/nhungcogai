@@ -1,23 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
-import { ApiError } from "@/api/client";
 import {
-  createOperatingExpense,
+  type CreateOperatingExpensePayload,
   type OperatingExpenseCategory,
   type OperatingExpenseFundingSource,
   type PaymentChannel,
 } from "@/api/operating-expenses";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import {
   EXPENSE_CATEGORY_OPTIONS,
   FUNDING_SOURCE_OPTIONS,
   PAYMENT_CHANNEL_OPTIONS,
   todayYmdVn,
-} from "./operating-expense-utils";
+} from "@/components/features/operating-expenses/operating-expense-utils";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { mapApiError } from "@/lib/api-error";
 
 const ERROR_MESSAGES = {
   VAL_001: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
@@ -29,6 +30,7 @@ export interface OperatingExpenseFormCardProps {
   branches: Array<{ id: number | string; code: string; name: string }>;
   isBranchLocked: boolean;
   lockedBranchId: string;
+  onSubmit: (payload: CreateOperatingExpensePayload) => Promise<unknown>;
   onCreated: () => void;
   onCancel: () => void;
 }
@@ -37,6 +39,7 @@ export function OperatingExpenseFormCard({
   branches,
   isBranchLocked,
   lockedBranchId,
+  onSubmit,
   onCreated,
   onCancel,
 }: OperatingExpenseFormCardProps) {
@@ -68,15 +71,10 @@ export function OperatingExpenseFormCard({
     setSubmitError(null);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function validateClient(): { fieldErrors: Record<string, string>; code: string } | null {
     const nextFieldErrors: Record<string, string> = {};
-    if (!effectiveBranchId) {
-      nextFieldErrors.branch_id = ERROR_MESSAGES.VAL_001;
-    }
-    if (!category) {
-      nextFieldErrors.category = ERROR_MESSAGES.VAL_001;
-    }
+    if (!effectiveBranchId) nextFieldErrors.branch_id = ERROR_MESSAGES.VAL_001;
+    if (!category) nextFieldErrors.category = ERROR_MESSAGES.VAL_001;
     if (!expenseDate) {
       nextFieldErrors.expense_date = ERROR_MESSAGES.VAL_001;
     } else if (expenseDate > maxDate) {
@@ -88,20 +86,27 @@ export function OperatingExpenseFormCard({
     } else if (!Number.isInteger(amount) || amount <= 0) {
       nextFieldErrors.amount_vnd = ERROR_MESSAGES.VAL_003;
     }
-    if (Object.keys(nextFieldErrors).length > 0) {
-      const firstCode =
-        nextFieldErrors.expense_date === ERROR_MESSAGES.VAL_004
-          ? "VAL-004"
-          : nextFieldErrors.amount_vnd === ERROR_MESSAGES.VAL_003
-            ? "VAL-003"
-            : "VAL-001";
-      setFieldErrors(nextFieldErrors);
+    if (Object.keys(nextFieldErrors).length === 0) return null;
+    const firstCode =
+      nextFieldErrors.expense_date === ERROR_MESSAGES.VAL_004
+        ? "VAL-004"
+        : nextFieldErrors.amount_vnd === ERROR_MESSAGES.VAL_003
+          ? "VAL-003"
+          : "VAL-001";
+    return { fieldErrors: nextFieldErrors, code: firstCode };
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const validation = validateClient();
+    if (validation) {
+      setFieldErrors(validation.fieldErrors);
       setSubmitError({
-        code: firstCode,
+        code: validation.code,
         message:
-          firstCode === "VAL-004"
+          validation.code === "VAL-004"
             ? ERROR_MESSAGES.VAL_004
-            : firstCode === "VAL-003"
+            : validation.code === "VAL-003"
               ? ERROR_MESSAGES.VAL_003
               : ERROR_MESSAGES.VAL_001,
       });
@@ -112,11 +117,11 @@ export function OperatingExpenseFormCard({
     setFieldErrors({});
     setSubmitError(null);
     try {
-      await createOperatingExpense({
+      await onSubmit({
         branch_id: Number(effectiveBranchId),
         category: category as OperatingExpenseCategory,
         expense_date: expenseDate,
-        amount_vnd: amount,
+        amount_vnd: Number(amountInput),
         funding_source: fundingSource,
         payment_channel: paymentChannel,
         note: note.trim() || null,
@@ -124,19 +129,9 @@ export function OperatingExpenseFormCard({
       resetForm();
       onCreated();
     } catch (err) {
-      if (err instanceof ApiError) {
-        setSubmitError({ code: err.code, message: err.message });
-        const mapped: Record<string, string> = {};
-        for (const detail of err.details ?? []) {
-          if (detail.field) mapped[detail.field] = err.message;
-        }
-        setFieldErrors(mapped);
-      } else {
-        setSubmitError({
-          code: "APP-000",
-          message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
-        });
-      }
+      const mapped = mapApiError(err);
+      setSubmitError(mapped.general);
+      setFieldErrors(mapped.fieldErrors);
     } finally {
       setSubmitting(false);
     }
@@ -167,114 +162,61 @@ export function OperatingExpenseFormCard({
       )}
 
       {!isBranchLocked && (
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="expense-branch"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Chi nhánh <span style={{ color: "var(--color-error)" }}>*</span>
-          </label>
-          <select
-            id="expense-branch"
-            value={branchId}
-            disabled={submitting}
-            onChange={(e) => setBranchId(e.target.value)}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: fieldErrors.branch_id ? "var(--color-error)" : "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
-          >
-            <option value="">-- Chọn chi nhánh --</option>
-            {branches.map((b) => (
-              <option key={b.id} value={String(b.id)}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-          {fieldErrors.branch_id && (
-            <p role="alert" style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}>
-              {fieldErrors.branch_id}
-            </p>
-          )}
-        </div>
+        <Select
+          id="expense-branch"
+          label="Chi nhánh"
+          requiredMark
+          value={branchId}
+          disabled={submitting}
+          error={fieldErrors.branch_id ?? null}
+          onChange={(e) => setBranchId(e.target.value)}
+        >
+          <option value="">-- Chọn chi nhánh --</option>
+          {branches.map((b) => (
+            <option key={b.id} value={String(b.id)}>
+              {b.name}
+            </option>
+          ))}
+        </Select>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="expense-category"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Danh mục <span style={{ color: "var(--color-error)" }}>*</span>
-          </label>
-          <select
-            id="expense-category"
-            value={category}
-            disabled={submitting}
-            onChange={(e) => setCategory(e.target.value as OperatingExpenseCategory | "")}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: fieldErrors.category ? "var(--color-error)" : "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
-          >
-            <option value="">-- Chọn danh mục --</option>
-            {EXPENSE_CATEGORY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {fieldErrors.category && (
-            <p role="alert" style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}>
-              {fieldErrors.category}
-            </p>
-          )}
-        </div>
+        <Select
+          id="expense-category"
+          label="Danh mục"
+          requiredMark
+          value={category}
+          disabled={submitting}
+          error={fieldErrors.category ?? null}
+          onChange={(e) =>
+            setCategory(e.target.value as OperatingExpenseCategory | "")
+          }
+        >
+          <option value="">-- Chọn danh mục --</option>
+          {EXPENSE_CATEGORY_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Select>
 
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="expense-funding-source"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Nguồn tiền <span style={{ color: "var(--color-error)" }}>*</span>
-          </label>
-          <select
-            id="expense-funding-source"
-            value={fundingSource}
-            disabled={submitting}
-            onChange={(e) => setFundingSource(e.target.value as OperatingExpenseFundingSource)}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: fieldErrors.funding_source ? "var(--color-error)" : "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
-          >
-            {FUNDING_SOURCE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {fieldErrors.funding_source && (
-            <p role="alert" style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}>
-              {fieldErrors.funding_source}
-            </p>
-          )}
-        </div>
+        <Select
+          id="expense-funding-source"
+          label="Nguồn tiền"
+          requiredMark
+          value={fundingSource}
+          disabled={submitting}
+          error={fieldErrors.funding_source ?? null}
+          onChange={(e) =>
+            setFundingSource(e.target.value as OperatingExpenseFundingSource)
+          }
+        >
+          {FUNDING_SOURCE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

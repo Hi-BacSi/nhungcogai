@@ -2,29 +2,11 @@
 
 import type { PnlBranchBreakdown, PnlReportResponse } from "@/api/reports";
 import { MoneyText } from "@/components/ui/MoneyText";
+import { PNL_METRIC_ROWS, type PnlMoneyKey } from "@/lib/constants";
 
 export interface PnlBreakdownTableProps {
   report: PnlReportResponse;
 }
-
-type MoneyKey =
-  | "actual_revenue_vnd"
-  | "subscription_revenue_vnd"
-  | "cogs_vnd"
-  | "wastage_cost_vnd"
-  | "operating_cost_vnd"
-  | "marketing_cost_vnd"
-  | "net_profit_vnd";
-
-const BREAKDOWN_ROWS: Array<{ key: MoneyKey; label: string; highlight?: boolean }> = [
-  { key: "actual_revenue_vnd", label: "Doanh thu thực thu" },
-  { key: "subscription_revenue_vnd", label: "Doanh thu gói tháng (Bản sau)" },
-  { key: "cogs_vnd", label: "Giá vốn & nguyên liệu (gồm hộp tặng)" },
-  { key: "wastage_cost_vnd", label: "Chi phí hao hụt" },
-  { key: "operating_cost_vnd", label: "Chi phí vận hành" },
-  { key: "marketing_cost_vnd", label: "Chi phí marketing" },
-  { key: "net_profit_vnd", label: "Lợi nhuận ròng", highlight: true },
-];
 
 function BreakdownCell({
   block,
@@ -32,7 +14,7 @@ function BreakdownCell({
   highlight,
 }: {
   block: PnlBranchBreakdown;
-  field: MoneyKey;
+  field: PnlMoneyKey;
   highlight?: boolean;
 }) {
   const isNetNegative = field === "net_profit_vnd" && block[field] < 0;
@@ -84,7 +66,7 @@ export function PnlBreakdownTable({ report }: PnlBreakdownTableProps) {
           </tr>
         </thead>
         <tbody>
-          {BREAKDOWN_ROWS.map((row) => (
+          {PNL_METRIC_ROWS.map((row) => (
             <tr
               key={row.key}
               style={{

@@ -196,4 +196,30 @@ describe("UC-07 loss.service — unit", () => {
       }),
     ).rejects.toMatchObject({ code: "AUTH-002" });
   });
+
+  it("TD-020: nếu updateBatchRemaining trả null thì dừng với BIZ-005, không chèn loss", async () => {
+    const lossRepository = {
+      withTransaction: vi.fn(async (fn) => fn({})),
+      findBatchForUpdate: vi.fn(async () => ({
+        id: 10,
+        branch_id: 1,
+        product_id: 1,
+        batch_code: "SG-20261212-01",
+        initial_quantity: 64,
+        remaining_quantity: 10,
+        unit_actual_cost_vnd: 4500,
+      })),
+      updateBatchRemaining: vi.fn(async () => null),
+      insertLoss: vi.fn(),
+    };
+    const service = createLossService({ lossRepository });
+
+    await expect(
+      service.recordLoss({
+        authUser: makeAuthUser(),
+        payload: { production_batch_id: 10, quantity: 2, reason_code: "INTERNAL_CONSUMPTION" },
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-005" });
+    expect(lossRepository.insertLoss).not.toHaveBeenCalled();
+  });
 });

@@ -25,22 +25,28 @@ import {
   assertBranchAccess,
   assertOwnerAccess,
   hasAnyRole,
+  hasRoleOnBranch,
   resolveAllowedBranchIds,
 } from "../lib/scope.js";
 import { planFefoAllocations } from "./delivery.service.js";
 
 const ORDER_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.BRANCH_OPS];
 const ORDER_WRITE_ROLES = [ROLES.ADMIN, ROLES.SALE_CSKH];
+const PII_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.SHIPPER];
 const MAX_LIST_SPAN_DAYS = 366;
 const SCHEDULE_PAST_GRACE_MS = 5 * 60 * 1000;
 
 /**
- * Kiểm tra xem người gọi có phải `BRANCH_OPS` đơn lẻ hay không.
- * Nếu đúng thì che SĐT + địa chỉ giao (Nghị định 13/2023 & docs/phan-quyen.md).
- * Người kiêm thêm ADMIN / SALE_CSKH / ACCOUNTANT / SHIPPER sẽ không bị che.
+ * Kiểm tra xem người gọi có bị che SĐT + địa chỉ giao trên dòng đơn thuộc `branchId` hay không.
+ * Nếu truyền `branchId`, xét theo quyền của từng vai trò × chi nhánh của dòng (TD-018).
+ * Nếu bỏ trống `branchId`, giữ hành vi cũ để tương thích ngược các test 1 tham số.
  * @param {object} authUser
+ * @param {string | number | null} [branchId]
  */
-export function shouldMaskCustomerPii(authUser) {
+export function shouldMaskCustomerPii(authUser, branchId = null) {
+  if (branchId != null) {
+    return !hasRoleOnBranch(authUser, PII_VIEW_ROLES, branchId);
+  }
   const roles = new Set((authUser?.assignments ?? []).map((item) => item.role_code));
   return roles.size === 1 && roles.has(ROLES.BRANCH_OPS);
 }
@@ -231,6 +237,97 @@ export function createOrderService({
     }
   }
 
+  /** Kiểm tra quyền xem chi tiết đơn (2 trục + Shipper chính chủ). */
+  async function assertOrderDetailAccess({ authUser, detail }) {
+    const hasGeneralAccess = hasAnyRole(authUser, ORDER_VIEW_ROLES);
+    if (hasGeneralAccess) {
+      const scope = resolveAllowedBranchIds(authUser, ORDER_VIEW_ROLES);
+      const canViewBranch = scope.isGlobal || scope.branchIds.includes(String(detail.branch_id));
+      if (canViewBranch) return;
+
+      if (hasAnyRole(authUser, [ROLES.SHIPPER])) {
+        await guardWithAudit(
+          () => {
+            // Shipper phải thỏa CẢ HAI điều kiện (phan-quyen.md Mục 3.4):
+            // đơn được phân công cho mình VÀ chi nhánh thuộc phạm vi chức vụ SHIPPER.
+            assertBranchAccess(authUser, [ROLES.SHIPPER], detail.branch_id);
+            assertOwnerAccess(authUser, detail.assigned_shipper_user_id);
+          },
+          {
+            authUser,
+            branchId: detail.branch_id,
+            entityId: detail.id,
+            reason: "Truy cập chi tiết đơn không được phân công giao",
+          },
+        );
+        return;
+      }
+
+      await logServiceAuthDenied({
+        authUser,
+        branchId: detail.branch_id,
+        entityId: detail.id,
+        reason: "Truy cập chi tiết đơn ngoài phạm vi chi nhánh",
+      });
+      throw new AppError("AUTH-002");
+    }
+
+    if (hasAnyRole(authUser, [ROLES.SHIPPER])) {
+      await guardWithAudit(
+        () => {
+          // Shipper phải thỏa CẢ HAI điều kiện (phan-quyen.md Mục 3.4):
+          // đơn được phân công cho mình VÀ chi nhánh thuộc phạm vi chức vụ SHIPPER.
+          assertBranchAccess(authUser, [ROLES.SHIPPER], detail.branch_id);
+          assertOwnerAccess(authUser, detail.assigned_shipper_user_id);
+        },
+        {
+          authUser,
+          branchId: detail.branch_id,
+          entityId: detail.id,
+          reason: "Shipper truy cập đơn không thuộc về mình",
+        },
+      );
+      return;
+    }
+
+    await logServiceAuthDenied({
+      authUser,
+      branchId: detail.branch_id,
+      entityId: detail.id,
+      reason: "Không đủ vai trò xem chi tiết đơn hàng",
+    });
+    throw new AppError("AUTH-002");
+  }
+
+  /** Gắn danh sách Shipper khả dụng & đề xuất FEFO khi đơn ở trạng thái `PREPARING`. */
+  async function attachPrepPreview({ authUser, detail, result }) {
+    if (
+      !deliveryRepository?.listActiveShippersByBranch ||
+      !deliveryRepository?.listAvailableFefoBatchesByProducts ||
+      !hasRoleOnBranch(authUser, [ROLES.ADMIN, ROLES.BRANCH_OPS], detail.branch_id)
+    ) {
+      return;
+    }
+    if (detail.status !== "PREPARING") {
+      result.available_shippers = [];
+      result.fefo_preview = null;
+      return;
+    }
+    const [availableShippers, batches] = await Promise.all([
+      deliveryRepository.listActiveShippersByBranch(detail.branch_id),
+      deliveryRepository.listAvailableFefoBatchesByProducts(
+        detail.branch_id,
+        detail.items.map((item) => item.product_id),
+      ),
+    ]);
+    const plan = planFefoAllocations(detail.items, batches);
+    result.available_shippers = availableShippers;
+    result.fefo_preview = {
+      sufficient: plan.sufficient,
+      items: plan.previewItems,
+    };
+  }
+
   return {
     /** Danh sách đơn hàng có phân trang & lọc nhiều tiêu chí (SCR-05). */
     async listOrders({ authUser, query = {} }) {
@@ -263,9 +360,8 @@ export function createOrderService({
         limit,
       });
 
-      const shouldMask = shouldMaskCustomerPii(authUser);
       return {
-        data: rows.map((row) => maskOrderRow(row, shouldMask)),
+        data: rows.map((row) => maskOrderRow(row, shouldMaskCustomerPii(authUser, row.branch_id))),
         meta: {
           page,
           limit,
@@ -282,88 +378,9 @@ export function createOrderService({
         throw new AppError("APP-002");
       }
 
-      const hasGeneralAccess = hasAnyRole(authUser, ORDER_VIEW_ROLES);
-      if (hasGeneralAccess) {
-        const scope = resolveAllowedBranchIds(authUser, ORDER_VIEW_ROLES);
-        const canViewBranch = scope.isGlobal || scope.branchIds.includes(String(detail.branch_id));
-        if (!canViewBranch) {
-          if (hasAnyRole(authUser, [ROLES.SHIPPER])) {
-            await guardWithAudit(
-              () => {
-                // Shipper phải thỏa CẢ HAI điều kiện (phan-quyen.md Mục 3.4):
-                // đơn được phân công cho mình VÀ chi nhánh thuộc phạm vi chức vụ SHIPPER.
-                assertBranchAccess(authUser, [ROLES.SHIPPER], detail.branch_id);
-                assertOwnerAccess(authUser, detail.assigned_shipper_user_id);
-              },
-              {
-                authUser,
-                branchId: detail.branch_id,
-                entityId: detail.id,
-                reason: "Truy cập chi tiết đơn không được phân công giao",
-              },
-            );
-          } else {
-            await logServiceAuthDenied({
-              authUser,
-              branchId: detail.branch_id,
-              entityId: detail.id,
-              reason: "Truy cập chi tiết đơn ngoài phạm vi chi nhánh",
-            });
-            throw new AppError("AUTH-002");
-          }
-        }
-      } else if (hasAnyRole(authUser, [ROLES.SHIPPER])) {
-        await guardWithAudit(
-          () => {
-            // Shipper phải thỏa CẢ HAI điều kiện (phan-quyen.md Mục 3.4):
-            // đơn được phân công cho mình VÀ chi nhánh thuộc phạm vi chức vụ SHIPPER.
-            assertBranchAccess(authUser, [ROLES.SHIPPER], detail.branch_id);
-            assertOwnerAccess(authUser, detail.assigned_shipper_user_id);
-          },
-          {
-            authUser,
-            branchId: detail.branch_id,
-            entityId: detail.id,
-            reason: "Shipper truy cập đơn không thuộc về mình",
-          },
-        );
-      } else {
-        await logServiceAuthDenied({
-          authUser,
-          branchId: detail.branch_id,
-          entityId: detail.id,
-          reason: "Không đủ vai trò xem chi tiết đơn hàng",
-        });
-        throw new AppError("AUTH-002");
-      }
-
-      const result = maskOrderRow(detail, shouldMaskCustomerPii(authUser));
-
-      if (
-        deliveryRepository?.listActiveShippersByBranch &&
-        deliveryRepository?.listAvailableFefoBatchesByProducts &&
-        hasAnyRole(authUser, [ROLES.ADMIN, ROLES.BRANCH_OPS])
-      ) {
-        if (detail.status === "PREPARING") {
-          const [availableShippers, batches] = await Promise.all([
-            deliveryRepository.listActiveShippersByBranch(detail.branch_id),
-            deliveryRepository.listAvailableFefoBatchesByProducts(
-              detail.branch_id,
-              detail.items.map((item) => item.product_id),
-            ),
-          ]);
-          const plan = planFefoAllocations(detail.items, batches);
-          result.available_shippers = availableShippers;
-          result.fefo_preview = {
-            sufficient: plan.sufficient,
-            items: plan.previewItems,
-          };
-        } else {
-          result.available_shippers = [];
-          result.fefo_preview = null;
-        }
-      }
-
+      await assertOrderDetailAccess({ authUser, detail });
+      const result = maskOrderRow(detail, shouldMaskCustomerPii(authUser, detail.branch_id));
+      await attachPrepPreview({ authUser, detail, result });
       return result;
     },
 

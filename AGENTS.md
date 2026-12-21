@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Nhánh `feat/v1.1-tai-chinh-hao-hut` đã đủ **4/4 UC `v1.1`** (`UC-07` `6dcca46` → `UC-31` `9a30cd3` → `UC-29` `6a1e1ab` → `UC-30` & `UC-32` `d425149`, đóng `TD-002`), chưa push; `npm test` 353/353 xanh, build 16/16 trang.
-- **Việc tiếp theo:** Rà soát đẩy nhánh `feat/v1.1-tai-chinh-hao-hut` và mở PR vào `main` (chờ xác nhận `git push`), deploy Staging → UAT `v1.1` → Production; song song hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`.
-- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; nợ `TD-004`–`TD-023` đang Mở.
+- **Đang dừng ở đâu:** Nhánh `chore/don-no-ky-thuat-v1.1` (từ `main` `f7ddd44`) đã hoàn tất trọn gói 3 đợt dọn nợ `A`/`B1`/`B2` (đóng `TD-004`–`TD-016`, `TD-018`, `TD-020`–`TD-024`; `npm test` 363/363, `lint/typecheck/build` 16/16 xanh), đẩy nhánh & mở PR vào `main`; Production (`https://app.nhungcogai.com`) vẫn chạy ổn định `v1.1`.
+- **Việc tiếp theo:** Chờ CI xanh & merge PR dọn nợ vào `main`, đồng bộ `main`, hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`, rồi khởi động kế hoạch `v1.2`.
+- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; chỉ còn 4 nợ `Mở` chờ điều kiện (`TD-001`, `TD-003`, `TD-017`, `TD-019`).

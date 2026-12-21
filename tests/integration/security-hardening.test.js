@@ -74,11 +74,59 @@ function buildSecurityHarness(options = {}) {
         ],
       },
     ],
+    [
+      "20",
+      {
+        id: 20,
+        username: "multi.sg.bl@local",
+        full_name: "Bếp SG kiêm Sale Bảo Lộc",
+        is_active: true,
+        assignments: [
+          {
+            role_code: ROLES.BRANCH_OPS,
+            role_name: "Vận hành SG",
+            scope_type: SCOPE_TYPES.BRANCH,
+            branch_id: 1,
+          },
+          {
+            role_code: ROLES.SALE_CSKH,
+            role_name: "Sale Bảo Lộc",
+            scope_type: SCOPE_TYPES.BRANCH,
+            branch_id: 2,
+          },
+        ],
+      },
+    ],
+    [
+      "21",
+      {
+        id: 21,
+        username: "multi.branch.shipper@local",
+        full_name: "Bếp SG kiêm Shipper Bảo Lộc",
+        is_active: true,
+        assignments: [
+          {
+            role_code: ROLES.BRANCH_OPS,
+            role_name: "Vận hành SG",
+            scope_type: SCOPE_TYPES.BRANCH,
+            branch_id: 1,
+          },
+          {
+            role_code: ROLES.SHIPPER,
+            role_name: "Giao hàng Bảo Lộc",
+            scope_type: SCOPE_TYPES.BRANCH,
+            branch_id: 2,
+          },
+        ],
+      },
+    ],
   ]);
 
   const sessions = new Map([
     ["900", { id: 900, user_id: 1, revoked_at: null, expires_at: new Date(Date.now() + 86400000) }],
     ["901", { id: 901, user_id: 4, revoked_at: null, expires_at: new Date(Date.now() + 86400000) }],
+    ["920", { id: 920, user_id: 20, revoked_at: null, expires_at: new Date(Date.now() + 86400000) }],
+    ["921", { id: 921, user_id: 21, revoked_at: null, expires_at: new Date(Date.now() + 86400000) }],
   ]);
 
   const state = { audits: [], orderDetailCalls: [] };
@@ -135,22 +183,128 @@ function buildSecurityHarness(options = {}) {
   };
 
   const orderRepository = {
+    async listOrders() {
+      return {
+        rows: [
+          {
+            id: 101,
+            order_code: "ORD-SG-20261220-001",
+            branch_id: 1,
+            branch_code: "SG",
+            customer_phone_snapshot: CUSTOMER_PHONE,
+            delivery_address_snapshot: "12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM",
+            status: "PREPARING",
+            payment_status: "UNPAID",
+          },
+          {
+            id: 102,
+            order_code: "ORD-BL-20261220-001",
+            branch_id: 2,
+            branch_code: "BL",
+            customer_phone_snapshot: CUSTOMER_PHONE,
+            delivery_address_snapshot: "88 Lê Lợi, Phường 1, Bảo Lộc",
+            status: "PREPARING",
+            payment_status: "UNPAID",
+          },
+        ],
+        total: 2,
+      };
+    },
     async findOrderDetailById(id) {
       state.orderDetailCalls.push(Number(id));
+      const isSg = Number(id) === 101;
       return {
         id: Number(id),
-        order_code: "ORD-BL-20261220-001",
-        branch_id: 2,
-        branch_code: "BL",
+        order_code: isSg ? "ORD-SG-20261220-001" : "ORD-BL-20261220-001",
+        branch_id: isSg ? 1 : 2,
+        branch_code: isSg ? "SG" : "BL",
         customer_id: 1,
         assigned_shipper_user_id: 4, // Cùng shipper nhưng KHÁC chi nhánh (BL vs SG).
         customer_name_snapshot: "Chị Lan",
         customer_phone_snapshot: CUSTOMER_PHONE,
-        delivery_address_snapshot: "88 Lê Lợi, Quận 1",
+        delivery_address_snapshot: "88 Lê Lợi, Phường 1, Bảo Lộc",
         delivery_method: "INTERNAL_BIKE",
         status: "DELIVERING",
         payment_status: "UNPAID",
         items: [],
+      };
+    },
+  };
+
+  const inventoryRepository = {
+    async listInventoryBatches() {
+      const base = {
+        product_id: 1,
+        product_name: "Sữa chua nếp cẩm",
+        shelf_life_days: 9,
+        expiring_soon_days: 2,
+        cooked_date: "2026-12-18",
+        expires_at: new Date(Date.now() + 86400000 * 5).toISOString(),
+        initial_quantity: 40,
+        remaining_quantity: 30,
+        funding_source: "BRANCH_FUND",
+        purchase_note: null,
+      };
+      return {
+        data: [
+          {
+            ...base,
+            id: 301,
+            branch_id: 1,
+            branch_code: "SG",
+            branch_name: "Sài Gòn",
+            batch_code: "SG-20261218-01",
+            ingredient_cost_vnd: 200000,
+            unit_actual_cost_vnd: 4000,
+          },
+          {
+            ...base,
+            id: 302,
+            branch_id: 2,
+            branch_code: "BL",
+            branch_name: "Bảo Lộc",
+            batch_code: "BL-20261218-01",
+            ingredient_cost_vnd: 220000,
+            unit_actual_cost_vnd: 4500,
+          },
+        ],
+        total: 2,
+        summary: { available_quantity: 60, expiring_soon_quantity: 0, expired_quantity: 0 },
+      };
+    },
+  };
+
+  const deliveryRepository = {
+    async listDeliveries() {
+      const base = {
+        delivery_method: "INTERNAL_BIKE",
+        delivery_scheduled_at: new Date().toISOString(),
+        status: "READY_FOR_DELIVERY",
+        payment_status: "UNPAID",
+        customer_name_snapshot: "Chị Lan",
+        customer_phone_snapshot: CUSTOMER_PHONE,
+        total_payable_vnd: 45000,
+      };
+      return {
+        rows: [
+          {
+            ...base,
+            id: 401,
+            order_code: "ORD-SG-20261220-001",
+            branch_id: 1,
+            branch_code: "SG",
+            delivery_address_snapshot: "12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM",
+          },
+          {
+            ...base,
+            id: 402,
+            order_code: "ORD-BL-20261220-001",
+            branch_id: 2,
+            branch_code: "BL",
+            delivery_address_snapshot: "88 Lê Lợi, Phường 1, Bảo Lộc",
+          },
+        ],
+        total: 2,
       };
     },
   };
@@ -181,6 +335,8 @@ function buildSecurityHarness(options = {}) {
     auditLogRepository,
     customerRepository,
     orderRepository,
+    inventoryRepository,
+    deliveryRepository,
     reportRepository,
     appEnv,
     jwtSecret: TEST_JWT_SECRET,
@@ -473,5 +629,59 @@ describe("T4 — chặn khóa JWT dự phòng ở staging/production", () => {
     delete process.env.JWT_SECRET;
 
     expect(() => createApp({ appEnv: "staging", jwtSecret: TEST_JWT_SECRET })).not.toThrow();
+  });
+});
+
+describe("TD-018 — xét quyền field-level theo branch_id từng dòng (đa vai trò chéo chi nhánh)", () => {
+  it("BRANCH_OPS SG + SALE_CSKH BL: inventory giữ giá vốn dòng SG, ẩn giá vốn dòng BL", async () => {
+    const { app, accessCookie } = buildSecurityHarness();
+    const cookie = await accessCookie(20, 920);
+
+    const res = await request(app).get("/api/inventory/batches").set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    const sgRow = res.body.data.find((row) => row.branch_id === 1);
+    const blRow = res.body.data.find((row) => row.branch_id === 2);
+    expect(sgRow.unit_actual_cost_vnd).toBe(4000);
+    expect(sgRow.ingredient_cost_vnd).toBe(200000);
+    expect(blRow).not.toHaveProperty("unit_actual_cost_vnd");
+    expect(blRow).not.toHaveProperty("ingredient_cost_vnd");
+  });
+
+  it("BRANCH_OPS SG + SALE_CSKH BL: orders che SĐT/địa chỉ dòng SG, giữ nguyên dòng BL", async () => {
+    const { app, accessCookie } = buildSecurityHarness();
+    const cookie = await accessCookie(20, 920);
+
+    const listRes = await request(app).get("/api/orders").set("Cookie", cookie);
+    expect(listRes.status).toBe(200);
+    const sgOrder = listRes.body.data.find((row) => row.branch_id === 1);
+    const blOrder = listRes.body.data.find((row) => row.branch_id === 2);
+    expect(sgOrder.customer_phone_snapshot).toBe("0909***777");
+    expect(sgOrder.delivery_address_snapshot).toContain("***");
+    expect(blOrder.customer_phone_snapshot).toBe(CUSTOMER_PHONE);
+    expect(blOrder.delivery_address_snapshot).toBe("88 Lê Lợi, Phường 1, Bảo Lộc");
+
+    const sgDetail = await request(app).get("/api/orders/101").set("Cookie", cookie);
+    expect(sgDetail.status).toBe(200);
+    expect(sgDetail.body.customer_phone_snapshot).toBe("0909***777");
+    expect(sgDetail.body.delivery_address_snapshot).toContain("***");
+
+    const blDetail = await request(app).get("/api/orders/102").set("Cookie", cookie);
+    expect(blDetail.status).toBe(200);
+    expect(blDetail.body.customer_phone_snapshot).toBe(CUSTOMER_PHONE);
+    expect(blDetail.body.delivery_address_snapshot).toBe("88 Lê Lợi, Phường 1, Bảo Lộc");
+  });
+
+  it("BRANCH_OPS SG + SHIPPER BL: deliveries che SĐT/địa chỉ dòng SG, giữ nguyên dòng BL", async () => {
+    const { app, accessCookie } = buildSecurityHarness();
+    const cookie = await accessCookie(21, 921);
+
+    const res = await request(app).get("/api/deliveries").set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    const sgRow = res.body.data.find((row) => row.branch_id === 1);
+    const blRow = res.body.data.find((row) => row.branch_id === 2);
+    expect(sgRow.customer_phone_snapshot).toBe("0909***777");
+    expect(sgRow.delivery_address).toContain("***");
+    expect(blRow.customer_phone_snapshot).toBe(CUSTOMER_PHONE);
+    expect(blRow.delivery_address).toBe("88 Lê Lợi, Phường 1, Bảo Lộc");
   });
 });

@@ -2,38 +2,25 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError } from "@/api/client";
 import {
   exportPnlReport,
   getPnlReport,
   type PnlExportFormat,
   type PnlReportResponse,
 } from "@/api/reports";
+import { toUiErrorWithFallback, type UiActionError } from "@/lib/api-error";
+import { formatDateToYmdVn } from "@/lib/date-vn";
 
 export type PnlPeriodPreset = "THIS_MONTH" | "THIS_WEEK" | "CUSTOM";
 
-export interface PnlUiError {
-  code: string | null;
-  message: string;
-}
-
-const VN_YMD_FORMATTER = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function formatYmdVn(date: Date): string {
-  return VN_YMD_FORMATTER.format(date);
-}
+export type PnlUiError = UiActionError;
 
 /** Khoảng ngày mặc định theo giờ Việt Nam (`Tháng này` / `Tuần này`). */
 export function computePresetRange(
-  preset: PnlPeriodPreset,
+  preset: Exclude<PnlPeriodPreset, "CUSTOM"> | PnlPeriodPreset,
   today = new Date(),
 ): { from: string; to: string } {
-  const to = formatYmdVn(today);
+  const to = formatDateToYmdVn(today);
   if (preset === "THIS_WEEK") {
     const dayOfWeek = new Date(`${to}T00:00:00Z`).getUTCDay() || 7;
     const mondayMs = Date.parse(`${to}T00:00:00Z`) - (dayOfWeek - 1) * 86400000;
@@ -42,18 +29,9 @@ export function computePresetRange(
   return { from: `${to.slice(0, 7)}-01`, to };
 }
 
-function toUiError(err: unknown, fallbackMessage: string): PnlUiError {
-  if (err instanceof ApiError) {
-    return { code: err.code, message: err.message };
-  }
-  return { code: null, message: fallbackMessage };
-}
-
 /** Hook quản lý kỳ báo cáo, tải số liệu chống race và xuất CSV/PDF độc lập (`E6`). */
 export function usePnlReport() {
-  const initialRangeRef = useRef(computePresetRange("THIS_MONTH"));
-  const initialRange = initialRangeRef.current;
-
+  const [initialRange] = useState(() => computePresetRange("THIS_MONTH"));
   const [preset, setPreset] = useState<PnlPeriodPreset>("THIS_MONTH");
   const [from, setFrom] = useState(initialRange.from);
   const [to, setTo] = useState(initialRange.to);
@@ -72,13 +50,19 @@ export function usePnlReport() {
     setError(null);
     setExportError(null);
     try {
-      const data = await getPnlReport({ from: targetFrom || undefined, to: targetTo || undefined });
+      const data = await getPnlReport({
+        from: targetFrom || undefined,
+        to: targetTo || undefined,
+      });
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setReport(data);
     } catch (err) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setError(
-        toUiError(err, "Không tải được báo cáo lãi lỗ, vui lòng thử lại sau một chút."),
+        toUiErrorWithFallback(
+          err,
+          "Không tải được báo cáo lãi lỗ, vui lòng thử lại sau một chút.",
+        ),
       );
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) {
@@ -94,6 +78,24 @@ export function usePnlReport() {
       mountedRef.current = false;
     };
   }, [loadReport, initialRange.from, initialRange.to]);
+
+  // Khi quay lại tab sau nửa đêm, tự tính lại kỳ `Tháng này` / `Tuần này` nếu lệch ngày.
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState !== "visible") return;
+      if (preset === "CUSTOM") return;
+      const fresh = computePresetRange(preset);
+      if (fresh.from !== from || fresh.to !== to) {
+        setFrom(fresh.from);
+        setTo(fresh.to);
+        void loadReport(fresh.from, fresh.to);
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [preset, from, to, loadReport]);
 
   const handlePresetChange = useCallback(
     (nextPreset: PnlPeriodPreset) => {
@@ -117,13 +119,23 @@ export function usePnlReport() {
     setTo(value);
   }, []);
 
+  const resolveCurrentRange = useCallback(() => {
+    if (preset === "CUSTOM") return { from, to };
+    const fresh = computePresetRange(preset);
+    setFrom(fresh.from);
+    setTo(fresh.to);
+    return fresh;
+  }, [preset, from, to]);
+
   const handleViewReport = useCallback(() => {
-    void loadReport(from, to);
-  }, [from, to, loadReport]);
+    const range = resolveCurrentRange();
+    void loadReport(range.from, range.to);
+  }, [resolveCurrentRange, loadReport]);
 
   const handleRetry = useCallback(() => {
-    void loadReport(from, to);
-  }, [from, to, loadReport]);
+    const range = resolveCurrentRange();
+    void loadReport(range.from, range.to);
+  }, [resolveCurrentRange, loadReport]);
 
   const handleExport = useCallback(
     async (format: PnlExportFormat) => {
@@ -134,7 +146,7 @@ export function usePnlReport() {
       } catch (err) {
         if (!mountedRef.current) return;
         setExportError(
-          toUiError(
+          toUiErrorWithFallback(
             err,
             "Xuất báo cáo thất bại. Vui lòng thử lại; số liệu trên màn hình được giữ nguyên.",
           ),

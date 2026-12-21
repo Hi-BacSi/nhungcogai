@@ -1,18 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
-import { ApiError } from "@/api/client";
-import {
-  createMarketingExpense,
-  type BranchOption,
-  type MarketingExpenseCategory,
-  type MarketingFundingSource,
-  type PaymentChannel,
+import type {
+  BranchOption,
+  CreateMarketingExpensePayload,
+  MarketingExpenseCategory,
+  MarketingFundingSource,
+  PaymentChannel,
 } from "@/api/marketing-expenses";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { MarketingAllocationInputs } from "@/components/features/marketing-expenses/MarketingAllocationInputs";
 import {
   MARKETING_CATEGORY_OPTIONS,
   MARKETING_FUNDING_OPTIONS,
@@ -20,21 +17,23 @@ import {
   formatVnd,
   sumAllocationInputs,
   todayYmdVn,
-} from "./marketing-expense-utils";
+} from "@/components/features/marketing-expenses/marketing-expense-utils";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { mapApiError } from "@/lib/api-error";
 
 const ERROR_TEXT = {
   VAL_001: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
   VAL_003: "Giá trị số lượng hoặc số tiền phải lớn hơn 0.",
   VAL_004: "Ngày đã chọn không hợp lệ, vui lòng chọn lại mốc thời gian phù hợp.",
   BIZ_016: "Tổng số tiền phân bổ cho các chi nhánh phải bằng tổng khoản chi marketing.",
-  BIZ_015:
-    "Số dư quỹ chi nhánh không đủ cho khoản chi này hoặc phiếu chi đã được xử lý. Vui lòng chọn nguồn tiền khác hoặc kiểm tra lại phiếu.",
-  APP_002:
-    "Không tìm thấy dữ liệu yêu cầu, vui lòng tải lại trang hoặc kiểm tra lại đường dẫn.",
 } as const;
 
 export interface MarketingExpenseFormCardProps {
   branches: BranchOption[];
+  onSubmit: (payload: CreateMarketingExpensePayload) => Promise<unknown>;
   onCreated: () => void;
   onCancel: () => void;
 }
@@ -48,6 +47,7 @@ function parsePositiveInt(raw: string): number | null {
 
 export function MarketingExpenseFormCard({
   branches,
+  onSubmit,
   onCreated,
   onCancel,
 }: MarketingExpenseFormCardProps) {
@@ -118,24 +118,26 @@ export function MarketingExpenseFormCard({
     return { fieldErrors: next, code };
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function buildClientErrorMessage(code: string): string {
+    if (code === "BIZ-016") {
+      if (diff > 0) return `${ERROR_TEXT.BIZ_016} Còn thiếu: ${formatVnd(diff)}.`;
+      if (diff < 0) return `${ERROR_TEXT.BIZ_016} Phân bổ thừa: ${formatVnd(Math.abs(diff))}.`;
+      return ERROR_TEXT.BIZ_016;
+    }
+    if (code === "VAL-004") return ERROR_TEXT.VAL_004;
+    if (code === "VAL-003") return ERROR_TEXT.VAL_003;
+    return ERROR_TEXT.VAL_001;
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const clientError = validateClient();
     if (clientError) {
       setFieldErrors(clientError.fieldErrors);
-      const msg =
-        clientError.code === "BIZ-016"
-          ? diff > 0
-            ? `${ERROR_TEXT.BIZ_016} Còn thiếu: ${formatVnd(diff)}.`
-            : diff < 0
-              ? `${ERROR_TEXT.BIZ_016} Phân bổ thừa: ${formatVnd(Math.abs(diff))}.`
-              : ERROR_TEXT.BIZ_016
-          : clientError.code === "VAL-004"
-            ? ERROR_TEXT.VAL_004
-            : clientError.code === "VAL-003"
-              ? ERROR_TEXT.VAL_003
-              : ERROR_TEXT.VAL_001;
-      setSubmitError({ code: clientError.code, message: msg });
+      setSubmitError({
+        code: clientError.code,
+        message: buildClientErrorMessage(clientError.code),
+      });
       return;
     }
 
@@ -150,7 +152,7 @@ export function MarketingExpenseFormCard({
     setFieldErrors({});
     setSubmitError(null);
     try {
-      await createMarketingExpense({
+      await onSubmit({
         category: category as MarketingExpenseCategory,
         expense_date: expenseDate,
         total_amount_vnd: totalNumber,
@@ -161,16 +163,9 @@ export function MarketingExpenseFormCard({
       });
       onCreated();
     } catch (err) {
-      if (err instanceof ApiError) {
-        setSubmitError({ code: err.code, message: err.message });
-        const mapped: Record<string, string> = {};
-        for (const detail of err.details ?? []) {
-          if (detail.field) mapped[detail.field] = err.message;
-        }
-        setFieldErrors(mapped);
-      } else {
-        setSubmitError({ code: "APP-000", message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút." });
-      }
+      const mapped = mapApiError(err);
+      setSubmitError(mapped.general);
+      setFieldErrors(mapped.fieldErrors);
     } finally {
       setSubmitting(false);
     }
@@ -198,41 +193,22 @@ export function MarketingExpenseFormCard({
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="mkt-category"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Hạng mục <span style={{ color: "var(--color-error)" }}>*</span>
-          </label>
-          <select
-            id="mkt-category"
-            value={category}
-            disabled={submitting}
-            onChange={(e) => setCategory(e.target.value as MarketingExpenseCategory | "")}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: fieldErrors.category ? "var(--color-error)" : "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
-          >
-            <option value="">-- Chọn hạng mục --</option>
-            {MARKETING_CATEGORY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {fieldErrors.category && (
-            <p role="alert" style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}>
-              {fieldErrors.category}
-            </p>
-          )}
-        </div>
+        <Select
+          id="mkt-category"
+          label="Hạng mục"
+          requiredMark
+          value={category}
+          disabled={submitting}
+          error={fieldErrors.category ?? null}
+          onChange={(e) => setCategory(e.target.value as MarketingExpenseCategory | "")}
+        >
+          <option value="">-- Chọn hạng mục --</option>
+          {MARKETING_CATEGORY_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Select>
 
         <Input
           id="mkt-date"
@@ -261,117 +237,45 @@ export function MarketingExpenseFormCard({
           onChange={(e) => setTotalInput(e.target.value)}
         />
 
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="mkt-funding"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Nguồn tiền <span style={{ color: "var(--color-error)" }}>*</span>
-          </label>
-          <select
-            id="mkt-funding"
-            value={fundingSource}
-            disabled={submitting}
-            onChange={(e) => setFundingSource(e.target.value as MarketingFundingSource)}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
-          >
-            {MARKETING_FUNDING_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select
+          id="mkt-funding"
+          label="Nguồn tiền"
+          requiredMark
+          value={fundingSource}
+          disabled={submitting}
+          onChange={(e) => setFundingSource(e.target.value as MarketingFundingSource)}
+        >
+          {MARKETING_FUNDING_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Select>
 
-        <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-          <label
-            htmlFor="mkt-channel"
-            className="font-medium"
-            style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}
-          >
-            Kênh thanh toán
-          </label>
-          <select
-            id="mkt-channel"
-            value={paymentChannel}
-            disabled={submitting}
-            onChange={(e) => setPaymentChannel(e.target.value as PaymentChannel)}
-            className="ncg-touch-target rounded border px-3 py-2"
-            style={{
-              borderRadius: "var(--radius-control)",
-              borderColor: "var(--color-border)",
-              backgroundColor: "var(--color-bg)",
-              color: "var(--color-text)",
-              fontSize: "16px",
-            }}
-          >
-            {PAYMENT_CHANNEL_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select
+          id="mkt-channel"
+          label="Kênh thanh toán"
+          value={paymentChannel}
+          disabled={submitting}
+          onChange={(e) => setPaymentChannel(e.target.value as PaymentChannel)}
+        >
+          {PAYMENT_CHANNEL_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </Select>
       </div>
 
-      <fieldset
-        className="flex flex-col"
-        style={{ gap: "var(--space-sm)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-control)", padding: "var(--space-lg)" }}
-      >
-        <legend className="font-medium px-1" style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}>
-          Phân bổ theo chi nhánh <span style={{ color: "var(--color-error)" }}>*</span>
-        </legend>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {branches.map((branch) => {
-            const key = String(branch.id);
-            const val = allocInputs[key] ?? "";
-            return (
-              <Input
-                key={key}
-                id={`mkt-alloc-${key}`}
-                label={`Phân bổ ${branch.name} (VND)`}
-                type="number"
-                min={0}
-                step={1000}
-                inputMode="numeric"
-                placeholder="0"
-                value={val}
-                disabled={submitting}
-                error={fieldErrors[`alloc_${key}`] ?? null}
-                onChange={(e) => updateAllocation(key, e.target.value)}
-              />
-            );
-          })}
-        </div>
-
-        <p
-          data-testid="marketing-allocation-diff"
-          style={{
-            color: diff === 0 && totalNumber > 0 ? "var(--color-success)" : "var(--color-text-muted)",
-            fontSize: "var(--text-caption)",
-          }}
-        >
-          {diff === 0 && totalNumber > 0
-            ? "Đã phân bổ đủ tổng khoản chi."
-            : diff > 0
-              ? `Chênh lệch còn thiếu: ${formatVnd(diff)}`
-              : `Chênh lệch phân bổ thừa: ${formatVnd(Math.abs(diff))}`}
-        </p>
-        {fieldErrors.allocations && (
-          <p role="alert" style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}>
-            {fieldErrors.allocations}
-          </p>
-        )}
-      </fieldset>
+      <MarketingAllocationInputs
+        branches={branches}
+        allocInputs={allocInputs}
+        fieldErrors={fieldErrors}
+        submitting={submitting}
+        totalNumber={totalNumber}
+        diff={diff}
+        onAllocationChange={updateAllocation}
+      />
 
       <Input
         id="mkt-note"

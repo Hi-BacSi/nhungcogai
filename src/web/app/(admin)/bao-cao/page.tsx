@@ -6,6 +6,7 @@ import { PnlFilterBar } from "@/components/features/reports/PnlFilterBar";
 import { Alert } from "@/components/ui/Alert";
 import { StateView } from "@/components/ui/StateView";
 import { usePnlReport } from "@/hooks/use-pnl-report";
+import { WARNING_COLORS } from "@/lib/constants";
 
 /**
  * SCR-09: Báo cáo Lãi lỗ theo chi nhánh (`/bao-cao`, UC-32).
@@ -64,7 +65,7 @@ export default function PnlReportPage() {
         onExport={(format) => void handleExport(format)}
       />
 
-      {exportError && (
+      {exportError && !error && (
         <Alert
           variant="error"
           code={exportError.code}
@@ -94,9 +95,9 @@ export default function PnlReportPage() {
                 role="note"
                 data-testid="pnl-e4-banner"
                 style={{
-                  border: "1px solid #fcd34d",
-                  backgroundColor: "#fef3c7",
-                  color: "#92400e",
+                  border: `1px solid ${WARNING_COLORS.border}`,
+                  backgroundColor: WARNING_COLORS.bg,
+                  color: WARNING_COLORS.text,
                   borderRadius: "var(--radius-control)",
                   padding: "var(--space-lg)",
                   fontSize: "var(--text-body)",

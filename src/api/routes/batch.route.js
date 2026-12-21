@@ -10,6 +10,8 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ROLES } from "../config/roles.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { parseSort as parseSortWith } from "../lib/query-helpers.js";
 import { validateBody, validateQuery } from "../middlewares/validate.js";
 
 const BATCH_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
@@ -40,28 +42,8 @@ const ALLOWED_LIST_FIELDS = new Set([
   "updated_at",
 ]);
 
-/** Kiểm tra chuỗi YYYY-MM-DD là ngày thật trên lịch (chặn 2026-02-30). */
-function isValidCalendarYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  return new Date(ms).toISOString().slice(0, 10) === value;
-}
-
 function parseSort(raw) {
-  if (!raw) return { sortBy: "cooked_date", sortDir: "DESC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
+  return parseSortWith(raw, ALLOWED_SORT_FIELDS, { sortBy: "cooked_date", sortDir: "DESC" });
 }
 
 const listBatchesQuerySchema = z

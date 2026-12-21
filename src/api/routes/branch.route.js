@@ -8,6 +8,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ALL_ROLES } from "../config/roles.js";
+import { parseSort as parseSortWith, pickFields } from "../lib/query-helpers.js";
 import { validateQuery } from "../middlewares/validate.js";
 
 const ALLOWED_STATUSES = new Set(["NOT_OPENED", "ACTIVE", "PAUSED"]);
@@ -23,19 +24,7 @@ const ALLOWED_RETURN_FIELDS = new Set([
 ]);
 
 function parseSort(raw) {
-  if (!raw) return { sortBy: "code", sortDir: "ASC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
+  return parseSortWith(raw, ALLOWED_SORT_FIELDS, { sortBy: "code", sortDir: "ASC" });
 }
 
 const listBranchesQuerySchema = z
@@ -88,19 +77,6 @@ const listBranchesQuerySchema = z
   })
   .strict();
 
-function pickBranchFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const picked = {};
-    for (const key of fields) {
-      if (Object.prototype.hasOwnProperty.call(row, key)) {
-        picked[key] = row[key];
-      }
-    }
-    return picked;
-  });
-}
-
 /**
  * Tạo router `/api/branches`.
  * @param {{
@@ -132,7 +108,7 @@ export function createBranchRouter({ branchService, authn, authz }) {
           },
         });
         res.status(200).json({
-          data: pickBranchFields(result.data, req.query.fields),
+          data: pickFields(result.data, req.query.fields),
           meta: result.meta,
         });
       } catch (err) {
