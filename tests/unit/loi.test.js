@@ -14,8 +14,8 @@ import {
  * Không cần mạng, không cần PostgreSQL.
  */
 describe("loi.js — bảng mã lỗi", () => {
-  it("có đủ 33 mã theo docs/bang-ma-loi.md v1.3", () => {
-    expect(Object.keys(ERROR_CATALOG)).toHaveLength(33);
+  it("có đủ 34 mã theo docs/bang-ma-loi.md v1.4", () => {
+    expect(Object.keys(ERROR_CATALOG)).toHaveLength(34);
   });
 
   it("nhận diện mã đúng/sai", () => {
@@ -24,6 +24,7 @@ describe("loi.js — bảng mã lỗi", () => {
     expect(isKnownErrorCode("BIZ-014")).toBe(true);
     expect(isKnownErrorCode("BIZ-015")).toBe(true);
     expect(isKnownErrorCode("BIZ-016")).toBe(true);
+    expect(isKnownErrorCode("BIZ-017")).toBe(true);
     expect(isKnownErrorCode("BIZ-999")).toBe(false);
   });
 });

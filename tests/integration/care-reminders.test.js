@@ -237,6 +237,7 @@ async function buildCareRemindersHarness() {
     ],
     payments: [],
     careReminders: [],
+    customerCareLogs: [],
     statusHistories: [],
     ledgers: [],
     audits: [],
@@ -250,6 +251,7 @@ async function buildCareRemindersHarness() {
         orders: state.orders,
         payments: state.payments,
         careReminders: state.careReminders,
+        customerCareLogs: state.customerCareLogs,
         statusHistories: state.statusHistories,
         ledgers: state.ledgers,
         customers: state.customers,
@@ -260,6 +262,7 @@ async function buildCareRemindersHarness() {
         state.orders = snapshot.orders;
         state.payments = snapshot.payments;
         state.careReminders = snapshot.careReminders;
+        state.customerCareLogs = snapshot.customerCareLogs;
         state.statusHistories = snapshot.statusHistories;
         state.ledgers = snapshot.ledgers;
         state.customers = snapshot.customers;
@@ -409,6 +412,8 @@ async function buildCareRemindersHarness() {
       branch_name: branch?.name ?? null,
       customer_name: customer?.full_name ?? "",
       customer_phone: customer?.phone ?? "",
+      customer_care_status: customer?.care_status ?? "ACTIVE",
+      customer_care_pause_reason: customer?.care_pause_reason ?? null,
       order_code: order?.order_code ?? "",
       assigned_sale_name: owner?.full_name ?? "",
     };
@@ -542,6 +547,143 @@ async function buildCareRemindersHarness() {
     },
     async findCareReminderById(id) {
       const row = state.careReminders.find((r) => Number(r.id) === Number(id) && !r.deleted_at);
+      return row ? decorateReminder(row) : null;
+    },
+    async lockCareReminderById(id) {
+      const row = state.careReminders.find((r) => Number(r.id) === Number(id) && !r.deleted_at);
+      if (!row) return null;
+      const c = state.customers.find((item) => Number(item.id) === Number(row.customer_id));
+      return {
+        ...row,
+        customer_name: c?.full_name ?? "",
+        customer_phone: c?.phone ?? "",
+        default_address: c?.default_address ?? null,
+        care_owner_user_id: c?.care_owner_user_id ?? row.assigned_sale_user_id,
+        customer_care_status: c?.care_status ?? "ACTIVE",
+        care_pause_reason: c?.care_pause_reason ?? null,
+      };
+    },
+    async completeCareReminder(id) {
+      const row = state.careReminders.find(
+        (r) => Number(r.id) === Number(id) && r.status === "PENDING" && !r.deleted_at,
+      );
+      if (!row) return null;
+      row.status = "COMPLETED";
+      row.closed_at = new Date().toISOString();
+      row.updated_at = row.closed_at;
+      return row;
+    },
+    async insertFollowUpReminder(data) {
+      if (
+        state.careReminders.some(
+          (r) =>
+            Number(r.customer_id) === Number(data.customerId) &&
+            r.status === "PENDING" &&
+            !r.deleted_at,
+        )
+      ) {
+        throw Object.assign(new Error("duplicate customer pending reminder"), { code: "23505" });
+      }
+      const row = {
+        id: nextId++,
+        branch_id: data.branchId,
+        customer_id: data.customerId,
+        source_order_id: data.sourceOrderId,
+        assigned_sale_user_id: data.assignedSaleUserId,
+        paid_box_quantity: data.paidBoxQuantity,
+        reminder_days: data.reminderDays,
+        due_date: data.dueDate,
+        status: "PENDING",
+        superseded_by_reminder_id: null,
+        parent_reminder_id: data.parentReminderId,
+        closed_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        deleted_at: null,
+      };
+      state.careReminders.push(row);
+      return decorateReminder(row);
+    },
+    async pauseCustomerCare(customerId, reason) {
+      const c = state.customers.find((item) => Number(item.id) === Number(customerId));
+      if (!c) return null;
+      c.care_status = "PAUSED";
+      c.care_pause_reason = reason;
+      c.care_paused_at = new Date().toISOString();
+      return c;
+    },
+    async resumeCustomerCare(customerId) {
+      const c = state.customers.find((item) => Number(item.id) === Number(customerId));
+      if (!c) return null;
+      c.care_status = "ACTIVE";
+      c.care_pause_reason = null;
+      c.care_paused_at = null;
+      return c;
+    },
+    async insertCustomerCareLog(data) {
+      if (
+        data.careReminderId != null &&
+        ["REORDERED", "STILL_HAS_STOCK", "TASTE_MISMATCH", "UNREACHABLE"].includes(data.outcomeCode) &&
+        state.customerCareLogs.some(
+          (l) => Number(l.care_reminder_id) === Number(data.careReminderId) && !l.deleted_at,
+        )
+      ) {
+        return null;
+      }
+      const actor = users.get(String(data.actorUserId));
+      const branch = branches.find((b) => Number(b.id) === Number(data.branchId));
+      const row = {
+        id: nextId++,
+        branch_id: data.branchId ?? null,
+        branch_name: branch?.name ?? null,
+        customer_id: data.customerId,
+        care_reminder_id: data.careReminderId ?? null,
+        actor_user_id: data.actorUserId,
+        actor_name: actor?.full_name ?? "",
+        outcome_code: data.outcomeCode,
+        taste_reason: data.tasteReason ?? null,
+        next_follow_up_date: data.nextFollowUpDate ?? null,
+        follow_up_reminder_id: data.followUpReminderId ?? null,
+        note: data.note ?? null,
+        contacted_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+      };
+      state.customerCareLogs.push(row);
+      return row;
+    },
+    async listCustomerCareLogs({ customerId, page = 1, limit = 20 }) {
+      const rows = state.customerCareLogs.filter(
+        (l) => Number(l.customer_id) === Number(customerId) && !l.deleted_at,
+      );
+      const start = (page - 1) * limit;
+      return { items: rows.slice(start, start + limit), total: rows.length };
+    },
+    async findCustomerCareProfile(customerId) {
+      const c = state.customers.find((item) => Number(item.id) === Number(customerId) && !item.deleted_at);
+      if (!c) return null;
+      const owner = users.get(String(c.care_owner_user_id));
+      const branchIds = new Set();
+      for (const r of state.careReminders) {
+        if (Number(r.customer_id) === Number(c.id) && !r.deleted_at) branchIds.add(Number(r.branch_id));
+      }
+      for (const o of state.orders) {
+        if (Number(o.customer_id) === Number(c.id) && !o.deleted_at) branchIds.add(Number(o.branch_id));
+      }
+      const latestReminder = [...state.careReminders]
+        .reverse()
+        .find((r) => Number(r.customer_id) === Number(c.id) && !r.deleted_at);
+      return {
+        ...c,
+        care_owner_name: owner?.full_name ?? null,
+        branch_ids: [...branchIds],
+        latest_branch_id: latestReminder?.branch_id ?? [...branchIds][0] ?? null,
+      };
+    },
+    async findPendingReminderByCustomerId(customerId) {
+      const row = state.careReminders.find(
+        (r) => Number(r.customer_id) === Number(customerId) && r.status === "PENDING" && !r.deleted_at,
+      );
       return row ? decorateReminder(row) : null;
     },
     async findRecentCompletedOrdersByCustomer(customerId) {
@@ -902,5 +1044,289 @@ describe("UC-25 /api/care-reminders — integration & hồi quy", () => {
       .get("/api/care-reminders?due_scope=all&status=SUPERSEDED")
       .set("Cookie", admin);
     expect(okAll.status).toBe(200);
+  });
+});
+
+
+describe("UC-26 /api/care-reminders/:id/outcomes & /api/customers/:id/* — integration & ngoại lệ", () => {
+  async function seedReminderForCustomer(app, state, loginAs, { customerIndex = 0, orderId = 101, dueDate = "2026-12-21" } = {}) {
+    const admin = await loginAs("admin@local");
+    const saleX = await loginAs("sale.x@local");
+    const customer = state.customers[customerIndex];
+    const order = state.orders.find((o) => Number(o.id) === Number(orderId));
+    const nextReminderId =
+      state.careReminders.length > 0
+        ? Math.max(...state.careReminders.map((r) => Number(r.id))) + 1
+        : 9001;
+    const saved = {
+      id: nextReminderId,
+      branch_id: 1,
+      customer_id: customer.id,
+      source_order_id: order.id,
+      assigned_sale_user_id: 2,
+      paid_box_quantity: 10,
+      reminder_days: 5,
+      due_date: dueDate,
+      status: "PENDING",
+      superseded_by_reminder_id: null,
+      parent_reminder_id: null,
+      closed_at: null,
+      created_at: "2026-12-21T01:00:00.000Z",
+      updated_at: "2026-12-21T01:00:00.000Z",
+      deleted_at: null,
+    };
+    state.careReminders.push(saved);
+    return { admin, saleX, customer, reminder: saved };
+  }
+
+  it("TC-107: REORDERED đóng nhắc COMPLETED, lưu lịch sử và trả create_order_prefill", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, customer, reminder } = await seedReminderForCustomer(app, state, loginAs);
+
+    const res = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "REORDERED", note: "Khách đặt lại 10 hộp" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.reminder.status).toBe("COMPLETED");
+    expect(res.body.create_order_prefill).toMatchObject({
+      customer_id: customer.id,
+      customer_phone: customer.phone,
+      customer_name: customer.full_name,
+    });
+    expect(state.customerCareLogs).toHaveLength(1);
+    expect(state.customerCareLogs[0].outcome_code).toBe("REORDERED");
+  });
+
+  it("TC-108: GET /api/customers/:id/care-history trả đủ lịch sử chăm sóc và đúng phân trang meta", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, customer, reminder } = await seedReminderForCustomer(app, state, loginAs);
+
+    const validFuture = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+    await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "STILL_HAS_STOCK", next_follow_up_date: validFuture, note: "Còn 3 hộp" });
+
+    const history = await request(app)
+      .get(`/api/customers/${customer.id}/care-history`)
+      .set("Cookie", saleX);
+    expect(history.status).toBe(200);
+    expect(history.body.customer.id).toBe(customer.id);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0]).toMatchObject({
+      outcome_code: "STILL_HAS_STOCK",
+      actor_name: "Sale X",
+      note: "Còn 3 hộp",
+    });
+    expect(history.body.meta).toMatchObject({ page: 1, limit: 20, total: 1, total_pages: 1 });
+  });
+
+  it("TC-109: STILL_HAS_STOCK tạo nhắc nối tiếp đúng ngày hẹn lại và giữ assigned_sale_user_id", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, reminder } = await seedReminderForCustomer(app, state, loginAs);
+    const futureDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+
+    const res = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "STILL_HAS_STOCK", next_follow_up_date: futureDate });
+
+    expect(res.status).toBe(201);
+    expect(res.body.reminder.status).toBe("COMPLETED");
+    expect(res.body.follow_up_reminder).toMatchObject({
+      status: "PENDING",
+      due_date: futureDate,
+      parent_reminder_id: reminder.id,
+      assigned_sale_user_id: 2,
+    });
+  });
+
+  it("TC-110/TC-112: bỏ trống ngày gọi lại, bỏ trống lý do khẩu vị, bỏ trống outcome_code bị chặn", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, reminder } = await seedReminderForCustomer(app, state, loginAs);
+
+    const noDate = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "STILL_HAS_STOCK", next_follow_up_date: "" });
+    expect(noDate.status).toBe(400);
+    expect(noDate.body.code).toBe("VAL-001");
+    expect(reminder.status).toBe("PENDING");
+
+    const noReason = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "TASTE_MISMATCH", taste_reason: "  " });
+    expect(noReason.status).toBe(422);
+    expect(noReason.body.code).toBe("BIZ-010");
+    expect(reminder.status).toBe("PENDING");
+
+    const noOutcome = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({});
+    expect(noOutcome.status).toBe(400);
+    expect(noOutcome.body.code).toBe("VAL-001");
+
+    const pastDate = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "STILL_HAS_STOCK", next_follow_up_date: "2020-01-01" });
+    expect(pastDate.status).toBe(422);
+    expect(pastDate.body.code).toBe("VAL-004");
+
+    const badId = await request(app)
+      .post("/api/care-reminders/abc/outcomes")
+      .set("Cookie", saleX)
+      .send({ outcome_code: "REORDERED" });
+    expect(badId.status).toBe(400);
+    expect(badId.body.code).toBe("VAL-001");
+  });
+
+  it("TC-111: TASTE_MISMATCH chuyển khách PAUSED, không tạo nhắc và chặn gọi tiếp (E4/E5)", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, customer, reminder } = await seedReminderForCustomer(app, state, loginAs);
+
+    const res = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "TASTE_MISMATCH", taste_reason: "chua quá" });
+    expect(res.status).toBe(201);
+    expect(res.body.customer_care_status).toBe("PAUSED");
+    expect(customer.care_status).toBe("PAUSED");
+    expect(customer.care_pause_reason).toBe("chua quá");
+
+    // E5: đã đóng nhắc → 409 BIZ-017
+    const again = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "REORDERED" });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("BIZ-017");
+  });
+
+  it("E4 đồng thời: khách bị Tạm dừng nhắc trong lúc xử lý kết quả → 409 BIZ-017, không tạo nhắc nối tiếp", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, customer, reminder } = await seedReminderForCustomer(app, state, loginAs);
+    const futureDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+
+    // Mô phỏng một giao dịch khác đã tạm dừng khách (vd. TASTE_MISMATCH song song)
+    // ngay trước khi request này khóa tới dòng `customers`.
+    customer.care_status = "PAUSED";
+    customer.care_pause_reason = "chua quá";
+
+    const res = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "STILL_HAS_STOCK", next_follow_up_date: futureDate });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("BIZ-017");
+    // Nhắc gốc vẫn PENDING (rollback toàn bộ) và không sinh nhắc kế tiếp nào.
+    expect(reminder.status).toBe("PENDING");
+    expect(
+      state.careReminders.filter((r) => Number(r.parent_reminder_id) === Number(reminder.id)),
+    ).toHaveLength(0);
+    expect(state.customerCareLogs).toHaveLength(0);
+  });
+
+  it("TC-113: vai trò không được phép và Sale không phụ trách/khác chi nhánh → 403 AUTH-002 + AUTH_DENIED; 401 khi chưa đăng nhập", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { admin, saleX, saleY, reminder, customer } = {
+      ...(await seedReminderForCustomer(app, state, loginAs)),
+      saleY: await loginAs("sale.y@local"),
+    };
+    const bep = await loginAs("bep.sg@local");
+    const shipper = await loginAs("shipper.sg@local");
+    const kt = await loginAs("ketoan@local");
+
+    expect((await request(app).post(`/api/care-reminders/${reminder.id}/outcomes`).send({ outcome_code: "REORDERED" })).status).toBe(401);
+    for (const cookie of [bep, shipper, kt, saleY]) {
+      const r = await request(app)
+        .post(`/api/care-reminders/${reminder.id}/outcomes`)
+        .set("Cookie", cookie)
+        .send({ outcome_code: "REORDERED" });
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe("AUTH-002");
+    }
+
+    // Sale Y không phụ trách khách → 403 trên cả 3 route /customers/:id/*
+    for (const req of [
+      request(app).get(`/api/customers/${customer.id}/care-history`).set("Cookie", saleY),
+      request(app).post(`/api/customers/${customer.id}/care-notes`).set("Cookie", saleY).send({ note: "Hack" }),
+      request(app).post(`/api/customers/${customer.id}/resume-care`).set("Cookie", saleY).send({}),
+    ]) {
+      const r = await req;
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe("AUTH-002");
+    }
+    expect(state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED).length).toBeGreaterThanOrEqual(4);
+    expect(reminder.status).toBe("PENDING");
+    expect(state.customerCareLogs).toHaveLength(0);
+
+    // Nhắc khách PAUSED → add note & resume-care bởi Sale X thành công
+    await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "TASTE_MISMATCH", taste_reason: "ngọt quá" });
+    const noteRes = await request(app)
+      .post(`/api/customers/${customer.id}/care-notes`)
+      .set("Cookie", saleX)
+      .send({ note: "Ghi chú bổ sung", care_reminder_id: reminder.id });
+    expect(noteRes.status).toBe(201);
+    const resumeRes = await request(app)
+      .post(`/api/customers/${customer.id}/resume-care`)
+      .set("Cookie", admin)
+      .send({});
+    expect(resumeRes.status).toBe(200);
+    expect(resumeRes.body.customer.care_status).toBe("ACTIVE");
+  });
+
+  it("TC-114 & gửi đúp song song: 1×201 + 1×409 BIZ-017, biên note 500/501, UNREACHABLE + E6 quá hạn", async () => {
+    const { app, state, loginAs } = await buildCareRemindersHarness();
+    const { saleX, reminder } = await seedReminderForCustomer(app, state, loginAs, { dueDate: "2020-01-01" });
+
+    const overdueList = await request(app)
+      .get("/api/care-reminders?due_scope=overdue")
+      .set("Cookie", saleX);
+    expect(overdueList.status).toBe(200);
+    const overdueRow = overdueList.body.data.find((item) => Number(item.id) === reminder.id);
+    expect(overdueRow.is_overdue).toBe(true);
+
+    const note501 = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "REORDERED", note: "a".repeat(501) });
+    expect(note501.status).toBe(400);
+    expect(note501.body.code).toBe("VAL-001");
+
+    const note500 = await request(app)
+      .post(`/api/care-reminders/${reminder.id}/outcomes`)
+      .set("Cookie", saleX)
+      .send({ outcome_code: "REORDERED", note: "a".repeat(500) });
+    expect(note500.status).toBe(201);
+
+    // Promise.all gửi đúp trên 1 nhắc mới (khách B)
+    const { reminder: reminder2 } = await seedReminderForCustomer(app, state, loginAs, {
+      customerIndex: 1,
+      orderId: 102,
+    });
+    const [r1, r2] = await Promise.all([
+      request(app)
+        .post(`/api/care-reminders/${reminder2.id}/outcomes`)
+        .set("Cookie", saleX)
+        .send({ outcome_code: "UNREACHABLE" }),
+      request(app)
+        .post(`/api/care-reminders/${reminder2.id}/outcomes`)
+        .set("Cookie", saleX)
+        .send({ outcome_code: "UNREACHABLE" }),
+    ]);
+    expect([r1.status, r2.status].sort((a, b) => a - b)).toEqual([201, 409]);
+    const ok = r1.status === 201 ? r1 : r2;
+    const fail = r1.status === 409 ? r1 : r2;
+    expect(ok.body.follow_up_reminder.status).toBe("PENDING");
+    expect(fail.body.code).toBe("BIZ-017");
   });
 });

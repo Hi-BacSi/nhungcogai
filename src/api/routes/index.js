@@ -101,6 +101,7 @@ export function createApiRouter(deps = {}) {
       "/customers",
       createCustomerRouter({
         customerService: deps.customerService,
+        careReminderService: deps.careReminderService ?? null,
         authn: deps.authn,
         authz: deps.authz,
         customerSearchRateLimiter: deps.customerSearchRateLimiter,

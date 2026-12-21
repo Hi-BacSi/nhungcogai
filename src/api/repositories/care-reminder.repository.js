@@ -21,6 +21,10 @@ const SELECT_REMINDER_COLUMNS = `
   cr.customer_id,
   c.full_name AS customer_name,
   c.phone AS customer_phone,
+  c.care_owner_user_id,
+  c.care_status AS customer_care_status,
+  c.care_pause_reason AS customer_care_pause_reason,
+  c.care_paused_at AS customer_care_paused_at,
   cr.source_order_id,
   o.order_code,
   cr.assigned_sale_user_id,
@@ -30,6 +34,7 @@ const SELECT_REMINDER_COLUMNS = `
   TO_CHAR(cr.due_date, 'YYYY-MM-DD') AS due_date,
   cr.status,
   cr.superseded_by_reminder_id,
+  cr.parent_reminder_id,
   cr.closed_at,
   cr.created_at,
   cr.updated_at
@@ -268,9 +273,9 @@ export function createCareReminderRepository(deps = {}) {
     },
 
     /** Tìm 1 lịch nhắc theo ID kèm thông tin khách/đơn/người phụ trách. */
-    async findCareReminderById(id) {
-      const pool = requirePool();
-      const { rows } = await pool.query(
+    async findCareReminderById(id, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
         `SELECT ${SELECT_REMINDER_COLUMNS}
          FROM care_reminders cr
          JOIN branches b ON b.id = cr.branch_id
@@ -304,6 +309,209 @@ export function createCareReminderRepository(deps = {}) {
         [customerId, limit],
       );
       return rows;
+    },
+
+    /** Khóa dòng nhắc việc FOR UPDATE kèm trạng thái khách để xử lý kết quả UC-26. */
+    async lockCareReminderById(id, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT cr.id, cr.branch_id, cr.customer_id, cr.source_order_id,
+                cr.assigned_sale_user_id, cr.paid_box_quantity, cr.reminder_days,
+                TO_CHAR(cr.due_date, 'YYYY-MM-DD') AS due_date,
+                cr.status, cr.superseded_by_reminder_id, cr.parent_reminder_id,
+                cr.closed_at, cr.created_at, cr.updated_at,
+                c.full_name AS customer_name, c.phone AS customer_phone,
+                c.default_address, c.care_owner_user_id,
+                c.care_status AS customer_care_status,
+                c.care_pause_reason, c.care_paused_at
+         FROM care_reminders cr
+         JOIN customers c ON c.id = cr.customer_id AND c.deleted_at IS NULL
+         WHERE cr.id = $1 AND cr.deleted_at IS NULL
+         FOR UPDATE OF cr, c`,
+        [id],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Đóng nhắc việc PENDING sang COMPLETED (trả null nếu đã đóng trước đó). */
+    async completeCareReminder(id, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE care_reminders
+         SET status = 'COMPLETED', closed_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND status = 'PENDING' AND deleted_at IS NULL
+         RETURNING id, status, closed_at, updated_at`,
+        [id],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Chèn lịch nhắc nối tiếp (UC-26: STILL_HAS_STOCK / UNREACHABLE). */
+    async insertFollowUpReminder(data, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `INSERT INTO care_reminders (
+           branch_id, customer_id, source_order_id, assigned_sale_user_id,
+           paid_box_quantity, reminder_days, due_date, status, parent_reminder_id
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7::date,'PENDING',$8)
+         RETURNING id, branch_id, customer_id, source_order_id, assigned_sale_user_id,
+                   paid_box_quantity, reminder_days,
+                   TO_CHAR(due_date, 'YYYY-MM-DD') AS due_date,
+                   status, parent_reminder_id, closed_at, created_at`,
+        [
+          data.branchId,
+          data.customerId,
+          data.sourceOrderId,
+          data.assignedSaleUserId,
+          data.paidBoxQuantity,
+          data.reminderDays,
+          data.dueDate,
+          data.parentReminderId,
+        ],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Chuyển trạng thái chăm sóc khách sang PAUSED kèm lý do. */
+    async pauseCustomerCare(customerId, reason, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE customers
+         SET care_status = 'PAUSED', care_pause_reason = $2, care_paused_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id, care_status, care_pause_reason, care_paused_at`,
+        [customerId, reason],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Bật lại chăm sóc khách từ PAUSED sang ACTIVE. */
+    async resumeCustomerCare(customerId, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE customers
+         SET care_status = 'ACTIVE', care_pause_reason = NULL, care_paused_at = NULL, updated_at = NOW()
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id, care_status, care_pause_reason, care_paused_at`,
+        [customerId],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Chèn lịch sử chăm sóc; trả null nếu đã ghi kết quả cho nhắc việc này. */
+    async insertCustomerCareLog(data, client) {
+      const runner = client ?? requirePool();
+      try {
+        const { rows } = await runner.query(
+          `INSERT INTO customer_care_logs (
+             branch_id, customer_id, care_reminder_id, actor_user_id,
+             outcome_code, taste_reason, next_follow_up_date,
+             follow_up_reminder_id, note
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7::date,$8,$9)
+           RETURNING id, branch_id, customer_id, care_reminder_id, actor_user_id,
+                     outcome_code, taste_reason,
+                     TO_CHAR(next_follow_up_date, 'YYYY-MM-DD') AS next_follow_up_date,
+                     follow_up_reminder_id, note, contacted_at, created_at`,
+          [
+            data.branchId ?? null,
+            data.customerId,
+            data.careReminderId ?? null,
+            data.actorUserId,
+            data.outcomeCode,
+            data.tasteReason ?? null,
+            data.nextFollowUpDate ?? null,
+            data.followUpReminderId ?? null,
+            data.note ?? null,
+          ],
+        );
+        return rows[0] ?? null;
+      } catch (err) {
+        if (
+          err?.code === "23505" &&
+          err?.constraint === "uq_customer_care_logs_reminder_outcome"
+        ) {
+          return null;
+        }
+        throw err;
+      }
+    },
+
+    /** Danh sách lịch sử chăm sóc phân trang (2 truy vấn song song). */
+    async listCustomerCareLogs({ customerId, page, limit }) {
+      const pool = requirePool();
+      const offset = (page - 1) * limit;
+      const [countRes, listRes] = await Promise.all([
+        pool.query(
+          `SELECT COUNT(*)::int AS total
+           FROM customer_care_logs l
+           WHERE l.customer_id = $1 AND l.deleted_at IS NULL`,
+          [customerId],
+        ),
+        pool.query(
+          `SELECT l.id, l.branch_id, b.name AS branch_name,
+                  l.customer_id, l.care_reminder_id, l.actor_user_id,
+                  u.full_name AS actor_name, l.outcome_code, l.taste_reason,
+                  TO_CHAR(l.next_follow_up_date, 'YYYY-MM-DD') AS next_follow_up_date,
+                  l.follow_up_reminder_id, l.note, l.contacted_at, l.created_at
+           FROM customer_care_logs l
+           LEFT JOIN branches b ON b.id = l.branch_id
+           JOIN users u ON u.id = l.actor_user_id
+           WHERE l.customer_id = $1 AND l.deleted_at IS NULL
+           ORDER BY l.contacted_at DESC, l.id DESC
+           LIMIT $2 OFFSET $3`,
+          [customerId, limit, offset],
+        ),
+      ]);
+      return {
+        items: listRes.rows,
+        total: countRes.rows[0]?.total ?? 0,
+      };
+    },
+
+    /** Hồ sơ chăm sóc khách kèm các chi nhánh liên quan để kiểm phạm vi CN. */
+    async findCustomerCareProfile(customerId, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT c.id, c.full_name, c.phone, c.default_address, c.loyalty_stamp_count,
+                c.care_owner_user_id, u.full_name AS care_owner_name,
+                c.care_status, c.care_pause_reason, c.care_paused_at,
+                c.has_active_monthly_plan,
+                COALESCE(
+                  (SELECT ARRAY_AGG(DISTINCT bid)::bigint[] FROM (
+                     SELECT cr_in.branch_id AS bid FROM care_reminders cr_in
+                     WHERE cr_in.customer_id = c.id AND cr_in.deleted_at IS NULL
+                     UNION
+                     SELECT o_in.branch_id AS bid FROM orders o_in
+                     WHERE o_in.customer_id = c.id AND o_in.deleted_at IS NULL
+                   ) sub),
+                  ARRAY[]::bigint[]
+                ) AS branch_ids,
+                (SELECT cr_latest.branch_id FROM care_reminders cr_latest
+                 WHERE cr_latest.customer_id = c.id AND cr_latest.deleted_at IS NULL
+                 ORDER BY cr_latest.created_at DESC, cr_latest.id DESC LIMIT 1) AS latest_branch_id
+         FROM customers c
+         LEFT JOIN users u ON u.id = c.care_owner_user_id
+         WHERE c.id = $1 AND c.deleted_at IS NULL`,
+        [customerId],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Lấy nhắc việc PENDING hiện tại của khách (nếu có). */
+    async findPendingReminderByCustomerId(customerId, client) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT ${SELECT_REMINDER_COLUMNS}
+         FROM care_reminders cr
+         JOIN branches b ON b.id = cr.branch_id
+         JOIN customers c ON c.id = cr.customer_id
+         JOIN orders o ON o.id = cr.source_order_id
+         JOIN users u ON u.id = cr.assigned_sale_user_id
+         WHERE cr.customer_id = $1 AND cr.status = 'PENDING' AND cr.deleted_at IS NULL
+         LIMIT 1`,
+        [customerId],
+      );
+      return rows[0] ?? null;
     },
   };
 }

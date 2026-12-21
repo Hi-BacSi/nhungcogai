@@ -1,19 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import type { CareReminderItem } from "@/api/care-reminders";
+import type { CareReminderItem, RecordCareOutcomeResponse } from "@/api/care-reminders";
 import { CareReminderDetailModal } from "@/components/features/care-reminders/CareReminderDetailModal";
 import { CareReminderFilters } from "@/components/features/care-reminders/CareReminderFilters";
 import { CareReminderTable } from "@/components/features/care-reminders/CareReminderTable";
+import { CARE_OUTCOME_LABELS } from "@/components/features/care-reminders/care-reminder-utils";
 import { Alert } from "@/components/ui/Alert";
 import { Pagination } from "@/components/ui/Pagination";
 import { StateView } from "@/components/ui/StateView";
 import { useCareReminders } from "@/hooks/use-care-reminders";
 
 /**
- * SCR-15: Nhắc gọi khách hàng mua lại (`/cham-soc-khach-hang`, UC-25, v1.2).
+ * SCR-15: Nhắc gọi khách hàng mua lại (`/cham-soc-khach-hang`, UC-25) & cập nhật kết quả chăm sóc (UC-26, v1.2).
  */
 export default function CareRemindersPage() {
   const {
@@ -31,20 +32,28 @@ export default function CareRemindersPage() {
     refreshing,
     error,
     reload,
+    submitCareOutcome,
+    outcomeSubmitting,
   } = useCareReminders();
 
   const [draftQ, setDraftQ] = useState(params.q);
   const [selectedId, setSelectedId] = useState<number | string | null>(null);
+  const [success, setSuccess] = useState<RecordCareOutcomeResponse | null>(null);
+
+  // TD-026 #5: đồng bộ ô tìm kiếm khi `params.q` bị thay đổi từ bên ngoài (vd. bấm "Xóa lọc").
+  useEffect(() => {
+    setDraftQ(params.q);
+  }, [params.q]);
 
   function handleResetFilters() {
-    setDraftQ("");
-    setParams((prev) => ({
-      ...prev,
+    setSuccess(null);
+    setParams(() => ({
       due_scope: "today",
       branch_id: "",
       status: "",
       q: "",
       page: 1,
+      limit: 20,
     }));
   }
 
@@ -72,6 +81,15 @@ export default function CareRemindersPage() {
         ? "Hiện chưa có khách nào đến hạn gọi hôm nay. Chọn tab 'Tất cả' để xem thêm các nhắc việc khác."
         : "Thử chuyển sang tab khác hoặc kiểm tra lại khi khách vừa hoàn tất đơn mới.";
 
+  async function handleSubmitOutcome(
+    payload: Parameters<NonNullable<Parameters<typeof CareReminderDetailModal>[0]["onSubmitOutcome"]>>[0],
+  ) {
+    if (selectedId == null) return null;
+    const res = await submitCareOutcome(selectedId, payload);
+    setSuccess(res);
+    return res;
+  }
+
   return (
     <div className="flex flex-col" style={{ gap: "var(--space-xl)" }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -83,7 +101,7 @@ export default function CareRemindersPage() {
             Nhắc gọi khách hàng mua lại
           </h1>
           <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-body)" }}>
-            Danh sách khách cần gọi hỏi thăm và chốt đơn mua lại theo mốc số hộp
+            Danh sách khách cần gọi hỏi thăm, cập nhật kết quả chăm sóc và chốt đơn mua lại theo mốc số hộp
             {refreshing ? " · Đang cập nhật..." : ""}
           </p>
         </div>
@@ -104,12 +122,7 @@ export default function CareRemindersPage() {
       </div>
 
       {meError && (
-        <Alert
-          variant="error"
-          code={meError.code}
-          message={meError.message}
-          onRetry={reloadMe}
-        />
+        <Alert variant="error" code={meError.code} message={meError.message} onRetry={reloadMe} />
       )}
 
       {!meError && !meLoaded && (
@@ -128,10 +141,33 @@ export default function CareRemindersPage() {
 
       {!meError && meLoaded && canView && (
         <>
+          {success && (
+            <Alert
+              variant="success"
+              message={`Đã lưu kết quả: ${CARE_OUTCOME_LABELS[success.care_log.outcome_code]}.`}
+              extra={
+                success.create_order_prefill ? (
+                  <Link
+                    href={`/don-hang/tao?phone=${encodeURIComponent(success.create_order_prefill.customer_phone ?? "")}`}
+                    className="underline font-medium"
+                    style={{ color: "var(--color-primary)", minHeight: "44px" }}
+                  >
+                    Tạo đơn mới cho {success.create_order_prefill.customer_name}
+                  </Link>
+                ) : null
+              }
+            />
+          )}
+
           <CareReminderFilters
             dueScope={params.due_scope}
             onDueScopeChange={(next) =>
-              setParams((prev) => ({ ...prev, due_scope: next, page: 1 }))
+              setParams((prev) => ({
+                ...prev,
+                due_scope: next,
+                status: next === "all" ? prev.status : "",
+                page: 1,
+              }))
             }
             branchId={params.branch_id}
             onBranchChange={(next) =>
@@ -144,6 +180,15 @@ export default function CareRemindersPage() {
             onSearchSubmit={handleSearchSubmit}
             onReset={handleResetFilters}
             loading={loading || refreshing}
+            statusFilter={params.status}
+            onStatusFilterChange={(next) =>
+              setParams((prev) => ({
+                ...prev,
+                status: next,
+                due_scope: next ? "all" : prev.due_scope,
+                page: 1,
+              }))
+            }
           />
 
           <StateView
@@ -171,7 +216,10 @@ export default function CareRemindersPage() {
             <div className="flex flex-col" style={{ gap: "var(--space-lg)" }}>
               <CareReminderTable
                 items={items}
-                onViewHistory={(item: CareReminderItem) => setSelectedId(item.id)}
+                onViewHistory={(item: CareReminderItem) => {
+                  setSuccess(null);
+                  setSelectedId(item.id);
+                }}
               />
               <Pagination
                 meta={meta}
@@ -185,6 +233,9 @@ export default function CareRemindersPage() {
 
       <CareReminderDetailModal
         reminderId={selectedId}
+        submitting={outcomeSubmitting}
+        onSubmitOutcome={handleSubmitOutcome}
+        onSaved={reload}
         onClose={() => setSelectedId(null)}
       />
     </div>

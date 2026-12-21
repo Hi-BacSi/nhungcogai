@@ -236,3 +236,366 @@ describe("UC-25 care-reminder.service — unit", () => {
     });
   });
 });
+
+describe("UC-26 care-reminder.service — Cập nhật kết quả chăm sóc (unit)", () => {
+  function makeReminder(overrides = {}) {
+    return {
+      id: 50,
+      branch_id: 1,
+      customer_id: 10,
+      source_order_id: 101,
+      assigned_sale_user_id: 2,
+      paid_box_quantity: 10,
+      reminder_days: 5,
+      due_date: "2026-12-21",
+      status: "PENDING",
+      customer_name: "Khách A",
+      customer_phone: "0901111111",
+      default_address: "1 Lê Lợi",
+      customer_care_status: "ACTIVE",
+      ...overrides,
+    };
+  }
+
+  function makeRepo(overrides = {}) {
+    return {
+      withTransaction: vi.fn(async (fn) => fn({ tx: true })),
+      findCareReminderById: vi.fn(async () => makeReminder()),
+      canAccessReminder: vi.fn(() => true),
+      lockCareReminderById: vi.fn(async () => makeReminder()),
+      completeCareReminder: vi.fn(async () => ({
+        id: 50,
+        status: "COMPLETED",
+        closed_at: "2026-12-21T14:00:00.000Z",
+      })),
+      insertFollowUpReminder: vi.fn(async (data) => ({
+        id: 55,
+        ...data,
+        due_date: data.dueDate,
+        status: "PENDING",
+      })),
+      pauseCustomerCare: vi.fn(async (customerId, reason) => ({
+        id: customerId,
+        care_status: "PAUSED",
+        care_pause_reason: reason,
+      })),
+      resumeCustomerCare: vi.fn(async (customerId) => ({
+        id: customerId,
+        care_status: "ACTIVE",
+        care_pause_reason: null,
+      })),
+      insertCustomerCareLog: vi.fn(async (data) => ({ id: 70, ...data })),
+      lockCustomerCareState: vi.fn(async () => ({
+        id: 10,
+        care_owner_user_id: 2,
+        care_status: "ACTIVE",
+        has_active_monthly_plan: false,
+      })),
+      listCustomerCareLogs: vi.fn(async () => ({ items: [{ id: 1, outcome_code: "REORDERED" }], total: 1 })),
+      findCustomerCareProfile: vi.fn(async () => ({
+        id: 10,
+        full_name: "Khách A",
+        phone: "0901111111",
+        default_address: "1 Lê Lợi",
+        loyalty_stamp_count: 2,
+        care_owner_user_id: 2,
+        care_owner_name: "Sale X",
+        care_status: "ACTIVE",
+        care_pause_reason: null,
+        care_paused_at: null,
+        has_active_monthly_plan: false,
+        branch_ids: [1],
+        latest_branch_id: 1,
+      })),
+      findPendingReminderByCustomerId: vi.fn(async () => null),
+      ...overrides,
+    };
+  }
+
+  it("REORDERED: đóng nhắc, lưu log và trả create_order_prefill cho chuyển nhanh UC-09", async () => {
+    const repo = makeRepo();
+    const audit = { recordAuditLog: vi.fn(async () => undefined) };
+    const service = createCareReminderService({ careReminderRepository: repo, auditLogRepository: audit });
+
+    const res = await service.recordCareOutcome({
+      authUser: makeSaleUser({ id: 2 }),
+      reminderId: 50,
+      payload: { outcome_code: "REORDERED", note: "  Khách hẹn giao chiều  " },
+      now: new Date("2026-12-21T10:00:00+07:00"),
+    });
+
+    expect(repo.completeCareReminder).toHaveBeenCalledWith(50, { tx: true });
+    expect(repo.insertCustomerCareLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcomeCode: "REORDERED",
+        note: "Khách hẹn giao chiều",
+        nextFollowUpDate: null,
+      }),
+      { tx: true },
+    );
+    expect(res.create_order_prefill).toEqual({
+      customer_id: 10,
+      customer_phone: "0901111111",
+      customer_name: "Khách A",
+      default_address: "1 Lê Lợi",
+    });
+    expect(res.customer_care_status).toBe("ACTIVE");
+    expect(audit.recordAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ actionType: AUDIT_ACTIONS.CARE_OUTCOME_RECORDED }),
+      { tx: true },
+    );
+  });
+
+  it("STILL_HAS_STOCK: tạo nhắc nối tiếp đúng ngày & số ngày chờ", async () => {
+    const repo = makeRepo();
+    const service = createCareReminderService({ careReminderRepository: repo });
+
+    const res = await service.recordCareOutcome({
+      authUser: makeSaleUser({ id: 2 }),
+      reminderId: 50,
+      payload: { outcome_code: "STILL_HAS_STOCK", next_follow_up_date: "2026-12-23" },
+      now: new Date("2026-12-21T00:30:00+07:00"),
+    });
+
+    expect(repo.insertFollowUpReminder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parentReminderId: 50,
+        dueDate: "2026-12-23",
+        reminderDays: 2,
+      }),
+      { tx: true },
+    );
+    expect(res.follow_up_reminder?.id).toBe(55);
+    expect(res.create_order_prefill).toBeNull();
+  });
+
+  it("TASTE_MISMATCH: bắt buộc lý do, chuyển PAUSED và ghi CUSTOMER_CARE_PAUSED", async () => {
+    const repo = makeRepo();
+    const audit = { recordAuditLog: vi.fn(async () => undefined) };
+    const service = createCareReminderService({ careReminderRepository: repo, auditLogRepository: audit });
+
+    const res = await service.recordCareOutcome({
+      authUser: makeSaleUser({ id: 2 }),
+      reminderId: 50,
+      payload: { outcome_code: "TASTE_MISMATCH", taste_reason: " chua quá " },
+      now: new Date("2026-12-21T10:00:00+07:00"),
+    });
+
+    expect(repo.pauseCustomerCare).toHaveBeenCalledWith(10, "chua quá", { tx: true });
+    expect(res.customer_care_status).toBe("PAUSED");
+    expect(audit.recordAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ actionType: AUDIT_ACTIONS.CUSTOMER_CARE_PAUSED, entityId: 10 }),
+      { tx: true },
+    );
+  });
+
+  it("UNREACHABLE: mặc định dời +1 ngày theo giờ Việt Nam khi không truyền ngày", async () => {
+    const repo = makeRepo();
+    const service = createCareReminderService({ careReminderRepository: repo });
+
+    // 2026-12-21T00:30:00+07:00 = 2026-12-20T17:30:00Z -> ngày VN 2026-12-21 -> +1 = 2026-12-22
+    await service.recordCareOutcome({
+      authUser: makeSaleUser({ id: 2 }),
+      reminderId: 50,
+      payload: { outcome_code: "UNREACHABLE" },
+      now: new Date("2026-12-21T00:30:00+07:00"),
+    });
+
+    expect(repo.insertFollowUpReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ dueDate: "2026-12-22", reminderDays: 1 }),
+      { tx: true },
+    );
+  });
+
+  it("E1/E2/E3: bỏ trống outcome_code (VAL-001), ngày ≤ hôm nay (VAL-004), thiếu lý do (BIZ-010)", async () => {
+    const repo = makeRepo();
+    const service = createCareReminderService({ careReminderRepository: repo });
+    const now = new Date("2026-12-21T10:00:00+07:00");
+
+    await expect(
+      service.recordCareOutcome({ authUser: makeSaleUser(), reminderId: 50, payload: {}, now }),
+    ).rejects.toMatchObject({ code: "VAL-001" });
+
+    await expect(
+      service.recordCareOutcome({
+        authUser: makeSaleUser(),
+        reminderId: 50,
+        payload: { outcome_code: "STILL_HAS_STOCK", next_follow_up_date: "2026-12-21" },
+        now,
+      }),
+    ).rejects.toMatchObject({ code: "VAL-004" });
+
+    await expect(
+      service.recordCareOutcome({
+        authUser: makeSaleUser(),
+        reminderId: 50,
+        payload: { outcome_code: "TASTE_MISMATCH", taste_reason: "   " },
+        now,
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-010" });
+  });
+
+  it("E4/E5: nhắc đã đóng hoặc khách PAUSED → 409 BIZ-017", async () => {
+    const closedRepo = makeRepo({
+      lockCareReminderById: vi.fn(async () => makeReminder({ status: "COMPLETED" })),
+    });
+    const svc1 = createCareReminderService({ careReminderRepository: closedRepo });
+    await expect(
+      svc1.recordCareOutcome({
+        authUser: makeSaleUser(),
+        reminderId: 50,
+        payload: { outcome_code: "REORDERED" },
+        now: new Date("2026-12-21T10:00:00+07:00"),
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-017" });
+
+    const pausedRepo = makeRepo({
+      lockCareReminderById: vi.fn(async () =>
+        makeReminder({ customer_care_status: "PAUSED" }),
+      ),
+      lockCustomerCareState: vi.fn(async () => ({
+        id: 10,
+        care_owner_user_id: 2,
+        care_status: "PAUSED",
+        has_active_monthly_plan: false,
+      })),
+    });
+    const svc2 = createCareReminderService({ careReminderRepository: pausedRepo });
+    await expect(
+      svc2.recordCareOutcome({
+        authUser: makeSaleUser(),
+        reminderId: 50,
+        payload: { outcome_code: "REORDERED" },
+        now: new Date("2026-12-21T10:00:00+07:00"),
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-017" });
+  });
+
+  it("E4 đồng thời: khách bị PAUSED ngay trong transaction (khóa customers) → 409 BIZ-017, không tạo nhắc kế tiếp", async () => {
+    // Dòng nhắc đọc trước đó vẫn PENDING/ACTIVE, nhưng khi khóa tới `customers`
+    // thì 1 giao dịch khác đã chuyển khách sang PAUSED (vd. TASTE_MISMATCH song song).
+    const repo = makeRepo({
+      lockCustomerCareState: vi.fn(async () => ({
+        id: 10,
+        care_owner_user_id: 2,
+        care_status: "PAUSED",
+        has_active_monthly_plan: false,
+      })),
+    });
+    const service = createCareReminderService({ careReminderRepository: repo });
+
+    await expect(
+      service.recordCareOutcome({
+        authUser: makeSaleUser({ id: 2 }),
+        reminderId: 50,
+        payload: { outcome_code: "STILL_HAS_STOCK", next_follow_up_date: "2026-12-23" },
+        now: new Date("2026-12-21T10:00:00+07:00"),
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-017" });
+
+    expect(repo.lockCustomerCareState).toHaveBeenCalledWith(10, { tx: true });
+    expect(repo.insertFollowUpReminder).not.toHaveBeenCalled();
+    expect(repo.insertCustomerCareLog).not.toHaveBeenCalled();
+  });
+
+  it("E7: Sale khác/khác chi nhánh bị 403 AUTH-002 và ghi AUTH_DENIED; lỗi 1 bước làm rollback", async () => {
+    const repo = makeRepo({
+      findCareReminderById: vi.fn(async () => makeReminder({ branch_id: 2, assigned_sale_user_id: 7 })),
+    });
+    const audit = { recordAuditLog: vi.fn(async () => undefined) };
+    const service = createCareReminderService({ careReminderRepository: repo, auditLogRepository: audit });
+
+    await expect(
+      service.recordCareOutcome({
+        authUser: makeSaleUser({ id: 2 }),
+        reminderId: 50,
+        payload: { outcome_code: "REORDERED" },
+      }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+    expect(audit.recordAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ actionType: AUDIT_ACTIONS.AUTH_DENIED }),
+    );
+
+    const failingRepo = makeRepo({
+      insertCustomerCareLog: vi.fn(async () => {
+        throw new Error("DB error");
+      }),
+    });
+    const svcFail = createCareReminderService({ careReminderRepository: failingRepo });
+    await expect(
+      svcFail.recordCareOutcome({
+        authUser: makeSaleUser({ id: 2 }),
+        reminderId: 50,
+        payload: { outcome_code: "REORDERED" },
+        now: new Date("2026-12-21T10:00:00+07:00"),
+      }),
+    ).rejects.toThrow("DB error");
+  });
+
+  it("getCustomerCareHistory kiểm cả care_owner_user_id lẫn chi nhánh; addNote & resumeCare ghi log đúng", async () => {
+    const repo = makeRepo();
+    const audit = { recordAuditLog: vi.fn(async () => undefined) };
+    const service = createCareReminderService({ careReminderRepository: repo, auditLogRepository: audit });
+
+    const history = await service.getCustomerCareHistory({
+      authUser: makeSaleUser({ id: 2 }),
+      customerId: 10,
+      query: { page: 1, limit: 20 },
+    });
+    expect(history.customer.id).toBe(10);
+    expect(history.data).toHaveLength(1);
+
+    // Khác chi nhánh → bị chặn AUTH-002
+    const otherBranchRepo = makeRepo({
+      findCustomerCareProfile: vi.fn(async () => ({
+        id: 10,
+        care_owner_user_id: 2,
+        branch_ids: [2],
+        latest_branch_id: 2,
+      })),
+    });
+    const svcBranch = createCareReminderService({ careReminderRepository: otherBranchRepo });
+    await expect(
+      svcBranch.getCustomerCareHistory({
+        authUser: makeSaleUser({ id: 2 }),
+        customerId: 10,
+      }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+
+    await service.addCustomerCareNote({
+      authUser: makeSaleUser({ id: 2 }),
+      customerId: 10,
+      payload: { note: "Khách dặn gọi sau 17h" },
+    });
+    expect(repo.insertCustomerCareLog).toHaveBeenCalledWith(
+      expect.objectContaining({ outcomeCode: "NOTE_ADDED", note: "Khách dặn gọi sau 17h" }),
+      { tx: true },
+    );
+
+    const resumeRepo = makeRepo({
+      lockCustomerCareState: vi.fn(async () => ({
+        id: 10,
+        care_owner_user_id: 2,
+        care_status: "PAUSED",
+        care_pause_reason: "chua quá",
+        has_active_monthly_plan: false,
+      })),
+    });
+    const resumeAudit = { recordAuditLog: vi.fn(async () => undefined) };
+    const resumeService = createCareReminderService({
+      careReminderRepository: resumeRepo,
+      auditLogRepository: resumeAudit,
+    });
+
+    const resumed = await resumeService.resumeCustomerCare({
+      authUser: makeSaleUser({ id: 2 }),
+      customerId: 10,
+      payload: {},
+    });
+    expect(resumed.customer.care_status).toBe("ACTIVE");
+    expect(resumeAudit.recordAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({ actionType: AUDIT_ACTIONS.CUSTOMER_CARE_RESUMED }),
+      { tx: true },
+    );
+  });
+});

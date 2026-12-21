@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getMe, type AuthBranchSummary, type MeResponse } from "@/api/auth";
 import {
   fetchCareReminders,
+  recordCareOutcome,
   type CareReminderDueScope,
   type CareReminderItem,
+  type RecordCareOutcomePayload,
+  type RecordCareOutcomeResponse,
 } from "@/api/care-reminders";
 import type { PaginationMeta } from "@/components/ui/Pagination";
-import { toUiErrorState, type UiActionError } from "@/lib/api-error";
+import { mapApiError, toUiErrorState, type UiActionError } from "@/lib/api-error";
 
 export type CareReminderFilterParams = {
   due_scope: CareReminderDueScope;
@@ -22,18 +25,13 @@ export type CareReminderFilterParams = {
 
 const DEFAULT_META: PaginationMeta = { page: 1, limit: 20, total: 0, total_pages: 0 };
 
-export function useCareReminders(initial?: Partial<CareReminderFilterParams>) {
-  const [params, setParamsState] = useState<CareReminderFilterParams>({
-    due_scope: initial?.due_scope ?? "today",
-    branch_id: initial?.branch_id ?? "",
-    status: initial?.status ?? "",
-    q: initial?.q ?? "",
-    page: initial?.page ?? 1,
-    limit: initial?.limit ?? 20,
-  });
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [meLoaded, setMeLoaded] = useState(false);
-  const [meError, setMeError] = useState<UiActionError | null>(null);
+/** Tải danh sách nhắc mua lại (đọc phân trang từ `meta` của API). */
+function useCareReminderList(
+  params: CareReminderFilterParams,
+  enabled: boolean,
+  loadMe: () => void,
+  meError: UiActionError | null,
+) {
   const [items, setItems] = useState<CareReminderItem[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>(DEFAULT_META);
   const [loading, setLoading] = useState(true);
@@ -41,6 +39,7 @@ export function useCareReminders(initial?: Partial<CareReminderFilterParams>) {
   const [error, setError] = useState<UiActionError | null>(null);
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -49,36 +48,11 @@ export function useCareReminders(initial?: Partial<CareReminderFilterParams>) {
     };
   }, []);
 
-  const setParams = useCallback(
-    (next: Partial<CareReminderFilterParams> | ((prev: CareReminderFilterParams) => CareReminderFilterParams)) => {
-      setParamsState((prev) => (typeof next === "function" ? next(prev) : { ...prev, ...next }));
-    },
-    [],
-  );
-
-  const loadMe = useCallback(async () => {
-    setMeError(null);
-    setMeLoaded(false);
-    setLoading(true);
-    try {
-      const res = await getMe({ skipUnauthorizedRedirect: true });
-      if (!mountedRef.current) return;
-      setMe(res);
-      setMeLoaded(true);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setMeError(toUiErrorState(err));
-      setMeLoaded(true);
-      setLoading(false);
-    }
-  }, []);
-
   const loadList = useCallback(async (current: CareReminderFilterParams, silent = false) => {
     const reqId = ++requestIdRef.current;
     if (silent) setRefreshing(true);
     else setLoading(true);
     setError(null);
-
     try {
       const res = await fetchCareReminders({
         due_scope: current.due_scope,
@@ -102,34 +76,95 @@ export function useCareReminders(initial?: Partial<CareReminderFilterParams>) {
     }
   }, []);
 
-  const hasLoadedRef = useRef(false);
+  useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+    if (meError) return;
+    const silent = hasLoadedRef.current;
+    hasLoadedRef.current = true;
+    void loadList(params, silent);
+  }, [enabled, meError, params, loadList, loadMe]);
+
+  const reload = useCallback(() => {
+    void loadList(params, items.length > 0);
+  }, [loadList, params, items.length]);
+
+  return { items, meta, loading, refreshing, error, reload };
+}
+
+export function useCareReminders(initial?: Partial<CareReminderFilterParams>) {
+  const [params, setParamsState] = useState<CareReminderFilterParams>({
+    due_scope: initial?.due_scope ?? "today",
+    branch_id: initial?.branch_id ?? "",
+    status: initial?.status ?? "",
+    q: initial?.q ?? "",
+    page: initial?.page ?? 1,
+    limit: initial?.limit ?? 20,
+  });
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [meLoaded, setMeLoaded] = useState(false);
+  const [meError, setMeError] = useState<UiActionError | null>(null);
+  const [outcomeSubmitting, setOutcomeSubmitting] = useState(false);
+
+  const setParams = useCallback(
+    (
+      next:
+        | Partial<CareReminderFilterParams>
+        | ((prev: CareReminderFilterParams) => CareReminderFilterParams),
+    ) => {
+      setParamsState((prev) => (typeof next === "function" ? next(prev) : { ...prev, ...next }));
+    },
+    [],
+  );
+
+  const loadMe = useCallback(async () => {
+    setMeError(null);
+    setMeLoaded(false);
+    try {
+      const res = await getMe({ skipUnauthorizedRedirect: true });
+      setMe(res);
+      setMeLoaded(true);
+    } catch (err) {
+      setMeError(toUiErrorState(err));
+      setMeLoaded(true);
+    }
+  }, []);
 
   useEffect(() => {
     void loadMe();
   }, [loadMe]);
 
-  const roleCodes = useMemo(
-    () => new Set((me?.roles ?? []).map((r) => r.role_code)),
-    [me],
-  );
+  const roleCodes = new Set((me?.roles ?? []).map((r) => r.role_code));
   const isAdmin = roleCodes.has("ADMIN");
-  const canView = roleCodes.has("ADMIN") || roleCodes.has("SALE_CSKH");
+  const canView = isAdmin || roleCodes.has("SALE_CSKH");
   const branches: AuthBranchSummary[] = me?.allowed_branches ?? [];
 
-  useEffect(() => {
-    if (!meLoaded) return;
-    if (meError || !canView) {
-      setLoading(false);
-      return;
-    }
-    const silent = hasLoadedRef.current;
-    hasLoadedRef.current = true;
-    void loadList(params, silent);
-  }, [meLoaded, meError, canView, params, loadList]);
+  const list = useCareReminderList(params, meLoaded && canView, loadMe, meError);
 
-  const reload = useCallback(() => {
-    void loadList(params, items.length > 0);
-  }, [loadList, params, items.length]);
+  const submitCareOutcome = useCallback(
+    async (
+      reminderId: number | string,
+      payload: RecordCareOutcomePayload,
+    ): Promise<RecordCareOutcomeResponse | null> => {
+      setOutcomeSubmitting(true);
+      try {
+        const res = await recordCareOutcome(reminderId, payload);
+        list.reload();
+        return res;
+      } catch (err) {
+        const mapped = mapApiError(err);
+        throw Object.assign(new Error(mapped.general.message), {
+          code: mapped.general.code,
+          fieldErrors: mapped.fieldErrors,
+        });
+      } finally {
+        setOutcomeSubmitting(false);
+      }
+    },
+    [list.reload],
+  );
 
   return {
     me,
@@ -141,11 +176,13 @@ export function useCareReminders(initial?: Partial<CareReminderFilterParams>) {
     branches,
     params,
     setParams,
-    items,
-    meta,
-    loading,
-    refreshing,
-    error,
-    reload,
+    items: list.items,
+    meta: list.meta,
+    loading: list.loading,
+    refreshing: list.refreshing,
+    error: list.error,
+    reload: list.reload,
+    submitCareOutcome,
+    outcomeSubmitting,
   };
 }

@@ -3,46 +3,56 @@
 import Link from "next/link";
 
 import type { CareReminderItem } from "@/api/care-reminders";
+import { CareReminderRow } from "@/components/features/care-reminders/CareReminderRow";
 import {
   formatReminderDate,
   getCareReminderBadge,
 } from "@/components/features/care-reminders/care-reminder-utils";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 
 export interface CareReminderTableProps {
   items: CareReminderItem[];
   onViewHistory: (reminder: CareReminderItem) => void;
 }
 
-function ReminderActions({
-  item,
-  onViewHistory,
-}: {
-  item: CareReminderItem;
-  onViewHistory: (reminder: CareReminderItem) => void;
-}) {
+function CustomerCell({ item }: { item: CareReminderItem }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" size="sm" onClick={() => onViewHistory(item)}>
-        Xem lịch sử
-      </Button>
+    <>
       <Link
-        href={`/don-hang/tao?phone=${encodeURIComponent(item.customer_phone || "")}`}
-        className="inline-flex items-center justify-center rounded-md font-medium"
-        style={{
-          paddingInline: "12px",
-          paddingBlock: "8px",
-          minHeight: "44px",
-          fontSize: "var(--text-caption)",
-          border: "1px solid var(--color-primary)",
-          backgroundColor: "var(--color-primary)",
-          color: "var(--color-bg)",
-        }}
+        href={`/cham-soc-khach-hang/khach-hang/${item.customer_id}`}
+        className="underline font-medium"
+        style={{ color: "var(--color-text)" }}
       >
-        Tạo đơn mới
+        {item.customer_name}
       </Link>
-    </div>
+      <a
+        href={`tel:${item.customer_phone}`}
+        className="underline inline-flex items-center"
+        style={{ color: "var(--color-primary)", minHeight: "44px" }}
+      >
+        {item.customer_phone}
+      </a>
+    </>
+  );
+}
+
+function OrderCell({ item }: { item: CareReminderItem }) {
+  return (
+    <>
+      <Link
+        href={`/don-hang/${item.source_order_id}`}
+        className="underline font-medium"
+        style={{ color: "var(--color-primary)" }}
+      >
+        {item.order_code}
+      </Link>
+      <span
+        className="block"
+        style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}
+      >
+        {item.paid_box_quantity} hộp · hẹn sau {item.reminder_days} ngày
+      </span>
+    </>
   );
 }
 
@@ -52,9 +62,8 @@ function ReminderActions({
 export function CareReminderTable({ items, onViewHistory }: CareReminderTableProps) {
   return (
     <>
-      {/* Desktop table */}
       <div className="hidden md:block ncg-card overflow-x-auto">
-        <table className="w-full border-collapse text-left" style={{ minWidth: "820px" }}>
+        <table className="w-full border-collapse text-left" style={{ minWidth: "860px" }}>
           <thead>
             <tr
               style={{
@@ -83,31 +92,10 @@ export function CareReminderTable({ items, onViewHistory }: CareReminderTablePro
                   }}
                 >
                   <td className="px-4 py-3">
-                    <div className="font-medium" style={{ color: "var(--color-text)" }}>
-                      {item.customer_name}
-                    </div>
-                    <a
-                      href={`tel:${item.customer_phone}`}
-                      className="underline inline-flex items-center"
-                      style={{
-                        color: "var(--color-primary)",
-                        minHeight: "44px",
-                      }}
-                    >
-                      {item.customer_phone}
-                    </a>
+                    <CustomerCell item={item} />
                   </td>
                   <td className="px-4 py-3">
-                    <Link
-                      href={`/don-hang/${item.source_order_id}`}
-                      className="underline font-medium"
-                      style={{ color: "var(--color-primary)" }}
-                    >
-                      {item.order_code}
-                    </Link>
-                    <div style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}>
-                      {item.paid_box_quantity} hộp · hẹn sau {item.reminder_days} ngày
-                    </div>
+                    <OrderCell item={item} />
                   </td>
                   <td className="px-4 py-3">
                     <div className="ncg-num font-medium">{formatReminderDate(item.due_date)}</div>
@@ -118,7 +106,7 @@ export function CareReminderTable({ items, onViewHistory }: CareReminderTablePro
                   <td className="px-4 py-3">{item.branch_name ?? "—"}</td>
                   <td className="px-4 py-3">{item.assigned_sale_name ?? "—"}</td>
                   <td className="px-4 py-3">
-                    <ReminderActions item={item} onViewHistory={onViewHistory} />
+                    <CareReminderRow item={item} onViewHistory={onViewHistory} />
                   </td>
                 </tr>
               );
@@ -127,7 +115,6 @@ export function CareReminderTable({ items, onViewHistory }: CareReminderTablePro
         </table>
       </div>
 
-      {/* Mobile cards */}
       <div className="flex flex-col md:hidden" style={{ gap: "var(--space-md)" }}>
         {items.map((item) => {
           const badge = getCareReminderBadge(item);
@@ -140,15 +127,8 @@ export function CareReminderTable({ items, onViewHistory }: CareReminderTablePro
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-semibold" style={{ fontSize: "var(--text-body)" }}>
-                    {item.customer_name}
+                    <CustomerCell item={item} />
                   </h3>
-                  <a
-                    href={`tel:${item.customer_phone}`}
-                    className="underline"
-                    style={{ color: "var(--color-primary)", fontSize: "var(--text-body)" }}
-                  >
-                    {item.customer_phone}
-                  </a>
                 </div>
                 <Badge label={badge.label} tone={badge.tone} />
               </div>
@@ -157,18 +137,10 @@ export function CareReminderTable({ items, onViewHistory }: CareReminderTablePro
                 {item.branch_name ?? "—"} · Phụ trách: {item.assigned_sale_name ?? "—"}
               </p>
               <p style={{ fontSize: "var(--text-caption)", color: "var(--color-text-muted)" }}>
-                Đơn gần nhất:{" "}
-                <Link
-                  href={`/don-hang/${item.source_order_id}`}
-                  className="underline font-medium"
-                  style={{ color: "var(--color-primary)" }}
-                >
-                  {item.order_code}
-                </Link>{" "}
-                ({item.paid_box_quantity} hộp · hẹn sau {item.reminder_days} ngày)
+                Đơn gần nhất: <OrderCell item={item} />
               </p>
               <div style={{ marginTop: "var(--space-xs)" }}>
-                <ReminderActions item={item} onViewHistory={onViewHistory} />
+                <CareReminderRow item={item} onViewHistory={onViewHistory} />
               </div>
             </article>
           );

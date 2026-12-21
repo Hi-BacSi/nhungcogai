@@ -8,7 +8,7 @@
  *
  * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
  *
- * Nguồn sự thật: docs/bang-ma-loi.md v1.3 — 33 mã (AUTH 6 · VAL 6 · BIZ 16 ·
+ * Nguồn sự thật: docs/bang-ma-loi.md v1.4 — 34 mã (AUTH 6 · VAL 6 · BIZ 17 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
@@ -179,6 +179,11 @@ export const ERROR_CATALOG = Object.freeze({
     httpStatus: 422,
     message:
       "Tổng số tiền phân bổ cho các chi nhánh phải bằng tổng khoản chi marketing.",
+  },
+  "BIZ-017": {
+    httpStatus: 409,
+    message:
+      "Nhắc việc đã đóng hoặc khách đang tạm dừng nhắc, không thể cập nhật kết quả hay tạo nhắc mới.",
   },
 });
 

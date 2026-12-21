@@ -19,6 +19,8 @@ export interface CareReminderFiltersProps {
   onSearchSubmit: () => void;
   onReset: () => void;
   loading?: boolean;
+  statusFilter?: string;
+  onStatusFilterChange?: (next: string) => void;
 }
 
 /**
@@ -36,6 +38,8 @@ export function CareReminderFilters({
   onSearchSubmit,
   onReset,
   loading = false,
+  statusFilter = "",
+  onStatusFilterChange,
 }: CareReminderFiltersProps) {
   return (
     <section
@@ -104,6 +108,22 @@ export function CareReminderFilters({
                   {b.name}
                 </option>
               ))}
+            </Select>
+          </div>
+        )}
+
+        {onStatusFilterChange && (
+          <div className="min-w-[180px] w-full sm:w-auto">
+            <Select
+              id="care-reminder-status"
+              label="Trạng thái nhắc việc"
+              value={statusFilter}
+              onChange={(e) => onStatusFilterChange(e.target.value)}
+            >
+              <option value="">Chờ gọi (mặc định)</option>
+              <option value="COMPLETED">Đã hoàn thành</option>
+              <option value="SUPERSEDED">Đã thay thế bởi đơn mới</option>
+              <option value="CANCELLED">Đã hủy</option>
             </Select>
           </div>
         )}
