@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Nhánh `feat/v1.1-tai-chinh-hao-hut` đã chốt mốc **`UC-31`** (`9a30cd3`) nối tiếp `UC-07` (`6dcca46`) trên nền `main` `49e5617` (`v1.0.0` Production đang chạy ổn định); `npm test` 315/315 xanh, build 14/14 trang.
-- **Việc tiếp theo:** Lập kế hoạch & triển khai **`UC-29`** (`SCR-13` `/chi-phi`), tiếp `UC-30` (`SCR-14`), cập nhật `UC-32` đóng `TD-002` rồi mở PR vào `main`; song song hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`.
-- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; nợ `TD-004`–`TD-021` đang Mở.
+- **Đang dừng ở đâu:** Nhánh `feat/v1.1-tai-chinh-hao-hut` đã chốt mốc **`UC-29`** (`6a1e1ab`) nối tiếp `UC-31` (`9a30cd3`) & `UC-07` (`6dcca46`) trên nền `main` `49e5617` (`v1.0.0` Production đang chạy ổn định); `npm test` 333/333 xanh, build 15/15 trang.
+- **Việc tiếp theo:** Lập kế hoạch & triển khai **`UC-30`** (`SCR-14` `/chi-phi-marketing`), cập nhật `UC-32` đóng `TD-002` rồi mở PR vào `main`; song song hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`.
+- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; nợ `TD-004`–`TD-022` đang Mở.
