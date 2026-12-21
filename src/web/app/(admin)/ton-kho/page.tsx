@@ -66,9 +66,14 @@ export default function InventoryPage() {
           </p>
         </div>
         {canCreate && (
-          <Link href="/me-nau">
-            <Button variant="primary">+ Ghi nhận mẻ nấu</Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/hao-hut">
+              <Button variant="secondary">Ghi nhận hao hụt</Button>
+            </Link>
+            <Link href="/me-nau">
+              <Button variant="primary">+ Ghi nhận mẻ nấu</Button>
+            </Link>
+          </div>
         )}
       </div>
 

@@ -62,6 +62,12 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     href: "/bao-cao",
     roles: ["ADMIN", "ACCOUNTANT"],
   },
+  {
+    id: "SCR-11",
+    label: "Hao hụt & Xuất không thu tiền",
+    href: "/hao-hut",
+    roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+  },
 ];
 
 /**

@@ -1,6 +1,6 @@
-# PRD — Những Cô Gái (v1.0)
+# PRD — Những Cô Gái (v1.1)
 
-> **Cập nhật:** 2026-12-15 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
+> **Cập nhật:** 2026-12-21 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0) & Phạm vi v1.1 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
 
 ## 1. Mục tiêu sản phẩm & Danh sách vai trò (Actor)
 
@@ -33,10 +33,22 @@
 | **Đợt 3 — Đơn & Giao thu** | `UC-09` → `UC-14` → `UC-16` | Tạo/sửa/hủy đơn tự cộng hộp tặng, freeship đơn đầu (`SCR-05..07`) → Soạn chống trùng, xuất FEFO → Thu tiền (`SCR-07..08`). Kiêm **Thẻ tích điểm**: tra cứu SĐT hiện lịch sử mua & tiến độ `x/5 lần`, khách đang `4/5` mua ≥ 5 hũ trả tiền thì **tự động** tặng **2 hũ** (đơn thứ 5, thẻ về `0/5` khi thu tiền), cộng `+1` lần khi thu tiền đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền. Thêm **`SCR-10` Bán tại quầy (POS gọn)** cho khách đứng mua trực tiếp: chọn món 1 chạm + tra cứu SĐT hoặc *khách vãng lai không SĐT* + **auto tặng 2 hũ ở đơn thứ 5** + `Tiền mặt`/`Chuyển khoản` + 1 nút `Thu tiền & Xuất tủ ngay` (**chưa in bill nhiệt, chưa quản lý két ca**). |
 | **Đợt 4 — Báo cáo** | `UC-32` | Báo cáo lãi lỗ tách riêng Sài Gòn / Bảo Lộc / Tổng cho 5 founder đối chiếu chia lợi nhuận (`SCR-09`). |
 
-**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (17 Use Case ngoài BẢN ĐẦU):**
-- **BẢN SAU — Should (10 UC, ưu tiên 1–10):** Hao hụt & chi phí/quỹ (`UC-07`, `UC-29`, `UC-30`, `UC-31`); cụm Gói tháng 4 tuần (`UC-19`, `UC-21`, `UC-22`, `UC-24`); CSKH nhắc mua lại (`UC-25`, `UC-26`).
-- **BẢN SAU — Could (6 UC, ưu tiên 11–16):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), quản trị tài khoản (`UC-33`), bật/tắt chi nhánh (`UC-03`).
-- **KHÔNG LÀM — Won't (1 UC, ưu tiên 17):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
+### Đợt nâng cấp v1.1 — Hao hụt, Sổ quỹ & Chi phí vận hành / Marketing (4 UC + cập nhật `UC-32` đóng `TD-002`)
+
+> **Chốt ngày 2026-12-21:** Triển khai cuốn chiếu sau khi `v1.0.0` ổn định trên Production; thêm 4 màn hình `SCR-11`..`SCR-14`; sau cùng cập nhật công thức `UC-32` (`SCR-09`) để bỏ giá trị mặc định `0` và đóng `TD-002`. **Quyết định `OQ-002`:** giữ nguyên quyền nhập `UC-30` mặc định chỉ cho `Admin` và `Kế toán` ở v1.1 (chưa tách vai trò phụ Marketing ngoài; mở lại khi có nhân sự thật).
+
+| Đợt | Thứ tự Use Case | Nội dung khép vòng & Màn hình |
+|---|---|---|
+| **v1.1 — Bước 1** | `UC-07` | Ghi nhận hao hụt / xuất không thu tiền theo lô (`SCR-11` `/hao-hut`), trừ tồn lô + ghi nhật ký thao tác nhạy cảm. |
+| **v1.1 — Bước 2** | `UC-31` | Sổ quỹ thu chi chi nhánh (tách Tiền mặt / Chuyển khoản), gom dòng tiền tự động và nộp tiền thu hộ của Shipper (`SCR-12` `/quy-chi-nhanh`). |
+| **v1.1 — Bước 3** | `UC-29` | Lập phiếu chi vận hành chi nhánh (`Vận hành`), duyệt/từ chối (`Kế toán`/`Admin`), trừ quỹ khi duyệt (`SCR-13` `/chi-phi`). |
+| **v1.1 — Bước 4** | `UC-30` | Ghi nhận & phân bổ chi phí marketing theo chi nhánh (`Admin`/`Kế toán`, `SCR-14` `/chi-phi-marketing`). |
+| **v1.1 — Đóng nợ** | `UC-32` | Cập nhật công thức lãi lỗ (`SCR-09`) gồm hao hụt + vận hành + marketing thực tế, đóng `TD-002`. |
+
+**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (13 Use Case còn lại ngoài v1.0 & v1.1):**
+- **BẢN SAU — Should còn lại (6 UC, ưu tiên 1–6):** cụm Gói tháng 4 tuần (`UC-19`, `UC-21`, `UC-22`, `UC-24`); CSKH nhắc mua lại (`UC-25`, `UC-26`).
+- **BẢN SAU — Could (6 UC, ưu tiên 7–12):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), quản trị tài khoản (`UC-33`), bật/tắt chi nhánh (`UC-03`).
+- **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
 
 ## 4. Luồng vận hành tổng thể của BẢN ĐẦU (End-to-End)
 
@@ -53,7 +65,7 @@
 | Tài liệu | Vai trò & Trạng thái |
 |---|---|
 | [yeu-cau.md](yeu-cau.md) | Yêu cầu phi chức năng (6 hạng mục: tải ~100 user, iOS/laptop, ~40 bản ghi cũ, NĐ 13/2023, VPS Oracle 0đ, hạn v1.0 ~1 tuần) |
-| [man-hinh.md](man-hinh.md) | Đặc tả 10 màn hình (`SCR-01`..`SCR-10`), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
+| [man-hinh.md](man-hinh.md) | Đặc tả 14 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
 | [kien-truc.md](kien-truc.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) | Kiến trúc hệ thống & ADR 001 (`Accepted`: Mức 3 — Next.js 15 + Express + PostgreSQL 16, `linux/arm64`) |
 | [database/so-do.md](database/so-do.md) · [phan-quyen.md](phan-quyen.md) | Sơ đồ CSDL PostgreSQL (FEFO, tiền `INTEGER` VND) & Đặc tả ma trận phân quyền 2 trục `AUTH-002` *(GĐ 3)* |
 | [api.md](api.md) | Đặc tả hợp đồng REST API thuần JSON giữa `src/web` và `src/api` *(GĐ 3)* |

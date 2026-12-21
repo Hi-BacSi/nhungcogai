@@ -1,7 +1,8 @@
-# Hợp đồng API REST — Những Cô Gái (Bản đầu v1.0)
+# Hợp đồng API REST — Những Cô Gái (v1.1)
 
-> **Nguồn sự thật về "endpoint nào tồn tại, vào ra cái gì, ai được gọi"** cho đúng **8 Use Case
-> BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) — kèm log nền `UC-34`.
+> **Nguồn sự thật về "endpoint nào tồn tại, vào ra cái gì, ai được gọi"** cho **8 Use Case
+> BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) — kèm log nền `UC-34` — **và 4 Use Case
+> Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`).
 >
 > Tài liệu này **không** định nghĩa lại luật nghiệp vụ. Luật nằm ở
 > [usecase/use-case.md](usecase/use-case.md) + [usecase/nghiep-vu.md](usecase/nghiep-vu.md); quyền
@@ -10,10 +11,10 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-18 |
-| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + log nền `UC-34` |
-| **Số endpoint** | **32 dòng quyền ↔ 31 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md)) |
+| **Phiên bản** | 1.1 (Bản đầu + Phạm vi v1.1) |
+| **Cập nhật lần cuối** | 2026-12-21 |
+| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + 4 UC v1.1 (`UC-07`, `UC-31`, `UC-29`, `UC-30`) + log nền `UC-34` |
+| **Số endpoint** | **45 dòng quyền ↔ 44 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1) |
 | **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---
@@ -117,6 +118,10 @@ Mọi đường dẫn trong tài liệu này **và** trong [phan-quyen.md](phan-
 | `GET /api/orders`, `GET /api/deliveries` | hôm nay − 7 ngày | hôm nay |
 | `GET /api/batches`, `GET /api/inventory/batches` | hôm nay − 30 ngày | hôm nay + 30 ngày (để thấy lô sắp hết hạn) |
 | `GET /api/reports/pnl`, `GET /api/reports/pnl/exports` | ngày đầu tháng hiện tại | hôm nay |
+| `GET /api/inventory/losses` | hôm nay − 30 ngày | hôm nay |
+| `GET /api/cashbook/entries`, `GET /api/cashbook/summary` | ngày đầu tháng hiện tại | hôm nay |
+| `GET /api/cod-remittances` | hôm nay − 30 ngày | hôm nay |
+| `GET /api/operating-expenses`, `GET /api/marketing-expenses` | ngày đầu tháng hiện tại | hôm nay |
 
 ### 1.6 Danh sách trắng `sort` / `q` theo index thật trong DB
 
@@ -132,6 +137,11 @@ Chỉ những cột dưới đây được phép `sort` và `q`; tên index lấ
 | `GET /api/orders` | `created_at`, `order_code`, `delivery_scheduled_at`, `total_payable_vnd`, `status` (`idx_orders_branch_status_created`, `idx_orders_customer_status_created`) | `order_code` (`uq_orders_order_code_active`), `customer_name_snapshot`, `customer_phone_snapshot` | `WAITING_PREP`, `WAITING_NEXT_BATCH`, `PREPARING`, `READY_FOR_DELIVERY`, `DELIVERING`, `COMPLETED`, `DELIVERY_FAILED`, `CANCELLED` |
 | `GET /api/deliveries` | `delivery_scheduled_at`, `created_at` (`idx_orders_shipper_status`) | `order_code`, `customer_phone_snapshot` | `READY_FOR_DELIVERY`, `DELIVERING`, `COMPLETED`, `DELIVERY_FAILED` (mặc định `READY_FOR_DELIVERY,DELIVERING`; có thể kèm `payment_status=UNPAID` để xem đơn chờ thu tiền) |
 | `GET /api/reports/pnl` | *(không có — chỉ 2 tham số `from`/`to`)* | — | — |
+| `GET /api/inventory/losses` | `recorded_at`, `quantity`, `total_loss_value_vnd` (`idx_inventory_losses_branch_recorded`) | `batch_code` | *(không có)* — lọc theo `branch_id`, `reason_code`, `from`/`to` |
+| `GET /api/cashbook/entries` | `occurred_at`, `amount_vnd` (`idx_cashbook_entries_branch_occurred`) | — | *(không có)* — lọc theo `branch_id`, `direction`, `payment_channel`, `source_type`, `from`/`to` |
+| `GET /api/cod-remittances` | `remitted_at`, `remitted_amount_vnd` (`idx_cod_remittances_branch_remitted`, `idx_cod_remittances_shipper_remitted`) | — | *(không có)* — lọc theo `branch_id`, `shipper_user_id`, `payment_channel`, `from`/`to` |
+| `GET /api/operating-expenses` | `expense_date`, `amount_vnd` (`idx_operating_expenses_branch_status_date`) | — | `PENDING_APPROVAL`, `APPROVED`, `REJECTED` (lọc thêm `category`, `branch_id`, `from`/`to`) |
+| `GET /api/marketing-expenses` | `expense_date`, `total_amount_vnd` (`idx_marketing_expenses_date`) | — | *(không có)* — lọc theo `category`, `branch_id`, `from`/`to` |
 
 ### 1.7 Che dữ liệu theo quyền (áp ở tầng serialize, không ở SQL)
 
@@ -249,6 +259,39 @@ Tra cứu khách hàng là **tìm kiếm có chủ đích**, không phải duy�
 
 > **Vì sao `POST /api/orders/:id/cancel` có 2 dòng:** cùng một cặp `METHOD + PATH` nhưng **2 nhánh quyền** khác nhau (đơn chưa thu tiền → `SALE_CSKH` được; đơn đã thu tiền → chỉ `ADMIN` + bắt buộc `reason`). Đây là lý do **32 dòng quyền ↔ 31 cặp `METHOD + PATH`**.
 
+### 2.9 `UC-07` — Ghi nhận hao hụt và xuất không thu tiền *(v1.1)*
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-07` | `GET` | `/api/inventory/losses` | `?branch_id, reason_code, from, to, sort, fields, page, limit` (mặc định `from` = hôm nay − 30 ngày, `to` = hôm nay) | `{ data: LossView[], meta, summary: { total_quantity, total_loss_value_vnd } }` — mỗi dòng gồm `batch_code`, `reason_code`, `quantity`, `unit_actual_cost_vnd`, `total_loss_value_vnd`, `is_adjustment` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · `BRANCH_OPS` CN · còn lại `403` |
+| `UC-07` | `POST` | `/api/inventory/losses` | `{ production_batch_id, quantity, reason_code, note? }` | `{ ...Loss, batch_code, remaining_quantity_after, estimated_loss_value_vnd }` + `audit_logs` `INVENTORY_LOSS_RECORDED` — 1 giao dịch: `SELECT ... FOR UPDATE` lô, kiểm `remaining_quantity`, trừ tồn, tính thiệt hại theo `unit_actual_cost_vnd`; không tăng doanh thu | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-014` | `ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403` |
+| `UC-07` | `POST` | `/api/inventory/losses/:id/adjustments` | `{ quantity, reason_code, note }` (**`note` bắt buộc**) | `{ ...Loss, adjustment_of_loss_id, remaining_quantity_after, estimated_loss_value_vnd }` + `audit_logs` `INVENTORY_LOSS_ADJUSTED` — không sửa đè bản ghi gốc (`E5`) | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-014`, `422 VAL-003` `BIZ-010` | `ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403` |
+
+### 2.10 `UC-31` — Theo dõi thu chi quỹ chi nhánh *(v1.1)*
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-31` | `GET` | `/api/cashbook/summary` | `?branch_id, from, to` (mặc định: đầu tháng → hôm nay; tối đa 366 ngày) | `{ period: { from, to }, branch_code, balances: { CASH, BANK_TRANSFER, total_vnd }, period_totals: { inflow_vnd, outflow_vnd }, latest_remittance_variance_vnd }` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` `403` |
+| `UC-31` | `GET` | `/api/cashbook/entries` | `?branch_id, direction, payment_channel, source_type, from, to, sort, fields, page, limit` | `{ data: CashbookEntry[], meta }` — dòng tiền vào/ra tách từ `order_payments`, `production_batches`, `operating_expenses`, `marketing_expense_allocations`, `cod_remittances` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` `403` |
+| `UC-31` | `GET` | `/api/cod-remittances` | `?branch_id, shipper_user_id, payment_channel, from, to, sort, fields, page, limit` | `{ data: CodRemittance[], meta }` — `SHIPPER` chỉ thấy dòng có `shipper_user_id = req.user.id` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SHIPPER` Của mình · `SALE_CSKH` `403` |
+| `UC-31` | `POST` | `/api/cod-remittances` | `{ branch_id?, payment_channel, remitted_amount_vnd, note? }` | `{ ...CodRemittance, expected_amount_vnd, variance_vnd }` + `audit_logs` `COD_REMITTANCE_RECORDED` — chênh lệch so với tổng đơn đã thu → bắt buộc `note` (`BIZ-010`) | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-003` `BIZ-010` | `ADMIN` Được · `SHIPPER` Của mình (chi nhánh làm việc) · còn lại `403` |
+
+### 2.11 `UC-29` — Ghi nhận chi phí vận hành chi nhánh *(v1.1)*
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-29` | `GET` | `/api/operating-expenses` | `?branch_id, status, category, from, to, sort, fields, page, limit` | `{ data: OperatingExpense[], meta, summary: { pending_amount_vnd, approved_amount_vnd, missing_electricity_or_fuel_in_month } }` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · còn lại `403` |
+| `UC-29` | `POST` | `/api/operating-expenses` | `{ branch_id?, category, expense_date, amount_vnd, funding_source, payment_channel?, note? }` | `OperatingExpense` (`status = PENDING_APPROVAL`) + `audit_logs` `OPERATING_EXPENSE_CREATED` | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004` | `ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403` |
+| `UC-29` | `POST` | `/api/operating-expenses/:id/approve` | *(không body)* | `{ ...OperatingExpense, status: "APPROVED", cashbook_entry_id? }` + `audit_logs` `OPERATING_EXPENSE_APPROVED` — trừ quỹ chi nhánh nếu `BRANCH_FUND` (kiểm số dư → `BIZ-015`) | `200` | `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015` | `ADMIN` Được · `ACCOUNTANT` Được · còn lại `403` |
+| `UC-29` | `POST` | `/api/operating-expenses/:id/reject` | `{ reason }` (**bắt buộc**) | `{ ...OperatingExpense, status: "REJECTED", rejection_reason }` + `audit_logs` `OPERATING_EXPENSE_REJECTED` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 BIZ-010` | `ADMIN` Được · `ACCOUNTANT` Được · còn lại `403` |
+
+### 2.12 `UC-30` — Ghi nhận chi phí marketing theo chi nhánh *(v1.1)*
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-30` | `GET` | `/api/marketing-expenses` | `?branch_id, category, from, to, sort, fields, page, limit` | `{ data: MarketingExpense[], meta, summary: { total_amount_vnd, by_branch: [{ branch_id, branch_code, allocated_vnd }] } }` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được · còn lại `403` |
+| `UC-30` | `POST` | `/api/marketing-expenses` | `{ category, expense_date, total_amount_vnd, funding_source, payment_channel?, note?, allocations: [{ branch_id, allocated_amount_vnd }] }` | `{ ...MarketingExpense, allocations: [...] }` + `audit_logs` `MARKETING_EXPENSE_RECORDED` — tổng `allocations` phải bằng `total_amount_vnd` (`BIZ-016`) | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004` `BIZ-016` | `ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403` |
+
 ---
 
 ## 3. Tự soát đường dẫn theo 5 nguyên tắc REST
@@ -277,8 +320,8 @@ Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn
 
 ### 3.3 Kết luận tự soát
 
-- **32/32 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc. Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
-- **31 cặp `METHOD + PATH` duy nhất**, đúng bằng số dòng quyền trừ 1 (do `cancel` tách 2 nhánh).
+- **45/45 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (32 dòng v1.0 + 13 dòng Phạm vi v1.1). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
+- **44 cặp `METHOD + PATH` duy nhất**, đúng bằng số dòng quyền trừ 1 (do `cancel` tách 2 nhánh).
 - **Quyền không đổi 1 ô nào**: mọi dòng giữ nguyên chức vụ + phạm vi chi nhánh như [phan-quyen.md](phan-quyen.md). Chỉ **hình dạng đường dẫn** được chuẩn hóa, không thêm/bớt quyền, không lộ Use Case Bản sau (`UC-03`, `UC-05`, `UC-07`, `UC-08`, `UC-10`…`UC-33` trừ `UC-32` đều **không** xuất hiện).
 
 ### 3.4 Trạng thái đồng bộ với các tài liệu khác (đã xử lý ngày 2026-12-15)

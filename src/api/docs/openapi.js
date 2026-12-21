@@ -81,6 +81,10 @@ const ROLES_TEXT = {
     "**Chỉ** `ADMIN` + bắt buộc `reason` · còn lại `403 AUTH-002` (nhánh `PAID`).",
   pnlRead:
     "`ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403 AUTH-002`.",
+  lossRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+  lossWrite:
+    "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -1150,6 +1154,99 @@ export const openApiDocument = {
           data: { type: "array", items: { $ref: "#/components/schemas/InventoryBatchView" } },
           meta: { $ref: "#/components/schemas/PaginationMeta" },
           summary: { $ref: "#/components/schemas/InventorySummary" },
+        },
+      },
+      InventoryLoss: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          production_batch_id: { type: "integer", example: 3 },
+          batch_code: { type: "string", example: "SG-20261211-01" },
+          product_id: { type: "integer", example: 1 },
+          product_name: { type: "string", example: "Sữa chua nếp cẩm" },
+          recorded_by_user_id: { type: "integer", example: 3 },
+          recorded_by_name: { type: "string", example: "Bếp SG" },
+          adjustment_of_loss_id: { type: "integer", nullable: true, example: null },
+          quantity: { type: "integer", example: 2 },
+          reason_code: {
+            type: "string",
+            enum: [
+              "EXPIRED_DISPOSAL",
+              "CUSTOMER_SAMPLE",
+              "INTERNAL_CONSUMPTION",
+              "DAMAGED_STORAGE_TRANSIT",
+            ],
+            example: "INTERNAL_CONSUMPTION",
+          },
+          unit_actual_cost_vnd: { type: "integer", example: 4500 },
+          total_loss_value_vnd: { type: "integer", example: 9000 },
+          note: { type: "string", nullable: true, example: "Người nhà lấy ăn" },
+          recorded_at: { type: "string", format: "date-time" },
+          created_at: { type: "string", format: "date-time" },
+        },
+      },
+      InventoryLossSummary: {
+        type: "object",
+        properties: {
+          total_quantity: { type: "integer", example: 2 },
+          total_loss_value_vnd: { type: "integer", example: 9000 },
+        },
+      },
+      InventoryLossListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/InventoryLoss" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+          summary: { $ref: "#/components/schemas/InventoryLossSummary" },
+        },
+      },
+      CreateLossRequest: {
+        type: "object",
+        required: ["production_batch_id", "quantity", "reason_code"],
+        properties: {
+          production_batch_id: { type: "integer", example: 3 },
+          quantity: { type: "integer", description: "Số hộp xuất (> 0).", example: 2 },
+          reason_code: {
+            type: "string",
+            enum: [
+              "EXPIRED_DISPOSAL",
+              "CUSTOMER_SAMPLE",
+              "INTERNAL_CONSUMPTION",
+              "DAMAGED_STORAGE_TRANSIT",
+            ],
+            example: "INTERNAL_CONSUMPTION",
+          },
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      AdjustLossRequest: {
+        type: "object",
+        required: ["quantity", "reason_code", "note"],
+        properties: {
+          quantity: {
+            type: "integer",
+            description: "Số hộp điều chỉnh có dấu (<> 0; âm = hoàn tồn, dương = trừ thêm).",
+            example: -1,
+          },
+          reason_code: {
+            type: "string",
+            enum: [
+              "EXPIRED_DISPOSAL",
+              "CUSTOMER_SAMPLE",
+              "INTERNAL_CONSUMPTION",
+              "DAMAGED_STORAGE_TRANSIT",
+            ],
+            example: "INTERNAL_CONSUMPTION",
+          },
+          note: {
+            type: "string",
+            maxLength: 500,
+            description: "Lý do điều chỉnh (bắt buộc; thiếu → 422 BIZ-010).",
+            example: "Ghi nhầm số hộp, điều chỉnh hoàn lại 1 hộp",
+          },
         },
       },
       CreateBatchRequest: {
@@ -2732,6 +2829,160 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/inventory/losses": {
+      get: {
+        tags: ["Tồn kho"],
+        summary: "Lịch sử hao hụt & xuất không thu tiền theo chi nhánh (SCR-11, UC-07)",
+        operationId: "listInventoryLosses",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.lossRead,
+          "**Mặc định khoảng ngày:** `from` = hôm nay − 30 ngày, `to` = hôm nay; `from > to` hoặc vượt 366 ngày → `422 VAL-005`.",
+          "",
+          "**`reason_code` hợp lệ:** `EXPIRED_DISPOSAL`, `CUSTOMER_SAMPLE`, `INTERNAL_CONSUMPTION`, `DAMAGED_STORAGE_TRANSIT`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", schema: { type: "integer" } },
+          {
+            name: "reason_code",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "EXPIRED_DISPOSAL",
+                "CUSTOMER_SAMPLE",
+                "INTERNAL_CONSUMPTION",
+                "DAMAGED_STORAGE_TRANSIT",
+              ],
+            },
+          },
+          { name: "q", in: "query", schema: { type: "string", maxLength: 100 } },
+          { name: "from", in: "query", schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", schema: { type: "string", format: "date" } },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string" },
+            description: "`recorded_at`, `quantity`, `total_loss_value_vnd`.",
+            example: "recorded_at:desc",
+          },
+          { name: "fields", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 20, maximum: 100 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách hao hụt + `meta` + `summary`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/InventoryLossListResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+      post: {
+        tags: ["Tồn kho"],
+        summary: "Ghi nhận hao hụt / xuất không thu tiền theo lô (SCR-11, UC-07)",
+        operationId: "recordInventoryLoss",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.lossWrite,
+          "Trừ tồn lô trong 1 giao dịch (`SELECT ... FOR UPDATE`), tính thiệt hại theo `unit_actual_cost_vnd` của lô, không tăng doanh thu, ghi `audit_logs.INVENTORY_LOSS_RECORDED`.",
+          "",
+          "Lô đã hết (`remaining_quantity = 0`) hoặc số hộp vượt tồn lô → `409 BIZ-014`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateLossRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Bản ghi hao hụt vừa tạo kèm `remaining_quantity_after` và `estimated_loss_value_vnd`.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/InventoryLoss" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "VAL-003",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-014",
+        ],
+      },
+    },
+    "/api/inventory/losses/{id}/adjustments": {
+      post: {
+        tags: ["Tồn kho"],
+        summary: "Tạo bút toán điều chỉnh mới cho bản ghi hao hụt gốc (SCR-11, UC-07 E5)",
+        operationId: "adjustInventoryLoss",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.lossWrite,
+          "Không sửa đè bản ghi gốc: tạo dòng mới có `adjustment_of_loss_id` trỏ về bản ghi gốc.",
+          "",
+          "Chỉ cho phép điều chỉnh bản ghi gốc (`adjustment_of_loss_id IS NULL`); tổng `quantity` của bản ghi gốc + các dòng điều chỉnh phải luôn `>= 0` (sai → `409 BIZ-014`).",
+          "",
+          "Thiếu `note` → `422 BIZ-010`. Ghi `audit_logs.INVENTORY_LOSS_ADJUSTED`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AdjustLossRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Bút toán điều chỉnh vừa tạo.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/InventoryLoss" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "VAL-003",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-010",
+          "BIZ-014",
+        ],
       },
     },
     "/api/deliveries": {

@@ -14,6 +14,7 @@ import {
 import { createPaymentActionRouter } from "./payment.route.js";
 import { createBatchRouter } from "./batch.route.js";
 import { createInventoryRouter } from "./inventory.route.js";
+import { createLossRouter } from "./loss.route.js";
 import { createReportRouter } from "./report.route.js";
 
 /**
@@ -160,6 +161,17 @@ export function createApiRouter(deps = {}) {
       "/inventory",
       createInventoryRouter({
         inventoryService: deps.inventoryService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.lossService && deps.authn && deps.authz) {
+    router.use(
+      "/inventory/losses",
+      createLossRouter({
+        lossService: deps.lossService,
         authn: deps.authn,
         authz: deps.authz,
       }),

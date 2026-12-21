@@ -27,6 +27,7 @@ import { createPaymentRepository } from "./repositories/payment.repository.js";
 import { createDeliveryRepository } from "./repositories/delivery.repository.js";
 import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createInventoryRepository } from "./repositories/inventory.repository.js";
+import { createLossRepository } from "./repositories/loss.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
@@ -38,6 +39,7 @@ import { createPaymentService } from "./services/payment.service.js";
 import { createDeliveryService } from "./services/delivery.service.js";
 import { createBatchService } from "./services/batch.service.js";
 import { createInventoryService } from "./services/inventory.service.js";
+import { createLossService } from "./services/loss.service.js";
 import { createReportService } from "./services/report.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
@@ -99,6 +101,7 @@ export function createApp(deps = {}) {
   const deliveryRepository = deps.deliveryRepository ?? createDeliveryRepository();
   const batchRepository = deps.batchRepository ?? createBatchRepository();
   const inventoryRepository = deps.inventoryRepository ?? createInventoryRepository();
+  const lossRepository = deps.lossRepository ?? createLossRepository();
   const reportRepository = deps.reportRepository ?? createReportRepository();
 
   const healthService = createHealthService({ healthRepository });
@@ -128,6 +131,7 @@ export function createApp(deps = {}) {
   const deliveryService = createDeliveryService({ deliveryRepository, auditLogRepository });
   const batchService = createBatchService({ batchRepository });
   const inventoryService = createInventoryService({ inventoryRepository });
+  const lossService = createLossService({ lossRepository, auditLogRepository });
   const reportService = createReportService({ reportRepository, auditLogRepository });
 
   const authn = createAuthnMiddleware({ authService });
@@ -188,6 +192,7 @@ export function createApp(deps = {}) {
     deliveryService,
     batchService,
     inventoryService,
+    lossService,
     reportService,
     authn,
     authz,

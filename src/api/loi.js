@@ -8,7 +8,7 @@
  *
  * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
  *
- * Nguồn sự thật: docs/bang-ma-loi.md v1.2 — 30 mã (AUTH 6 · VAL 6 · BIZ 13 ·
+ * Nguồn sự thật: docs/bang-ma-loi.md v1.3 — 33 mã (AUTH 6 · VAL 6 · BIZ 16 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
@@ -164,6 +164,21 @@ export const ERROR_CATALOG = Object.freeze({
     httpStatus: 422,
     message:
       "Đơn chưa đủ 5 hũ Sữa chua nếp cẩm trả tiền hoặc chỉ được đổi tối đa 1 lần trên mỗi đơn.",
+  },
+  "BIZ-014": {
+    httpStatus: 409,
+    message:
+      "Lô hàng đã hết hoặc không đủ số hộp còn lại để xuất hao hụt. Vui lòng kiểm tra số hộp tối đa của lô.",
+  },
+  "BIZ-015": {
+    httpStatus: 409,
+    message:
+      "Số dư quỹ chi nhánh không đủ cho khoản chi này hoặc phiếu chi đã được xử lý. Vui lòng chọn nguồn tiền khác hoặc kiểm tra lại phiếu.",
+  },
+  "BIZ-016": {
+    httpStatus: 422,
+    message:
+      "Tổng số tiền phân bổ cho các chi nhánh phải bằng tổng khoản chi marketing.",
   },
 });
 

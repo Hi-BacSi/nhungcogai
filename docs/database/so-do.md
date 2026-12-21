@@ -1,12 +1,12 @@
-# Sơ đồ dữ liệu — Những Cô Gái (BẢN ĐẦU v1.0)
+# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1)
 
-> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho đúng **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`.
-> Chưa tạo file migration SQL ở bước này; mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
+> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`)
+> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration mới `003_v1_1_losses_cashbook_expenses`** (bổ sung thuần, không sửa `001`/`002`, tương thích ngược khi rollback container về v1.0). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
 
 | | |
 |---|---|
-| **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-15 |
+| **Phiên bản** | 1.1 (Bản đầu + Đợt nâng cấp v1.1) |
+| **Cập nhật lần cuối** | 2026-12-21 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
@@ -14,7 +14,7 @@
 
 ## 1. Danh sách bảng & quan hệ `1-n`, `n-n` (suy từ 8 UC BẢN ĐẦU)
 
-Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiện chính và **2 bảng trung gian** `user_branch_roles`, `batch_allocations`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches` và `batch_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
+Hệ thống hiện gồm **22 bảng** (16 bảng v1.0 + **6 bảng mới bổ sung ở v1.1**: `inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches`, `batch_allocations`, `inventory_losses`, `operating_expenses`, `marketing_expense_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
 
 | # | Tên bảng | Use Case liên quan | Vai trò | Số dòng dự kiến (v1.0) | Ghi chú |
 |---|---|---|---|---|---|
@@ -34,6 +34,12 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | 14 | `order_payments` | `UC-16`, `UC-32` | Chứng từ thực thu tiền đơn hàng (`CASH` / `BANK_TRANSFER`) | 1 dòng/đơn đã thu | Chi nhánh lấy qua `order_id → orders.branch_id`; đầu vào doanh thu `UC-32` |
 | 15 | `audit_logs` | Log nền `UC-34` (gắn `UC-01`, `UC-02`, `UC-09`, `UC-14`, `UC-16`) | Nhật ký thao tác nhạy cảm & truy cập bị từ chối `AUTH-002` | Tăng dần (append-only) | Không có API sửa/xóa |
 | 16 | `customer_loyalty_ledgers` | `UC-09`, `UC-16` | **Sổ cái Thẻ tích điểm** (append-only): cộng/trừ/hoàn lần tích theo từng đơn | 1–2 dòng/đơn đủ điều kiện | `customers.loyalty_stamp_count` là cache đồng bộ cùng transaction |
+| 17 | `inventory_losses` | `UC-07`, `UC-32` | **Sổ hao hụt & xuất không thu tiền** (append-only): ghi nhận xuất hộp theo lô và bút toán điều chỉnh mới | 1–5 dòng/tuần | Trừ tồn lô `FOR UPDATE`, tính thiệt hại theo `unit_actual_cost_vnd`
+| 18 | `cashbook_entries` | `UC-31`, `UC-32` | **Sổ quỹ thu chi chi nhánh** (append-only): dòng tiền vào/ra tách `CASH`/`BANK_TRANSFER` | 5–30 dòng/ngày | Gom tự động từ thu đơn, mẻ nấu, phiếu chi, marketing, nộp thu hộ
+| 19 | `cod_remittances` | `UC-31` | **Phiếu nộp tiền thu hộ của Shipper** (append-only): đối chiếu thực nộp và chênh lệch | 1–3 dòng/ngày | `variance_vnd` cột sinh tự động; bắt buộc `note` khi lệch
+| 20 | `operating_expenses` | `UC-29`, `UC-31`, `UC-32` | **Phiếu chi vận hành chi nhánh**: lập `Chờ duyệt` → duyệt/từ chối | 3–10 phiếu/tháng | Duyệt từ `BRANCH_FUND` trừ quỹ chi nhánh & cộng chi phí `UC-32`
+| 21 | `marketing_expenses` | `UC-30`, `UC-31`, `UC-32` | **Khoản chi marketing theo chi nhánh** (đầu phiếu tổng) | 1–5 khoản/tháng | Kèm các dòng phân bổ theo từng chi nhánh
+| 22 | `marketing_expense_allocations` | `UC-30`, `UC-32` | **Bảng phân bổ chi phí marketing** (append-only, 1-n từ đầu phiếu sang chi nhánh) | 1–2 dòng/phiếu | Tổng phân bổ phải bằng tổng khoản chi
 
 ### Bảng tóm tắt các quan hệ `1-n` và `n-n`
 
@@ -50,6 +56,12 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `1-n` | `orders`, `users` → `order_payments` | `order_payments` | 1 đơn gắn bản ghi thu tiền thực thu tách bạch |
 | `1-n` | `users`, `branches` → `audit_logs` | `audit_logs` | 1 nhân sự / chi nhánh phát sinh nhiều dòng nhật ký nhạy cảm |
 | `1-n` | `customers`, `orders`, `branches`, `users` → `customer_loyalty_ledgers` | `customer_loyalty_ledgers` | 1 khách / đơn / chi nhánh / nhân sự phát sinh nhiều dòng sổ cái tích điểm |
+| `1-n` | `branches`, `production_batches`, `users` → `inventory_losses` | `inventory_losses` | 1 chi nhánh / lô / người ghi phát sinh nhiều bản ghi hao hụt; 1 bản ghi gốc có thể có bút toán điều chỉnh |
+| `1-n` | `branches`, `users` → `cashbook_entries` | `cashbook_entries` | 1 chi nhánh phát sinh nhiều dòng thu/chi quỹ |
+| `1-n` | `branches`, `users` → `cod_remittances` | `cod_remittances` | 1 chi nhánh / shipper phát sinh nhiều phiếu nộp tiền thu hộ |
+| `1-n` | `branches`, `users` → `operating_expenses` | `operating_expenses` | 1 chi nhánh phát sinh nhiều phiếu chi vận hành |
+| `1-n` | `users` → `marketing_expenses` | `marketing_expenses` | 1 nhân sự phát sinh nhiều khoản chi marketing |
+| `1-n` | `marketing_expenses`, `branches` → `marketing_expense_allocations` | `marketing_expense_allocations` | 1 khoản chi marketing phân bổ cho nhiều chi nhánh |
 
 ---
 
@@ -408,8 +420,8 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
 | `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
-| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` |
-| `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`) |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` |
+| `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`, `inventory_losses`, `cod_remittances`, `operating_expenses`, `marketing_expenses`) |
 | `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
 | `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
 | `after_value` | `JSONB` | Có | `NULL` | Giá trị sau thay đổi |
@@ -419,7 +431,7 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
@@ -443,6 +455,135 @@ Hệ thống Bản đầu gồm **16 bảng** (14 bảng thực thể/sự kiệ
 - **Ràng buộc:** `pk_customer_loyalty_ledgers: PRIMARY KEY (id)`, `ck_customer_loyalty_ledgers_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_customer_loyalty_ledgers_event_type: CHECK (event_type IN ('EARN', 'REDEEM', 'EARN_REVERT', 'REDEEM_REVERT'))`, `ck_customer_loyalty_ledgers_delta_consistency: CHECK ((event_type = 'EARN' AND delta_stamps = 1) OR (event_type = 'REDEEM' AND delta_stamps = -5) OR (event_type = 'EARN_REVERT' AND delta_stamps = -1) OR (event_type = 'REDEEM_REVERT' AND delta_stamps = 5))`.
 
 - **Chỉ mục:** `idx_customer_loyalty_ledgers_customer_created`, `uq_customer_loyalty_ledgers_order_earn`, `uq_customer_loyalty_ledgers_order_redeem`.
+
+### 3.17 `inventory_losses` — Sổ hao hụt & xuất không thu tiền (append-only, `UC-07`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh sở hữu lô bị xuất hao hụt |
+| `production_batch_id` | `BIGINT` | Không | — | Lô tồn kho bị trừ |
+| `product_id` | `BIGINT` | Không | — | Sản phẩm của lô (chụp kèm để lọc nhanh) |
+| `recorded_by_user_id` | `BIGINT` | Không | — | Người vận hành / Admin ghi nhận |
+| `adjustment_of_loss_id` | `BIGINT` | Có | `NULL` | `NULL` nếu bản ghi gốc; trỏ tới bản ghi gốc nếu là bút toán điều chỉnh (`UC-07` E5) |
+| `quantity` | `INTEGER` | Không | — | Số hộp thay đổi có dấu: `> 0` với bản ghi gốc (trừ tồn lô), `<> 0` với bút toán điều chỉnh (âm = hoàn lại tồn, dương = trừ thêm) |
+| `reason_code` | `TEXT` | Không | — | Lý do chuẩn: `EXPIRED_DISPOSAL` · `CUSTOMER_SAMPLE` · `INTERNAL_CONSUMPTION` · `DAMAGED_STORAGE_TRANSIT` |
+| `unit_actual_cost_vnd` | `INTEGER` | Không | — | Giá vốn thực tế/hộp chụp từ `production_batches.unit_actual_cost_vnd` |
+| `total_loss_value_vnd` | `INTEGER` | Không | `GENERATED ALWAYS AS (quantity * unit_actual_cost_vnd) STORED` | Giá trị thiệt hại (VND), tính theo chi nhánh trên `UC-32` |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú; bắt buộc có nội dung khi `adjustment_of_loss_id IS NOT NULL` |
+| `recorded_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi nhận |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `fk_inventory_losses_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_inventory_losses_production_batch_id: production_batch_id → production_batches(id) ON DELETE RESTRICT`, `fk_inventory_losses_product_id: product_id → products(id) ON DELETE RESTRICT`, `fk_inventory_losses_recorded_by_user_id: recorded_by_user_id → users(id) ON DELETE RESTRICT`, `fk_inventory_losses_adjustment_of_loss_id: adjustment_of_loss_id → inventory_losses(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_inventory_losses: PRIMARY KEY (id)`, `ck_inventory_losses_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_inventory_losses_quantity_consistency: CHECK ((adjustment_of_loss_id IS NULL AND quantity > 0) OR (adjustment_of_loss_id IS NOT NULL AND quantity <> 0))`, `ck_inventory_losses_reason_code: CHECK (reason_code IN ('EXPIRED_DISPOSAL', 'CUSTOMER_SAMPLE', 'INTERNAL_CONSUMPTION', 'DAMAGED_STORAGE_TRANSIT'))`, `ck_inventory_losses_unit_actual_cost_positive: CHECK (unit_actual_cost_vnd > 0)`, `ck_inventory_losses_adjustment_requires_note: CHECK (adjustment_of_loss_id IS NULL OR length(trim(COALESCE(note, ''))) > 0)`.
+- **Chỉ mục:** `idx_inventory_losses_branch_recorded`, `idx_inventory_losses_batch_recorded`.
+
+### 3.18 `cashbook_entries` — Sổ quỹ thu chi chi nhánh (append-only, `UC-31`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh sở hữu dòng tiền |
+| `created_by_user_id` | `BIGINT` | Không | — | Người / luồng nghiệp vụ tạo bút toán |
+| `direction` | `TEXT` | Không | — | Chiều tiền: `IN` (Thu) · `OUT` (Chi) |
+| `payment_channel` | `TEXT` | Không | — | Kênh tiền: `CASH` · `BANK_TRANSFER` |
+| `source_type` | `TEXT` | Không | — | Nghiệp vụ gốc: `ORDER_PAYMENT` · `ORDER_PAYMENT_REVERSAL` · `BATCH_INGREDIENT` · `OPERATING_EXPENSE` · `MARKETING_EXPENSE` · `COD_REMITTANCE` · `OPENING_BALANCE` |
+| `source_id` | `BIGINT` | Có | `NULL` | ID chứng từ gốc (để chống ghi trùng bằng partial unique) |
+| `amount_vnd` | `INTEGER` | Không | — | Số tiền dương (VND) |
+| `occurred_at` | `timestamptz` | Không | `NOW()` | Thời điểm phát sinh dòng tiền |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú đối soát |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `fk_cashbook_entries_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_cashbook_entries_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_cashbook_entries: PRIMARY KEY (id)`, `ck_cashbook_entries_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_cashbook_entries_direction: CHECK (direction IN ('IN', 'OUT'))`, `ck_cashbook_entries_payment_channel: CHECK (payment_channel IN ('CASH', 'BANK_TRANSFER'))`, `ck_cashbook_entries_source_type: CHECK (source_type IN ('ORDER_PAYMENT', 'ORDER_PAYMENT_REVERSAL', 'BATCH_INGREDIENT', 'OPERATING_EXPENSE', 'MARKETING_EXPENSE', 'COD_REMITTANCE', 'OPENING_BALANCE'))`, `ck_cashbook_entries_amount_positive: CHECK (amount_vnd > 0)`.
+- **Chỉ mục:** `uq_cashbook_entries_source` (`UNIQUE (source_type, source_id) WHERE source_id IS NOT NULL`), `idx_cashbook_entries_branch_occurred`.
+
+### 3.19 `cod_remittances` — Phiếu nộp tiền thu hộ của Shipper (append-only, `UC-31`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh nhận nộp tiền thu hộ |
+| `shipper_user_id` | `BIGINT` | Không | — | Shipper nộp tiền thu hộ |
+| `recorded_by_user_id` | `BIGINT` | Không | — | Người xác nhận ghi phiếu |
+| `payment_channel` | `TEXT` | Không | — | Kênh nộp: `CASH` · `BANK_TRANSFER` |
+| `expected_amount_vnd` | `INTEGER` | Không | — | Tổng tiền các đơn đã thu chờ nộp (VND) |
+| `remitted_amount_vnd` | `INTEGER` | Không | — | Số tiền shipper nộp thực tế (VND) |
+| `variance_vnd` | `INTEGER` | Không | `GENERATED ALWAYS AS (remitted_amount_vnd - expected_amount_vnd) STORED` | Chênh lệch `Thực nộp - Tổng đã thu` |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú giải trình; bắt buộc khi `remitted_amount_vnd <> expected_amount_vnd` |
+| `remitted_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi nhận nộp |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `fk_cod_remittances_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_cod_remittances_shipper_user_id: shipper_user_id → users(id) ON DELETE RESTRICT`, `fk_cod_remittances_recorded_by_user_id: recorded_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_cod_remittances: PRIMARY KEY (id)`, `ck_cod_remittances_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_cod_remittances_payment_channel: CHECK (payment_channel IN ('CASH', 'BANK_TRANSFER'))`, `ck_cod_remittances_expected_non_negative: CHECK (expected_amount_vnd >= 0)`, `ck_cod_remittances_remitted_positive: CHECK (remitted_amount_vnd > 0)`, `ck_cod_remittances_variance_requires_note: CHECK (remitted_amount_vnd = expected_amount_vnd OR length(trim(COALESCE(note, ''))) > 0)`.
+- **Chỉ mục:** `idx_cod_remittances_branch_remitted`, `idx_cod_remittances_shipper_remitted`.
+
+### 3.20 `operating_expenses` — Phiếu chi vận hành chi nhánh (`UC-29`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh chịu chi phí |
+| `created_by_user_id` | `BIGINT` | Không | — | Người lập phiếu (`BRANCH_OPS` hoặc `ADMIN`) |
+| `reviewed_by_user_id` | `BIGINT` | Có | `NULL` | Người duyệt / từ chối (`ACCOUNTANT` hoặc `ADMIN`) |
+| `category` | `TEXT` | Không | — | Danh mục: `DELIVERY_FUEL` · `FRIDGE_ELECTRICITY` · `PACKAGING_SUPPLIES` · `OTHER_OPERATING` |
+| `expense_date` | `DATE` | Không | — | Ngày chi (không vượt quá hôm nay, `UC-29` E2) |
+| `amount_vnd` | `INTEGER` | Không | — | Số tiền chi (VND) |
+| `funding_source` | `TEXT` | Không | `'BRANCH_FUND'` | Nguồn tiền: `BRANCH_FUND` (quỹ chi nhánh) · `EXTERNAL_OUT_OF_POCKET` (chi riêng) |
+| `payment_channel` | `TEXT` | Không | `'CASH'` | Kênh tiền khi chi từ quỹ: `CASH` · `BANK_TRANSFER` |
+| `status` | `TEXT` | Không | `'PENDING_APPROVAL'` | Trạng thái: `PENDING_APPROVAL` · `APPROVED` · `REJECTED` |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú |
+| `rejection_reason` | `TEXT` | Có | `NULL` | Lý do từ chối (bắt buộc khi `REJECTED`, `UC-29` E4) |
+| `reviewed_at` | `timestamptz` | Có | `NULL` | Thời điểm duyệt / từ chối |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `fk_operating_expenses_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_operating_expenses_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`, `fk_operating_expenses_reviewed_by_user_id: reviewed_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_operating_expenses: PRIMARY KEY (id)`, `ck_operating_expenses_category: CHECK (category IN ('DELIVERY_FUEL', 'FRIDGE_ELECTRICITY', 'PACKAGING_SUPPLIES', 'OTHER_OPERATING'))`, `ck_operating_expenses_amount_positive: CHECK (amount_vnd > 0)`, `ck_operating_expenses_funding_source: CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET'))`, `ck_operating_expenses_payment_channel: CHECK (payment_channel IN ('CASH', 'BANK_TRANSFER'))`, `ck_operating_expenses_status: CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED'))`, `ck_operating_expenses_rejected_requires_reason: CHECK (status <> 'REJECTED' OR length(trim(COALESCE(rejection_reason, ''))) > 0)`, `ck_operating_expenses_reviewed_consistent: CHECK ((status = 'PENDING_APPROVAL' AND reviewed_by_user_id IS NULL AND reviewed_at IS NULL) OR (status <> 'PENDING_APPROVAL' AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL))`.
+- **Chỉ mục:** `idx_operating_expenses_branch_status_date`.
+
+### 3.21 `marketing_expenses` — Khoản chi marketing theo chi nhánh (`UC-30`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `created_by_user_id` | `BIGINT` | Không | — | Người ghi nhận (`ACCOUNTANT` hoặc `ADMIN` theo chốt `OQ-002`) |
+| `category` | `TEXT` | Không | — | Hạng mục: `ADS` · `LABELS` · `PACKAGING` · `PHOTOGRAPHY` · `OTHER_MARKETING` |
+| `expense_date` | `DATE` | Không | — | Ngày chi (không vượt quá hôm nay) |
+| `total_amount_vnd` | `INTEGER` | Không | — | Tổng khoản chi marketing (VND) |
+| `funding_source` | `TEXT` | Không | `'BRANCH_FUND'` | Nguồn tiền: `BRANCH_FUND` · `EXTERNAL_OUT_OF_POCKET` |
+| `payment_channel` | `TEXT` | Không | `'CASH'` | Kênh tiền: `CASH` · `BANK_TRANSFER` |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `fk_marketing_expenses_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_marketing_expenses: PRIMARY KEY (id)`, `ck_marketing_expenses_category: CHECK (category IN ('ADS', 'LABELS', 'PACKAGING', 'PHOTOGRAPHY', 'OTHER_MARKETING'))`, `ck_marketing_expenses_total_amount_positive: CHECK (total_amount_vnd > 0)`, `ck_marketing_expenses_funding_source: CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET'))`, `ck_marketing_expenses_payment_channel: CHECK (payment_channel IN ('CASH', 'BANK_TRANSFER'))`.
+- **Chỉ mục:** `idx_marketing_expenses_date`.
+
+### 3.22 `marketing_expense_allocations` — Phân bổ chi phí marketing theo chi nhánh (append-only, `UC-30`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `marketing_expense_id` | `BIGINT` | Không | — | Khoản chi marketing cha |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh chịu phân bổ |
+| `allocated_amount_vnd` | `INTEGER` | Không | — | Số tiền phân bổ cho chi nhánh (VND) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
+
+- **Khóa ngoại:** `fk_marketing_expense_allocations_marketing_expense_id: marketing_expense_id → marketing_expenses(id) ON DELETE RESTRICT`, `fk_marketing_expense_allocations_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_marketing_expense_allocations: PRIMARY KEY (id)`, `ck_marketing_expense_allocations_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_marketing_expense_allocations_amount_positive: CHECK (allocated_amount_vnd > 0)`.
+- **Chỉ mục:** `uq_marketing_expense_allocations_expense_branch: UNIQUE (marketing_expense_id, branch_id)`, `idx_marketing_expense_allocations_branch_expense`.
 
 ---
 
@@ -485,6 +626,25 @@ erDiagram
     orders ||--o{ customer_loyalty_ledgers : triggers
     branches ||--o{ customer_loyalty_ledgers : scoped_to
     users ||--o{ customer_loyalty_ledgers : writes
+
+    branches ||--o{ inventory_losses : scoped_to
+    production_batches ||--o{ inventory_losses : deducts_loss
+    products ||--o{ inventory_losses : referenced_in
+    users ||--o{ inventory_losses : records
+    inventory_losses ||--o{ inventory_losses : adjusts
+
+    branches ||--o{ cashbook_entries : owns
+    users ||--o{ cashbook_entries : writes
+
+    branches ||--o{ cod_remittances : receives
+    users ||--o{ cod_remittances : shipper_submits
+
+    branches ||--o{ operating_expenses : incurs
+    users ||--o{ operating_expenses : requests_reviews
+
+    users ||--o{ marketing_expenses : records
+    marketing_expenses ||--o{ marketing_expense_allocations : splits_to
+    branches ||--o{ marketing_expense_allocations : bears
 ```
 
 ---
@@ -525,6 +685,33 @@ erDiagram
 | `idx_customer_loyalty_ledgers_customer_created` | `customer_loyalty_ledgers(customer_id, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`: tra cứu tiến độ `x/5 lần` và lịch sử tích điểm của khách ngay khi nhập SĐT tại `SCR-06` |
 | `uq_customer_loyalty_ledgers_order_earn` | `customer_loyalty_ledgers(order_id) WHERE event_type = 'EARN'` | Partial Unique | `UC-16`: chống cộng trùng lần tích cho cùng 1 đơn (double-tap khi mạng 4G/5G yếu) |
 | `uq_customer_loyalty_ledgers_order_redeem` | `customer_loyalty_ledgers(order_id) WHERE event_type = 'REDEEM'` | Partial Unique | `UC-09`: mỗi đơn chỉ được đổi thưởng 1 lần (không trừ 2 lần 5 lần tích) |
+| `idx_inventory_losses_branch_recorded` | `inventory_losses(branch_id, recorded_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-07`, `UC-32`: lọc lịch sử hao hụt và tổng hợp thiệt hại theo chi nhánh/kỳ |
+| `idx_inventory_losses_batch_recorded` | `inventory_losses(production_batch_id, recorded_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-07`: tra cứu lịch sử hao hụt & điều chỉnh theo từng lô |
+| `uq_cashbook_entries_source` | `cashbook_entries(source_type, source_id) WHERE source_id IS NOT NULL` | Partial Unique | `UC-31`: chống ghi trùng dòng tiền cho cùng một chứng từ gốc |
+| `idx_cashbook_entries_branch_occurred` | `cashbook_entries(branch_id, occurred_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-31`: hiển thị sổ quỹ theo chi nhánh và khoảng thời gian |
+| `idx_cod_remittances_branch_remitted` | `cod_remittances(branch_id, remitted_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-31`: Kế toán/Admin/BRANCH_OPS đối soát nộp thu hộ theo chi nhánh |
+| `idx_cod_remittances_shipper_remitted` | `cod_remittances(shipper_user_id, remitted_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-31`: Shipper xem danh sách phiếu nộp thu hộ của chính mình |
+| `idx_operating_expenses_branch_status_date` | `operating_expenses(branch_id, expense_date DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-29`, `UC-32`: lọc phiếu chi vận hành theo chi nhánh/trạng thái/kỳ |
+| `idx_marketing_expenses_date` | `marketing_expenses(expense_date DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-30`: danh sách chi phí marketing theo kỳ |
+| `uq_marketing_expense_allocations_expense_branch` | `marketing_expense_allocations(marketing_expense_id, branch_id)` | Unique Constraint | `UC-30`: mỗi khoản chi chỉ phân bổ tối đa 1 dòng cho từng chi nhánh |
+| `idx_marketing_expense_allocations_branch_expense` | `marketing_expense_allocations(branch_id, marketing_expense_id) WHERE deleted_at IS NULL` | Partial Index | `UC-30`, `UC-32`: tổng hợp chi phí marketing theo từng chi nhánh |
+
+---
+
+## 5B. Kế hoạch file migration mới cho v1.1 (không sửa `001`/`002`)
+
+> **Ràng buộc tương thích ngược khi rollback:** giữ nguyên tuyệt đối `001_init_auth_and_audit.{up,down}.sql` và `002_init_orders_and_catalog.{up,down}.sql`. Migration mới chỉ **bổ sung thuần** (6 bảng mới + thay thế có kiểm soát `ck_audit_logs_action_type` theo tập bao trên cũ). Khi rollback container `api`/`web` về v1.0.0 (`2f03c48`), schema 22 bảng vẫn tương thích 100% với mã nguồn v1.0 vì không sửa/xóa cột, kiểu hay ràng buộc v1.0 hiện hành (tập `action_type` chỉ mở rộng bao trên tập cũ).
+
+- **Tệp `src/api/db/migrations/003_v1_1_losses_cashbook_expenses.up.sql`:**
+  1. `CREATE TABLE inventory_losses` + `ck_*` + 2 index `idx_inventory_losses_*`.
+  2. `CREATE TABLE cashbook_entries` + `ck_*` + `uq_cashbook_entries_source` + `idx_cashbook_entries_branch_occurred`.
+  3. `CREATE TABLE cod_remittances` + `ck_*` + 2 index `idx_cod_remittances_*`.
+  4. `CREATE TABLE operating_expenses` + `ck_*` + `idx_operating_expenses_branch_status_date`.
+  5. `CREATE TABLE marketing_expenses` + `ck_*` + `idx_marketing_expenses_date`.
+  6. `CREATE TABLE marketing_expense_allocations` + `ck_*` + `uq_marketing_expense_allocations_expense_branch` + `idx_marketing_expense_allocations_branch_expense`.
+  7. `ALTER TABLE audit_logs DROP CONSTRAINT ck_audit_logs_action_type; ALTER TABLE audit_logs ADD CONSTRAINT ck_audit_logs_action_type CHECK (action_type IN (/* 12 mã v1.0 + 7 mã v1.1 */));`.
+- **Tệp `src/api/db/migrations/003_v1_1_losses_cashbook_expenses.down.sql`:** khôi phục `ck_audit_logs_action_type` về 12 mã v1.0 rồi `DROP TABLE` ngược thứ tự (`marketing_expense_allocations`, `marketing_expenses`, `operating_expenses`, `cod_remittances`, `cashbook_entries`, `inventory_losses`).
+- **Kiểm chứng:** chạy `up` → kiểm 22 bảng & ràng buộc mới → chạy `down` → kiểm 16 bảng v1.0 nguyên vẹn → chạy lại `up` để sẵn sàng phát triển.
 
 ---
 
@@ -561,3 +748,4 @@ erDiagram
 | 2026-12-15 | Rà soát chuẩn đặt tên: thêm `customer_loyalty_ledgers` vào danh sách bảng lịch sử bất biến ở Mục 2; đổi `idx_batch_allocations_batch_id` → `idx_batch_allocations_batch_allocated` cho khớp cặp cột `(production_batch_id, allocated_at)`; bổ sung nhãn Seed danh mục / UC cho 4 Partial Unique Index ở Mục 5 (`uq_branches_name_active`, `uq_roles_name_active`, `uq_users_phone_active`, `uq_user_branch_roles_assignment_active`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-15 | Rà soát chéo tài liệu cuối GĐ 3: bổ sung `'REPORT_EXPORTED'` vào `ck_audit_logs_action_type` (Mục 3.15) để khớp bước ghi nhật ký khi xuất báo cáo lãi lỗ của `UC-32` / `GET /api/reports/pnl/exports` | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-17 | Đổi cơ chế xác thực sang **JWT** ([ADR 002](../adr/002-doi-co-che-xac-thuc-jwt.md)): `user_sessions` đổi mục đích sang lưu **hash SHA-256 của Refresh Token** (cặp với Access JWT 15 phút), `token_hash` + `uq_user_sessions_token_hash` cập nhật mô tả; **vẫn 16 bảng / 16 `pk_` / 30 `fk_` / 72 `ck_` / 32 index** | [ADR 002](../adr/002-doi-co-che-xac-thuc-jwt.md) |
+| 2026-12-21 | **Nâng lên v1.1:** bổ sung 6 bảng mới (`inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations`) → **22 bảng**; mở rộng `ck_audit_logs_action_type` thêm 7 mã hành động v1.1; khoanh vùng migration mới `003_v1_1_losses_cashbook_expenses.{up,down}.sql` tương thích ngược tuyệt đối với v1.0 | [ADR 001](../adr/001-chon-cong-nghe.md) |
