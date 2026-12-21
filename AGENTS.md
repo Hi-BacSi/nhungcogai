@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `main` = `f7ddd44` (tag `v1.1.0` ở `1a56f54`); cả Staging & Production (`https://app.nhungcogai.com`) đã chạy ổn định **`v1.1`** + Sidebar 3 nhóm mới (đủ migration `003` + quyền `app`, 2 tầng health xanh, `npm test` 353/353).
-- **Việc tiếp theo:** Commit/đẩy 2 tệp đóng phiên (`AGENTS.md`, `docs/nhat-ky/2026-12-21.md`), hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`, sau đó chọn dọn nợ `TD-004`–`TD-023` hoặc lên kế hoạch `v1.2`.
-- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; nợ `TD-004`–`TD-023` đang Mở.
+- **Đang dừng ở đâu:** Nhánh `chore/don-no-ky-thuat-v1.1` (từ `main` `f7ddd44`) đã hoàn tất trọn gói 3 đợt dọn nợ `A`/`B1`/`B2` (đóng `TD-004`–`TD-016`, `TD-018`, `TD-020`–`TD-024`; `npm test` 363/363, `lint/typecheck/build` 16/16 xanh), đẩy nhánh & mở PR vào `main`; Production (`https://app.nhungcogai.com`) vẫn chạy ổn định `v1.1`.
+- **Việc tiếp theo:** Chờ CI xanh & merge PR dọn nợ vào `main`, đồng bộ `main`, hoàn tất dữ liệu thật Production & xoay PAT GHCR `B1`, rồi khởi động kế hoạch `v1.2`.
+- **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git` chạy ngoài sandbox; tránh ghi 40-char SHA trần trong nhật ký; chỉ còn 4 nợ `Mở` chờ điều kiện (`TD-001`, `TD-003`, `TD-017`, `TD-019`).
