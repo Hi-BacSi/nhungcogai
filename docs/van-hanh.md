@@ -5,9 +5,9 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 0.5 |
-| **Cập nhật lần cuối** | 2026-12-20 |
-| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD. Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → `/api/` và `/docs` tới `127.0.0.1:3001`, còn lại `/` tới `127.0.0.1:3003`, do cổng `3000` trên VPS bận dịch vụ khác) |
+| **Phiên bản** | 0.6 |
+| **Cập nhật lần cuối** | 2026-12-21 |
+| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD; **Production `v1.0.0`** đã Go-Live tại `https://app.nhungcogai.com` (`/srv/nhungcogai-prod`, `docker-compose.prod.yml`, mạng `prod_internal`, cổng `127.0.0.1:3101` API / `127.0.0.1:3103` Web, tắt `/docs` ở OpenResty, user DB `app` 4 quyền). Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → staging: `/api/` & `/docs` tới `127.0.0.1:3001`, `/` tới `127.0.0.1:3003`; production: `/api/` tới `127.0.0.1:3101`, `/` tới `127.0.0.1:3103`, không mở `/docs`) |
 
 ## 1. Môi trường
 
@@ -72,6 +72,13 @@ GITHUB_REPOSITORY_OWNER=<owner-lowercase> IMAGE_TAG=<git-sha> docker compose -f 
 curl -fsS http://127.0.0.1:3001/api/health        # container api sống?
 curl -fsS http://127.0.0.1:3003/login             # container web sống?
 curl -fsS https://<staging-domain>/api/health     # trọn tuyến proxy?
+
+# Production — app.nhungcogai.com (/srv/nhungcogai-prod, image ghim theo release; v1.0.0 = 2f03c48)
+cd /srv/nhungcogai-prod
+IMAGE_TAG=2f03c48 docker compose -f docker-compose.prod.yml up -d api web
+curl -fsS 'http://127.0.0.1:3101/api/health?check_db=true'  # container API + DB sống?
+curl -fsS http://127.0.0.1:3103/login                      # container Web sống?
+curl -fsS 'https://app.nhungcogai.com/api/health?check_db=true'  # trọn tuyến proxy HTTPS?
 ```
 
 **Thứ tự an toàn:** sao lưu → migration → triển khai → kiểm tra → nếu lỗi thì quay lui (Mục 7).
@@ -174,6 +181,9 @@ curl -fsS https://<staging-domain>/api/health     # trọn tuyến proxy?
 
 - **Công cụ:** [scripts/sao-luu.sh](../scripts/sao-luu.sh) (`pg_dump` qua `docker compose exec -T postgres`, nén `gzip`, tên `nhungcogai-YYYYMMDD-HHmm.sql.gz`, không ghi đè, kiểm `gzip -t`, thoát mã khác `0` nếu lỗi) và [scripts/khoi-phuc.sh](../scripts/khoi-phuc.sh) (kiểm 4 lớp, bắt buộc gõ chuỗi xác nhận, dừng ngay khi lỗi, in từng bước + tổng thời gian khôi phục).
 - **Cron hằng đêm (`02:00`) và cảnh báo quá 26 giờ (`09:00`):** xem hướng dẫn cài trong [ket-qua-sao-luu-khoi-phuc-6b.md](ket-qua-sao-luu-khoi-phuc-6b.md) Phần 3 (`BACKUP_RCLONE_REMOTE=r2:nhungcogai-backups`).
+- **Lịch cron đã cài trên `vps-hibacsi` (2026-12-21):**
+  - Staging: `02:00` / `09:00` (`TZ=Asia/Ho_Chi_Minh`) → `/srv/nhungcogai-backups` + `gdrive:nhungcogai-backups` (log `/var/log/nhungcogai-sao-luu.log`).
+  - Production: `02:15` / `09:15` (`TZ=Asia/Ho_Chi_Minh`, `docker-compose.prod.yml`) → `/srv/nhungcogai-backups-prod` + `gdrive:nhungcogai-backups-prod` (log `/var/log/nhungcogai-prod-sao-luu.log`).
 - **Hai chỉ tiêu mục tiêu:**
   - **RPO (mất tối đa bao nhiêu dữ liệu): `24 giờ`** — một bản `pg_dump` hằng đêm lúc `02:00`; job cảnh báo `--check-freshness` lúc `09:00` báo lỗi nếu bản mới nhất đã quá **26 giờ**.
   - **RTO (bao lâu chạy lại được sau sự cố): `< 5 phút`** cho khôi phục CSDL (đo thực tế buổi diễn tập bên dưới: **1 giây** thao tác khôi phục trên dữ liệu seed; khi lên dữ liệu thật còn tính thêm thời gian xác nhận/kiểm chứng thủ công).
