@@ -129,7 +129,7 @@ async function buildReportsHarness() {
   let nextSessionId = 1;
   let nextAuditId = 1;
 
-  const state = { audits: [], uncostedCount: 0 };
+  const state = { audits: [], uncostedCount: 0, missingCoreOpexCount: 0, customRows: null };
 
   const authRepository = {
     async findUserByUsername(username) {
@@ -194,12 +194,16 @@ async function buildReportsHarness() {
   /** Repo giả lập ngữ nghĩa SQL của `report.repository.js` theo kỳ `from`/`to`. */
   const reportRepository = {
     async findBranchPnlRows({ fromTs }) {
+      if (state.customRows) return state.customRows;
       if (fromTs.startsWith("2026-11")) return NOV_ROWS;
       if (fromTs.startsWith("2024")) return ZERO_ROWS;
       return DEC_ROWS;
     },
     async countUncostedBatches() {
       return state.uncostedCount;
+    },
+    async countActiveBranchesMissingCoreOpex() {
+      return state.missingCoreOpexCount ?? 0;
     },
   };
 
@@ -239,7 +243,7 @@ function binaryParser(res, callback) {
 }
 
 describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integration)", () => {
-  it("ADMIN xem kỳ tháng 12: SG 105.000 / 44.693 / +60.307, BL 0 đ, total khớp, cảnh báo E4", async () => {
+  it("ADMIN xem kỳ tháng 12: SG 105.000 / 44.693 / +60.307, BL 0 đ, total khớp, không cảnh báo khi đủ chi phí", async () => {
     const { app, loginAs } = await buildReportsHarness();
     const admin = await loginAs("admin@local");
 
@@ -256,7 +260,7 @@ describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integrat
     expect(res.body.branches.BL.net_profit_vnd).toBe(0);
     expect(res.body.branches.BL.branch_status).toBe("NOT_OPENED");
     expect(res.body.total.net_profit_vnd).toBe(60307);
-    expect(res.body.warnings[0].code).toBe("E4");
+    expect(res.body.warnings).toEqual([]);
   });
 
   it("ACCOUNTANT xem được; kỳ tháng 11 trả 45.000 đ; kỳ rỗng trả 0 đ + has_transactions false", async () => {
@@ -412,5 +416,101 @@ describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integrat
     const exported = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.REPORT_EXPORTED);
     expect(exported).toHaveLength(1);
     expect(exported[0].afterValue.format).toBe("pdf");
+  });
+
+  it("TC-129 (đóng TD-002): API trả đủ 4 khoản chi phí SG/BL/Tổng, CSV & PDF phản ánh số thực, không cảnh báo E4 khi đủ chi phí", async () => {
+    // Đáp án tính tay chốt trước:
+    // SG: 1.000.000 − (350.000 + 45.000 + 120.000 + 200.000) = 285.000 đ
+    // BL:   400.000 − (150.000 +   9.000 +  50.000 + 100.000) =  91.000 đ
+    // Tổng: 1.400.000 − (500.000 + 54.000 + 170.000 + 300.000) = 376.000 đ
+    const { app, state, loginAs } = await buildReportsHarness();
+    state.customRows = [
+      {
+        branch_id: 1,
+        branch_code: "SG",
+        branch_name: "Sài Gòn",
+        branch_status: "ACTIVE",
+        actual_revenue_vnd: 1000000,
+        payment_count: 3,
+        cogs_vnd: 350000,
+        allocation_count: 2,
+        wastage_cost_vnd: 45000,
+        loss_count: 1,
+        operating_cost_vnd: 120000,
+        operating_expense_count: 2,
+        marketing_cost_vnd: 200000,
+        marketing_allocation_count: 1,
+      },
+      {
+        branch_id: 2,
+        branch_code: "BL",
+        branch_name: "Bảo Lộc",
+        branch_status: "ACTIVE",
+        actual_revenue_vnd: 400000,
+        payment_count: 1,
+        cogs_vnd: 150000,
+        allocation_count: 1,
+        wastage_cost_vnd: 9000,
+        loss_count: 1,
+        operating_cost_vnd: 50000,
+        operating_expense_count: 1,
+        marketing_cost_vnd: 100000,
+        marketing_allocation_count: 1,
+      },
+    ];
+    state.uncostedCount = 0;
+    state.missingCoreOpexCount = 0;
+    const accountant = await loginAs("ketoan@local");
+
+    const res = await request(app)
+      .get("/api/reports/pnl?from=2026-12-01&to=2026-12-31")
+      .set("Cookie", accountant);
+    expect(res.status).toBe(200);
+    expect(res.body.branches.SG).toMatchObject({
+      actual_revenue_vnd: 1000000,
+      cogs_vnd: 350000,
+      wastage_cost_vnd: 45000,
+      operating_cost_vnd: 120000,
+      marketing_cost_vnd: 200000,
+      net_profit_vnd: 285000,
+    });
+    expect(res.body.branches.BL).toMatchObject({
+      actual_revenue_vnd: 400000,
+      cogs_vnd: 150000,
+      wastage_cost_vnd: 9000,
+      operating_cost_vnd: 50000,
+      marketing_cost_vnd: 100000,
+      net_profit_vnd: 91000,
+    });
+    expect(res.body.total).toMatchObject({
+      actual_revenue_vnd: 1400000,
+      cogs_vnd: 500000,
+      wastage_cost_vnd: 54000,
+      operating_cost_vnd: 170000,
+      marketing_cost_vnd: 300000,
+      net_profit_vnd: 376000,
+    });
+    expect(res.body.warnings).toEqual([]);
+
+    const csv = await request(app)
+      .get("/api/reports/pnl/exports?from=2026-12-01&to=2026-12-31&format=csv")
+      .set("Cookie", accountant)
+      .buffer(true)
+      .parse(binaryParser);
+    expect(csv.status).toBe(200);
+    const text = csv.body.toString("utf8");
+    expect(text).toContain("45000");
+    expect(text).toContain("200000");
+    expect(text).toContain("285000");
+    expect(text).toContain("376000");
+
+    // Khi thiếu chi phí xăng/điện hoặc mẻ nấu → bật cảnh báo E4
+    state.missingCoreOpexCount = 1;
+    const withWarn = await request(app)
+      .get("/api/reports/pnl?from=2026-12-01&to=2026-12-31")
+      .set("Cookie", accountant);
+    expect(withWarn.status).toBe(200);
+    expect(withWarn.body.warnings).toHaveLength(1);
+    expect(withWarn.body.warnings[0].code).toBe("E4");
   });
 });

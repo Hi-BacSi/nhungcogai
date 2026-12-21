@@ -30,6 +30,7 @@ import { createInventoryRepository } from "./repositories/inventory.repository.j
 import { createLossRepository } from "./repositories/loss.repository.js";
 import { createCashbookRepository } from "./repositories/cashbook.repository.js";
 import { createOperatingExpenseRepository } from "./repositories/operating-expense.repository.js";
+import { createMarketingExpenseRepository } from "./repositories/marketing-expense.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
@@ -44,6 +45,7 @@ import { createInventoryService } from "./services/inventory.service.js";
 import { createLossService } from "./services/loss.service.js";
 import { createCashbookService } from "./services/cashbook.service.js";
 import { createOperatingExpenseService } from "./services/operating-expense.service.js";
+import { createMarketingExpenseService } from "./services/marketing-expense.service.js";
 import { createReportService } from "./services/report.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
@@ -115,6 +117,8 @@ export function createApp(deps = {}) {
   const reportRepository = deps.reportRepository ?? createReportRepository();
   const operatingExpenseRepository =
     deps.operatingExpenseRepository ?? createOperatingExpenseRepository();
+  const marketingExpenseRepository =
+    deps.marketingExpenseRepository ?? createMarketingExpenseRepository();
   const operatingExpenseCashbookRepository =
     deps.cashbookRepository ?? cashbookWriteRepository ?? createCashbookRepository();
 
@@ -154,6 +158,11 @@ export function createApp(deps = {}) {
   const cashbookService = createCashbookService({ cashbookRepository, auditLogRepository });
   const operatingExpenseService = createOperatingExpenseService({
     operatingExpenseRepository,
+    cashbookRepository: operatingExpenseCashbookRepository,
+    auditLogRepository,
+  });
+  const marketingExpenseService = createMarketingExpenseService({
+    marketingExpenseRepository,
     cashbookRepository: operatingExpenseCashbookRepository,
     auditLogRepository,
   });
@@ -220,6 +229,7 @@ export function createApp(deps = {}) {
     lossService,
     cashbookService,
     operatingExpenseService,
+    marketingExpenseService,
     reportService,
     authn,
     authz,

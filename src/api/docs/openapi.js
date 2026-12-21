@@ -97,6 +97,8 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
   operatingExpenseReview:
     "`ADMIN` Được · `ACCOUNTANT` Được · còn lại `403 AUTH-002`.",
+  marketingExpense:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -1450,6 +1452,107 @@ export const openApiDocument = {
         required: ["reason"],
         properties: {
           reason: { type: "string", maxLength: 500, example: "Thiếu hóa đơn chứng từ" },
+        },
+      },
+      MarketingExpenseAllocation: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 10 },
+          marketing_expense_id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", nullable: true, example: "SG" },
+          branch_name: { type: "string", nullable: true, example: "Sài Gòn" },
+          allocated_amount_vnd: { type: "integer", example: 300000 },
+          created_at: { type: "string", format: "date-time" },
+        },
+      },
+      MarketingExpense: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          created_by_user_id: { type: "integer", example: 5 },
+          created_by_name: { type: "string", nullable: true, example: "Kế toán" },
+          category: {
+            type: "string",
+            enum: ["ADS", "LABELS", "PACKAGING", "PHOTOGRAPHY", "OTHER_MARKETING"],
+            example: "LABELS",
+          },
+          expense_date: { type: "string", format: "date", example: "2026-12-21" },
+          total_amount_vnd: { type: "integer", example: 300000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          note: { type: "string", nullable: true, example: "In tem nhãn lô Tết" },
+          allocations: {
+            type: "array",
+            items: { $ref: "#/components/schemas/MarketingExpenseAllocation" },
+          },
+          cashbook_entry_ids: {
+            type: "array",
+            items: { type: "integer" },
+            example: [15],
+          },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      MarketingExpenseSummary: {
+        type: "object",
+        properties: {
+          total_amount_vnd: { type: "integer", example: 300000 },
+          by_branch: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                branch_id: { type: "integer", example: 1 },
+                branch_code: { type: "string", example: "SG" },
+                allocated_vnd: { type: "integer", example: 300000 },
+              },
+            },
+          },
+        },
+      },
+      MarketingExpenseListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/MarketingExpense" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+          summary: { $ref: "#/components/schemas/MarketingExpenseSummary" },
+        },
+      },
+      CreateMarketingExpenseRequest: {
+        type: "object",
+        required: ["category", "expense_date", "total_amount_vnd", "funding_source", "allocations"],
+        properties: {
+          category: {
+            type: "string",
+            enum: ["ADS", "LABELS", "PACKAGING", "PHOTOGRAPHY", "OTHER_MARKETING"],
+            example: "LABELS",
+          },
+          expense_date: { type: "string", format: "date", example: "2026-12-21" },
+          total_amount_vnd: { type: "integer", example: 300000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          note: { type: "string", maxLength: 500, nullable: true },
+          allocations: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["branch_id", "allocated_amount_vnd"],
+              properties: {
+                branch_id: { type: "integer", example: 1 },
+                allocated_amount_vnd: { type: "integer", example: 300000 },
+              },
+            },
+          },
         },
       },
       AdjustLossRequest: {
@@ -3914,6 +4017,87 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-015", "BIZ-010"],
+      },
+    },
+    "/api/marketing-expenses": {
+      get: {
+        tags: ["Chi phí marketing"],
+        summary: "Danh sách chi phí marketing theo chi nhánh (SCR-14, UC-30)",
+        operationId: "listMarketingExpenses",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.marketingExpense,
+          "Danh sách khoản chi marketing có lọc theo chi nhánh, hạng mục, khoảng ngày; trả kèm `summary.total_amount_vnd` và `summary.by_branch`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "category", in: "query", required: false, schema: { type: "string", enum: ["ADS", "LABELS", "PACKAGING", "PHOTOGRAPHY", "OTHER_MARKETING"] } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-01" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
+          { name: "sort", in: "query", required: false, schema: { type: "string", example: "-expense_date" } },
+          { name: "fields", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách chi phí marketing có phân trang và tổng hợp.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/MarketingExpenseListResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+      post: {
+        tags: ["Chi phí marketing"],
+        summary: "Ghi nhận chi phí marketing và phân bổ theo chi nhánh (SCR-14, UC-30)",
+        operationId: "createMarketingExpense",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.marketingExpense,
+          "Tạo khoản chi marketing + các dòng phân bổ theo chi nhánh, trừ quỹ `BRANCH_FUND` (`source_id = marketing_expense_allocations.id`) và ghi `audit_logs.MARKETING_EXPENSE_RECORDED` trong cùng transaction.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004` `BIZ-016`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateMarketingExpenseRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Khoản chi marketing vừa tạo kèm danh sách phân bổ.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/MarketingExpense" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-015",
+          "VAL-003",
+          "VAL-004",
+          "BIZ-016",
+        ],
       },
     },
   },

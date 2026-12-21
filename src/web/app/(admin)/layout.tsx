@@ -80,6 +80,12 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     href: "/chi-phi",
     roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
   },
+  {
+    id: "SCR-14",
+    label: "Chi phí Marketing",
+    href: "/chi-phi-marketing",
+    roles: ["ADMIN", "ACCOUNTANT"],
+  },
 ];
 
 /**
