@@ -47,15 +47,18 @@ export function maskPhone(phone) {
 }
 
 /**
- * Rút gọn địa chỉ giao hàng: chỉ giữ phần đường/phường đầu tiên.
- * Ví dụ: "12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM" → "12 Nguyễn Trãi, Phường 5"
+ * Che địa chỉ giao hàng để hiển thị cho vai trò không được xem PII đầy đủ:
+ * ẩn phần số nhà/tên đường (đoạn đầu), chỉ giữ khu vực (quận/thành phố) phía sau.
+ * Ví dụ: "12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM" → "***, Quận 1, TP.HCM"
  * @param {string | null | undefined} address
  */
 export function maskAddress(address) {
   const text = String(address ?? "").trim();
   if (text === "") return null;
   const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
-  return parts.slice(0, 2).join(", ");
+  if (parts.length <= 1) return "Đã ẩn địa chỉ chi tiết";
+  const areaParts = parts.length >= 3 ? parts.slice(-2) : parts.slice(1);
+  return `***, ${areaParts.join(", ")}`;
 }
 
 /**
