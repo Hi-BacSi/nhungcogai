@@ -1,12 +1,12 @@
-# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2)
+# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3)
 
-> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`) và **Phạm vi v1.2 (`UC-25`, `UC-26`)**
-> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`** (bổ sung thuần, không sửa `001`–`004`, tương thích ngược khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
+> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **Phạm vi v1.2 (`UC-25`, `UC-26`)** và **Phạm vi v1.3 (`UC-35`, `UC-36`)**
+> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`** (bổ sung thuần, không sửa `001`–`005`, tương thích ngược khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
 
 | | |
 |---|---|
-| **Phiên bản** | 1.2 (Bản đầu + Đợt nâng cấp v1.1 + v1.2) |
-| **Cập nhật lần cuối** | 2026-12-21 |
+| **Phiên bản** | 1.3 (Bản đầu + Đợt nâng cấp v1.1 + v1.2 + v1.3) |
+| **Cập nhật lần cuối** | 2026-12-22 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
@@ -26,7 +26,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | 6 | `products` | `UC-02`, `UC-04`, `UC-09` | Danh mục sản phẩm (hạn chuẩn, giá bán, giá vốn tham chiếu) | 1–20 | Hỗ trợ đa sản phẩm về sau |
 | 7 | `product_combos` | `UC-02`, `UC-09` | Cấu hình combo theo sản phẩm (combo 5/10/20 & hộp tặng) | 3–30 | Tự cộng hộp tặng kèm khi lên đơn |
 | 8 | `production_batches` | `UC-04`, `UC-06`, `UC-14`, `UC-32` | Mẻ nấu & lô tồn tủ lạnh FEFO | 15–30/tháng | Chụp cứng chi phí nguyên liệu & giá vốn thực tế |
-| 9 | `customers` | `UC-09`, `UC-16` | Hồ sơ khách hàng định danh theo SĐT + **số dư Thẻ tích điểm** | 100–2.000 | Phục vụ tra cứu lịch sử mua (Thẻ tích điểm), `Freeship đơn đầu` & người phụ trách |
+| 9 | `customers` | `UC-09`, `UC-16`, `UC-25`, `UC-26`, `UC-35`, `UC-36` | Hồ sơ khách hàng định danh theo SĐT + **số dư Thẻ tích điểm** + hồ sơ mở rộng (chi nhánh chính, nguồn khách, nhãn, ghi chú, cờ đã từng mua giao hàng, ẩn danh Cách A) | 100–2.000 | Phục vụ tra cứu lịch sử mua (Thẻ tích điểm), `Freeship đơn đầu`, danh bạ quản trị & người phụ trách |
 | 10 | `orders` | `UC-09`, `UC-14`, `UC-16`, `UC-32` | Đơn hàng chi nhánh (gồm snapshot khách, trạng thái, người soạn/giao) | 100–500/ngày (tải đỉnh) | Độc lập theo chi nhánh; chống soạn trùng |
 | 11 | `order_items` | `UC-09`, `UC-14`, `UC-32` | Chi tiết sản phẩm/combo trong đơn (tách hộp tính tiền & hộp tặng) | 1–5 dòng/đơn | Chụp cứng đơn giá bán & giá vốn tham chiếu lúc tạo |
 | 12 | `order_status_histories` | `UC-09`, `UC-14` | Lịch sử đổi trạng thái đơn tách bạch (append-only) | 3–6 dòng/đơn | Lưu vết người đổi, trạng thái cũ → mới, lý do |
@@ -259,9 +259,17 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | Cột | Kiểu | Null | Mặc định | Mô tả |
 |---|---|---|---|---|
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
-| `phone` | `TEXT` | Không | — | SĐT chuẩn hóa 10 số (`0...`, khóa định danh kiểm tra freeship đơn đầu) |
-| `full_name` | `TEXT` | Không | — | Tên khách gần nhất |
+| `phone` | `TEXT` | Có | — | SĐT chuẩn hóa 10 số (`0...`, khóa định danh kiểm tra freeship đơn đầu); `NULL` **chỉ khi** `is_anonymized = true` (v1.3) |
+| `full_name` | `TEXT` | Không | — | Tên khách gần nhất (khi ẩn danh Cách A đổi thành `'Khách đã ẩn danh'`) |
 | `default_address` | `TEXT` | Có | `NULL` | Địa chỉ giao gần nhất |
+| `primary_branch_id` | `BIGINT` | Có | `NULL` | **v1.3 (`UC-35`)**: Chi nhánh chính của khách (bắt buộc khi tạo mới qua API; `NULL` ở DB chỉ để tương thích ngược trước backfill) |
+| `source_channel` | `TEXT` | Có | `NULL` | **v1.3 (`UC-35`)**: Nguồn khách: `ZALO` · `FACEBOOK` · `TIKTOK` · `REFERRAL` · `WALK_IN` · `OTHER` |
+| `tags` | `TEXT[]` | Không | `'{}'` | **v1.3 (`UC-35`)**: Danh sách nhãn thủ công (tối đa 5 nhãn; VD `Khách VIP`, `Bạn founder`, `Thích ít ngọt`) |
+| `note` | `TEXT` | Có | `NULL` | **v1.3 (`UC-35`)**: Ghi chú cố định trên hồ sơ khách (tối đa 500 ký tự; hiển thị cả trên `SCR-06`) |
+| `has_prior_delivery_history` | `BOOLEAN` | Không | `false` | **v1.3 (`UC-35`)**: `true` nếu khách nhập sẵn đã từng mua giao hàng trước đây → `UC-09` không tự cấp `Freeship đơn đầu` |
+| `is_anonymized` | `BOOLEAN` | Không | `false` | **v1.3 (`UC-36`)**: Đánh dấu khách đã ẩn danh theo NĐ 13/2023 Cách A |
+| `anonymized_at` | `timestamptz` | Có | `NULL` | **v1.3 (`UC-36`)**: Thời điểm ẩn danh (bắt buộc khi `is_anonymized = true`) |
+| `anonymized_reason` | `TEXT` | Có | `NULL` | **v1.3 (`UC-36`)**: Lý do ẩn danh (bắt buộc khi `is_anonymized = true`) |
 | `care_owner_user_id` | `BIGINT` | Không | — | Người phụ trách khách (`bạn của ai thì người đó gọi`) |
 | `care_status` | `TEXT` | Không | `'ACTIVE'` | Trạng thái chăm sóc: `ACTIVE` · `PAUSED` (`Tạm dừng nhắc`, `UC-25`/`UC-26` E2) |
 | `care_pause_reason` | `TEXT` | Có | `NULL` | Lý do tạm dừng nhắc (VD `chua quá`/`ngọt quá`) |
@@ -272,10 +280,10 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `fk_customers_care_owner_user_id: care_owner_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK (phone ~ '^0[0-9]{9}$')`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`, `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)`, `ck_customers_care_status: CHECK (care_status IN ('ACTIVE', 'PAUSED'))`, `ck_customers_care_pause_consistent: CHECK ((care_status = 'ACTIVE' AND care_paused_at IS NULL) OR (care_status = 'PAUSED' AND care_paused_at IS NOT NULL))`.
+- **Khóa ngoại:** `fk_customers_care_owner_user_id: care_owner_user_id → users(id) ON DELETE RESTRICT`, `fk_customers_primary_branch_id: primary_branch_id → branches(id) ON DELETE RESTRICT` *(v1.3)*.
+- **Ràng buộc:** `pk_customers: PRIMARY KEY (id)`, `ck_customers_phone_format: CHECK ((is_anonymized = true AND phone IS NULL) OR (is_anonymized = false AND phone IS NOT NULL AND phone ~ '^0[0-9]{9}$'))`, `ck_customers_full_name_not_blank: CHECK (length(trim(full_name)) > 0)`, `ck_customers_loyalty_stamp_count_range: CHECK (loyalty_stamp_count BETWEEN 0 AND 4)`, `ck_customers_care_status: CHECK (care_status IN ('ACTIVE', 'PAUSED'))`, `ck_customers_care_pause_consistent: CHECK ((care_status = 'ACTIVE' AND care_paused_at IS NULL) OR (care_status = 'PAUSED' AND care_paused_at IS NOT NULL))`, `ck_customers_source_channel: CHECK (source_channel IS NULL OR source_channel IN ('ZALO', 'FACEBOOK', 'TIKTOK', 'REFERRAL', 'WALK_IN', 'OTHER'))`, `ck_customers_tags_max: CHECK (cardinality(tags) <= 5)`, `ck_customers_note_length: CHECK (note IS NULL OR length(note) <= 500)`, `ck_customers_anonymized_consistent: CHECK ((is_anonymized = false AND anonymized_at IS NULL AND anonymized_reason IS NULL) OR (is_anonymized = true AND anonymized_at IS NOT NULL AND length(trim(COALESCE(anonymized_reason, ''))) > 0 AND phone IS NULL))`.
 
-- **Chỉ mục:** `uq_customers_phone_active`, `idx_customers_phone_trgm`, `idx_customers_full_name_trgm`.
+- **Chỉ mục:** `uq_customers_phone_active` (`UNIQUE (phone) WHERE phone IS NOT NULL AND deleted_at IS NULL`), `idx_customers_phone_trgm`, `idx_customers_full_name_trgm`, `idx_customers_primary_branch_id` (`(primary_branch_id, deleted_at) WHERE deleted_at IS NULL`), `idx_customers_tags_gin` (`USING gin (tags)`).
 
 > **Ghi chú `pg_trgm`:** extension `pg_trgm` có sẵn trong image `postgres:16-alpine` (hỗ trợ
 > `linux/arm64`), bật bằng `CREATE EXTENSION IF NOT EXISTS pg_trgm;` trong migration GĐ 4.
@@ -429,7 +437,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
 | `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
-| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` · `LOYALTY_E8_SKIPPED` · `CARE_OUTCOME_RECORDED` · `CUSTOMER_CARE_PAUSED` · `CUSTOMER_CARE_RESUMED` |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` · `LOYALTY_E8_SKIPPED` · `CARE_OUTCOME_RECORDED` · `CUSTOMER_CARE_PAUSED` · `CUSTOMER_CARE_RESUMED` · `CUSTOMER_CREATED` · `CUSTOMER_UPDATED` · `CUSTOMER_OWNER_CHANGED` · `CUSTOMER_ANONYMIZED` · `CUSTOMER_IMPORTED` · `LOYALTY_OPENING_BALANCE` |
 | `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`, `inventory_losses`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `care_reminders`, `customers`) |
 | `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
 | `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
@@ -440,7 +448,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
@@ -450,20 +458,20 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 |---|---|---|---|---|
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `customer_id` | `BIGINT` | Không | — | Khách sở hữu Thẻ tích điểm |
-| `order_id` | `BIGINT` | Không | — | Đơn phát sinh cộng/trừ/hoàn lần tích |
+| `order_id` | `BIGINT` | Có | — | Đơn phát sinh cộng/trừ/hoàn lần tích (`NULL` **chỉ khi** `event_type = 'OPENING_BALANCE'` — v1.3 `UC-35`) |
 | `branch_id` | `BIGINT` | Không | — | Chi nhánh phát sinh giao dịch (để đối chiếu `UC-32`) |
 | `created_by_user_id` | `BIGINT` | Không | — | Nhân sự xác nhận thu tiền hoặc hủy đơn |
-| `event_type` | `TEXT` | Không | — | Loại bút toán: `EARN` (cộng 1 lần khi thu tiền, số dư tối đa `4`) · `REDEEM` (trừ 5 lần khi chốt đơn thứ 5, đưa thẻ về `0`) · `EARN_REVERT` (thu hồi khi hủy/giao thất bại đơn đã tích) · `REDEEM_REVERT` (hoàn 5 lần khi hủy đơn thứ 5 đã thanh toán) |
-| `delta_stamps` | `INTEGER` | Không | — | Số lần tích thay đổi: `+1` · `-5` · `-1` · `+5` |
+| `event_type` | `TEXT` | Không | — | Loại bút toán: `EARN` (cộng 1 lần khi thu tiền, số dư tối đa `4`) · `REDEEM` (trừ 5 lần khi chốt đơn thứ 5, đưa thẻ về `0`) · `EARN_REVERT` (thu hồi khi hủy/giao thất bại đơn đã tích) · `REDEEM_REVERT` (hoàn 5 lần khi hủy đơn thứ 5 đã thanh toán) · `OPENING_BALANCE` (v1.3: khởi tạo số lần tích `1..4` cho khách nhập sẵn bởi `ADMIN`, kèm lý do trong `note`) |
+| `delta_stamps` | `INTEGER` | Không | — | Số lần tích thay đổi: `+1` · `-5` · `-1` · `+5` · `1..4` (với `OPENING_BALANCE`) |
 | `note` | `TEXT` | Có | `NULL` | Ghi chú / lý do (bắt buộc khi số dư đã chạm 0 phải kẹp) |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm ghi sổ |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_customer_loyalty_ledgers_customer_id: customer_id → customers(id) ON DELETE RESTRICT`, `fk_customer_loyalty_ledgers_order_id: order_id → orders(id) ON DELETE RESTRICT`, `fk_customer_loyalty_ledgers_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_customer_loyalty_ledgers_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_customer_loyalty_ledgers: PRIMARY KEY (id)`, `ck_customer_loyalty_ledgers_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_customer_loyalty_ledgers_event_type: CHECK (event_type IN ('EARN', 'REDEEM', 'EARN_REVERT', 'REDEEM_REVERT'))`, `ck_customer_loyalty_ledgers_delta_consistency: CHECK ((event_type = 'EARN' AND delta_stamps = 1) OR (event_type = 'REDEEM' AND delta_stamps = -5) OR (event_type = 'EARN_REVERT' AND delta_stamps = -1) OR (event_type = 'REDEEM_REVERT' AND delta_stamps = 5))`.
+- **Ràng buộc:** `pk_customer_loyalty_ledgers: PRIMARY KEY (id)`, `ck_customer_loyalty_ledgers_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_customer_loyalty_ledgers_event_type: CHECK (event_type IN ('EARN', 'REDEEM', 'EARN_REVERT', 'REDEEM_REVERT', 'OPENING_BALANCE'))`, `ck_customer_loyalty_ledgers_delta_consistency: CHECK ((event_type = 'EARN' AND order_id IS NOT NULL AND delta_stamps = 1) OR (event_type = 'REDEEM' AND order_id IS NOT NULL AND delta_stamps = -5) OR (event_type = 'EARN_REVERT' AND order_id IS NOT NULL AND delta_stamps = -1) OR (event_type = 'REDEEM_REVERT' AND order_id IS NOT NULL AND delta_stamps = 5) OR (event_type = 'OPENING_BALANCE' AND order_id IS NULL AND delta_stamps BETWEEN 1 AND 4 AND length(trim(COALESCE(note, ''))) > 0))`.
 
-- **Chỉ mục:** `idx_customer_loyalty_ledgers_customer_created`, `uq_customer_loyalty_ledgers_order_earn`, `uq_customer_loyalty_ledgers_order_redeem`.
+- **Chỉ mục:** `idx_customer_loyalty_ledgers_customer_created`, `uq_customer_loyalty_ledgers_order_earn`, `uq_customer_loyalty_ledgers_order_redeem`, `uq_customer_loyalty_ledgers_customer_opening` (`UNIQUE (customer_id) WHERE event_type = 'OPENING_BALANCE'`).
 
 ### 3.17 `inventory_losses` — Sổ hao hụt & xuất không thu tiền (append-only, `UC-07`)
 
@@ -601,9 +609,9 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `branch_id` | `BIGINT` | Không | — | Chi nhánh phát sinh đơn gốc |
 | `customer_id` | `BIGINT` | Không | — | Khách hàng cần nhắc gọi mua lại |
-| `source_order_id` | `BIGINT` | Không | — | Đơn hoàn tất gần nhất làm căn cứ tính mốc nhắc |
+| `source_order_id` | `BIGINT` | Có | `NULL` | Đơn hoàn tất gần nhất làm căn cứ tính mốc nhắc (`NULL` khi tạo nhắc gọi đầu tiên thủ công từ hồ sơ khách ở `UC-35`) |
 | `assigned_sale_user_id` | `BIGINT` | Không | — | `Sale & CSKH` phụ trách chính (chụp từ `customers.care_owner_user_id`) |
-| `paid_box_quantity` | `INTEGER` | Không | — | Tổng số hộp khách trả tiền trong đơn (`SUM(order_items.paid_quantity)`) |
+| `paid_box_quantity` | `INTEGER` | Có | `NULL` | Tổng số hộp khách trả tiền trong đơn (`SUM(order_items.paid_quantity)`); `NULL` khi `source_order_id IS NULL`, bắt buộc `> 0` khi có `source_order_id` |
 | `reminder_days` | `INTEGER` | Không | — | Số ngày chờ trước khi nhắc (`3`/`4`/`5`/`6`/`7` theo 5 mốc số hộp) |
 | `due_date` | `DATE` | Không | — | Ngày hẹn gọi theo lịch Việt Nam (`Asia/Ho_Chi_Minh`) |
 | `status` | `TEXT` | Không | `'PENDING'` | Trạng thái: `PENDING` · `COMPLETED` · `SUPERSEDED` · `CANCELLED` |
@@ -615,8 +623,8 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
 - **Khóa ngoại:** `fk_care_reminders_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_care_reminders_customer_id: customer_id → customers(id) ON DELETE RESTRICT`, `fk_care_reminders_source_order_id: source_order_id → orders(id) ON DELETE RESTRICT`, `fk_care_reminders_assigned_sale_user_id: assigned_sale_user_id → users(id) ON DELETE RESTRICT`, `fk_care_reminders_superseded_by_reminder_id: superseded_by_reminder_id → care_reminders(id) ON DELETE RESTRICT`, `fk_care_reminders_parent_reminder_id: parent_reminder_id → care_reminders(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_care_reminders: PRIMARY KEY (id)`, `ck_care_reminders_paid_box_positive: CHECK (paid_box_quantity > 0)`, `ck_care_reminders_reminder_days: CHECK (reminder_days BETWEEN 1 AND 366)`, `ck_care_reminders_status: CHECK (status IN ('PENDING', 'COMPLETED', 'SUPERSEDED', 'CANCELLED'))`, `ck_care_reminders_closed_consistent: CHECK ((status = 'PENDING' AND closed_at IS NULL) OR (status <> 'PENDING' AND closed_at IS NOT NULL))`, `ck_care_reminders_superseded_consistent: CHECK (status = 'SUPERSEDED' OR superseded_by_reminder_id IS NULL)`, `ck_care_reminders_parent_not_self: CHECK (parent_reminder_id IS NULL OR parent_reminder_id <> id)`.
-- **Chỉ mục:** `uq_care_reminders_customer_pending` (`UNIQUE (customer_id) WHERE status = 'PENDING' AND deleted_at IS NULL`), `uq_care_reminders_source_order_active` (`UNIQUE (source_order_id) WHERE parent_reminder_id IS NULL AND deleted_at IS NULL`), `idx_care_reminders_owner_status_due` (`(assigned_sale_user_id, status, due_date ASC) WHERE deleted_at IS NULL`), `idx_care_reminders_branch_status_due` (`(branch_id, status, due_date ASC) WHERE deleted_at IS NULL`), `idx_care_reminders_parent_id` (`(parent_reminder_id) WHERE parent_reminder_id IS NOT NULL AND deleted_at IS NULL`).
+- **Ràng buộc:** `pk_care_reminders: PRIMARY KEY (id)`, `ck_care_reminders_source_order_paid_box: CHECK ((source_order_id IS NOT NULL AND paid_box_quantity IS NOT NULL AND paid_box_quantity > 0) OR (source_order_id IS NULL AND paid_box_quantity IS NULL))`, `ck_care_reminders_reminder_days: CHECK (reminder_days BETWEEN 1 AND 366)`, `ck_care_reminders_status: CHECK (status IN ('PENDING', 'COMPLETED', 'SUPERSEDED', 'CANCELLED'))`, `ck_care_reminders_closed_consistent: CHECK ((status = 'PENDING' AND closed_at IS NULL) OR (status <> 'PENDING' AND closed_at IS NOT NULL))`, `ck_care_reminders_superseded_consistent: CHECK (status = 'SUPERSEDED' OR superseded_by_reminder_id IS NULL)`, `ck_care_reminders_parent_not_self: CHECK (parent_reminder_id IS NULL OR parent_reminder_id <> id)`.
+- **Chỉ mục:** `uq_care_reminders_customer_pending` (`UNIQUE (customer_id) WHERE status = 'PENDING' AND deleted_at IS NULL`), `uq_care_reminders_source_order_active` (`UNIQUE (source_order_id) WHERE source_order_id IS NOT NULL AND parent_reminder_id IS NULL AND deleted_at IS NULL`), `idx_care_reminders_owner_status_due` (`(assigned_sale_user_id, status, due_date ASC) WHERE deleted_at IS NULL`), `idx_care_reminders_branch_status_due` (`(branch_id, status, due_date ASC) WHERE deleted_at IS NULL`), `idx_care_reminders_parent_id` (`(parent_reminder_id) WHERE parent_reminder_id IS NOT NULL AND deleted_at IS NULL`).
 
 ### 3.24 `customer_care_logs` — Lịch sử chăm sóc khách hàng (append-only, `UC-26`)
 
@@ -735,9 +743,11 @@ erDiagram
 | `uq_product_combos_product_name_active` | `product_combos(product_id, LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-02` E1: chặn trùng tên combo trên cùng 1 sản phẩm |
 | `uq_production_batches_batch_code_active` | `production_batches(batch_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-04`, `UC-06`: tra cứu nhanh mã lô, chống trùng mã lô |
 | `idx_production_batches_branch_product_expires` | `production_batches(branch_id, product_id, expires_at ASC) WHERE deleted_at IS NULL AND remaining_quantity > 0` | Partial Index | `UC-06` xem tủ lạnh FEFO; `UC-09` tính tồn khả dụng (`expires_at > NOW()`); `UC-14` khóa dòng `SELECT ... FOR UPDATE` trừ kho FEFO |
-| `uq_customers_phone_active` | `customers(phone) WHERE deleted_at IS NULL` | Partial Unique | `UC-09`: tìm khách tức thì theo SĐT chuẩn hóa khi tạo đơn |
-| `idx_customers_phone_trgm` | `customers USING gin (phone gin_trgm_ops) WHERE deleted_at IS NULL` | GIN (`pg_trgm`) | `UC-09`: tìm nhanh khách theo đầu số hoặc 4 số cuối (tối thiểu 3 ký tự) tại `SCR-06` |
-| `idx_customers_full_name_trgm` | `customers USING gin (LOWER(full_name) gin_trgm_ops) WHERE deleted_at IS NULL` | GIN (`pg_trgm`) | `UC-09`: tìm nhanh khách theo tên, hỗ trợ gõ không dấu (tối thiểu 3 ký tự) tại `SCR-06` |
+| `uq_customers_phone_active` | `customers(phone) WHERE phone IS NOT NULL AND deleted_at IS NULL` | Partial Unique | `UC-09`, `UC-35`: tìm khách tức thì theo SĐT chuẩn hóa và chặn trùng SĐT khi tạo mới / import (`BIZ-018`); cho phép nhiều hồ sơ đã ẩn danh (`phone = NULL`) |
+| `idx_customers_phone_trgm` | `customers USING gin (phone gin_trgm_ops) WHERE deleted_at IS NULL` | GIN (`pg_trgm`) | `UC-09`, `UC-35`: tìm nhanh khách theo đầu số hoặc 4 số cuối (tối thiểu 3 ký tự) tại `SCR-06` & `SCR-16` |
+| `idx_customers_full_name_trgm` | `customers USING gin (LOWER(full_name) gin_trgm_ops) WHERE deleted_at IS NULL` | GIN (`pg_trgm`) | `UC-09`, `UC-35`: tìm nhanh khách theo tên, hỗ trợ gõ không dấu (tối thiểu 3 ký tự) tại `SCR-06` & `SCR-16` |
+| `idx_customers_primary_branch_id` | `customers(primary_branch_id, deleted_at) WHERE deleted_at IS NULL` | Partial Index | `UC-35`: lọc danh sách khách theo chi nhánh chính (`GET /api/customers/directory`) và kiểm phạm vi chi nhánh cho `SALE_CSKH` |
+| `idx_customers_tags_gin` | `customers USING gin (tags)` | GIN | `UC-35`: lọc nhanh khách theo nhãn (`?tag=...`) trên `GET /api/customers/directory` |
 | `uq_orders_order_code_active` | `orders(order_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-09`, `UC-14`, `UC-16`: tra cứu nhanh mã đơn |
 | `idx_orders_branch_status_created` | `orders(branch_id, status, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: màn hình danh sách đơn `Chờ soạn` / `Chờ mẻ mới` / `Sẵn sàng giao` theo chi nhánh |
 | `idx_orders_customer_status_created` | `orders(customer_id, status, created_at DESC) WHERE deleted_at IS NULL AND customer_id IS NOT NULL` | Partial Index | `UC-09` bước 4 & E7: kiểm tra khách đã có đơn `COMPLETED` **giao tận nơi** (`delivery_method = 'INTERNAL_BIKE'`) để gắn `Freeship đơn đầu` — đơn `SELF_PICKUP` (mua tại quầy/ghé lấy) **không** làm mất quyền freeship; đồng thời phát hiện trùng đơn trong ngày theo `customer_id` |
@@ -751,6 +761,7 @@ erDiagram
 | `idx_customer_loyalty_ledgers_customer_created` | `customer_loyalty_ledgers(customer_id, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`: tra cứu tiến độ `x/5 lần` và lịch sử tích điểm của khách ngay khi nhập SĐT tại `SCR-06` |
 | `uq_customer_loyalty_ledgers_order_earn` | `customer_loyalty_ledgers(order_id) WHERE event_type = 'EARN'` | Partial Unique | `UC-16`: chống cộng trùng lần tích cho cùng 1 đơn (double-tap khi mạng 4G/5G yếu) |
 | `uq_customer_loyalty_ledgers_order_redeem` | `customer_loyalty_ledgers(order_id) WHERE event_type = 'REDEEM'` | Partial Unique | `UC-09`: mỗi đơn chỉ được đổi thưởng 1 lần (không trừ 2 lần 5 lần tích) |
+| `uq_customer_loyalty_ledgers_customer_opening` | `customer_loyalty_ledgers(customer_id) WHERE event_type = 'OPENING_BALANCE'` | Partial Unique | `UC-35`: mỗi khách chỉ được khởi tạo số lần tích ban đầu (`OPENING_BALANCE`) tối đa 1 lần |
 | `idx_inventory_losses_branch_recorded` | `inventory_losses(branch_id, recorded_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-07`, `UC-32`: lọc lịch sử hao hụt và tổng hợp thiệt hại theo chi nhánh/kỳ |
 | `idx_inventory_losses_batch_recorded` | `inventory_losses(production_batch_id, recorded_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-07`: tra cứu lịch sử hao hụt & điều chỉnh theo từng lô |
 | `uq_cashbook_entries_source` | `cashbook_entries(source_type, source_id) WHERE source_id IS NOT NULL` | Partial Unique | `UC-31`: chống ghi trùng dòng tiền cho cùng một chứng từ gốc |
@@ -786,6 +797,20 @@ erDiagram
   7. `ALTER TABLE audit_logs DROP CONSTRAINT ck_audit_logs_action_type; ALTER TABLE audit_logs ADD CONSTRAINT ck_audit_logs_action_type CHECK (action_type IN (/* 12 mã v1.0 + 7 mã v1.1 */));`.
 - **Tệp `src/api/db/migrations/003_v1_1_losses_cashbook_expenses.down.sql`:** khôi phục `ck_audit_logs_action_type` về 12 mã v1.0 rồi `DROP TABLE` ngược thứ tự (`marketing_expense_allocations`, `marketing_expenses`, `operating_expenses`, `cod_remittances`, `cashbook_entries`, `inventory_losses`).
 - **Kiểm chứng:** chạy `up` → kiểm 22 bảng & ràng buộc mới → chạy `down` → kiểm 16 bảng v1.0 nguyên vẹn → chạy lại `up` để sẵn sàng phát triển.
+
+---
+
+## 5C. Kế hoạch file migration mới cho v1.3 (`006_v1_3_customer_management`, không sửa `001`–`005`)
+
+> **Ràng buộc tương thích ngược:** giữ nguyên tuyệt đối `001`–`005`. Migration `006` chỉ bổ sung thuần cột/bảng mới với mặc định `NULL` hoặc `false`/`'{}'`, nới lỏng các `CHECK`/`UNIQUE` theo chiều bao trên tập cũ (khi rollback container về `v1.2`, schema vẫn tương thích 100%).
+
+- **Tệp `src/api/db/migrations/006_v1_3_customer_management.up.sql`:**
+  1. `ALTER TABLE customers` thêm 10 cột mới (`primary_branch_id`, `source_channel`, `tags`, `note`, `has_prior_delivery_history`, `is_anonymized`, `anonymized_at`, `anonymized_reason`, cùng FK `fk_customers_primary_branch_id`), cập nhật `ck_customers_phone_format`, thêm 4 `ck_*` mới; backfill `primary_branch_id` cho khách hiện có theo đơn gần nhất hoặc chi nhánh `SG`.
+  2. Thay thế có kiểm soát `uq_customers_phone_active` (`WHERE phone IS NOT NULL AND deleted_at IS NULL`) và thêm 2 index `idx_customers_primary_branch_id`, `idx_customers_tags_gin`.
+  3. `ALTER TABLE customer_loyalty_ledgers`: nới `order_id` thành `NULL`-able, mở rộng `ck_customer_loyalty_ledgers_event_type` (`+OPENING_BALANCE`), cập nhật `ck_customer_loyalty_ledgers_delta_consistency`, thêm `uq_customer_loyalty_ledgers_customer_opening`.
+  4. `ALTER TABLE care_reminders`: nới `source_order_id` và `paid_box_quantity` thành `NULL`-able, thay `ck_care_reminders_paid_box_positive` bằng `ck_care_reminders_source_order_paid_box`, cập nhật `uq_care_reminders_source_order_active` thêm `source_order_id IS NOT NULL`.
+  5. `ALTER TABLE audit_logs`: thay `ck_audit_logs_action_type` mở rộng 23 → **29 mã** (`+CUSTOMER_CREATED`, `+CUSTOMER_UPDATED`, `+CUSTOMER_OWNER_CHANGED`, `+CUSTOMER_ANONYMIZED`, `+CUSTOMER_IMPORTED`, `+LOYALTY_OPENING_BALANCE`).
+- **Tệp `src/api/db/migrations/006_v1_3_customer_management.down.sql`:** khôi phục ngược các `CHECK`/`UNIQUE`/`NOT NULL` và xóa các cột/index mới thêm ở `up`.
 
 ---
 
@@ -825,3 +850,4 @@ erDiagram
 | 2026-12-21 | **Nâng lên v1.1:** bổ sung 6 bảng mới (`inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations`) → **22 bảng**; mở rộng `ck_audit_logs_action_type` thêm 7 mã hành động v1.1; khoanh vùng migration mới `003_v1_1_losses_cashbook_expenses.{up,down}.sql` tương thích ngược tuyệt đối với v1.0 | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-21 | **Nâng lên v1.2 (`UC-25`, đóng `TD-025`):** thêm bảng `care_reminders` → **23 bảng**; bổ sung 4 cột chăm sóc & cờ gói tháng trên `customers`; mở rộng `ck_audit_logs_action_type` thêm `LOYALTY_E8_SKIPPED` (20 mã); tạo `004_v1_2_care_reminders.{up,down}.sql` thuần bổ sung, tương thích ngược với Production | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-21 | **Bổ sung `UC-26` (`005_v1_2_customer_care_logs`):** thêm bảng `customer_care_logs` → **24 bảng**; mở rộng `care_reminders` thêm `parent_reminder_id`, nới `ck_care_reminders_reminder_days` lên `1..366` và thu hẹp `uq_care_reminders_source_order_active` cho nhắc gốc; mở rộng `ck_audit_logs_action_type` lên **23 mã** (`CARE_OUTCOME_RECORDED`, `CUSTOMER_CARE_PAUSED`, `CUSTOMER_CARE_RESUMED`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36`):** mở rộng `customers` thêm 10 cột (`primary_branch_id`, `source_channel`, `tags`, `note`, `has_prior_delivery_history`, `is_anonymized`, `anonymized_at`, `anonymized_reason`...), nới `phone` khi ẩn danh; nới `customer_loyalty_ledgers.order_id` cho `OPENING_BALANCE` và `care_reminders.source_order_id` cho nhắc đầu tiên thủ công; mở rộng `ck_audit_logs_action_type` lên **29 mã**; vẫn **24 bảng**, tạo `006_v1_3_customer_management.{up,down}.sql` thuần bổ sung | [ADR 001](../adr/001-chon-cong-nghe.md) |

@@ -1,8 +1,9 @@
-# Hợp đồng API REST — Những Cô Gái (v1.1)
+# Hợp đồng API REST — Những Cô Gái (v1.3)
 
 > **Nguồn sự thật về "endpoint nào tồn tại, vào ra cái gì, ai được gọi"** cho **8 Use Case
-> BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) — kèm log nền `UC-34` — **và 4 Use Case
-> Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`).
+> BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) — kèm log nền `UC-34` — **4 Use Case
+> Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **2 Use Case Phạm vi v1.2** (`UC-25`, `UC-26`)
+> và **2 Use Case Phạm vi v1.3** (`UC-35`, `UC-36`).
 >
 > Tài liệu này **không** định nghĩa lại luật nghiệp vụ. Luật nằm ở
 > [usecase/use-case.md](usecase/use-case.md) + [usecase/nghiep-vu.md](usecase/nghiep-vu.md); quyền
@@ -11,10 +12,10 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 1.2 (Bản đầu + Phạm vi v1.1 + Phạm vi v1.2) |
-| **Cập nhật lần cuối** | 2026-12-21 |
-| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + 4 UC v1.1 (`UC-07`, `UC-31`, `UC-29`, `UC-30`) + `UC-25` v1.2 + log nền `UC-34` |
-| **Số endpoint** | **47 dòng quyền ↔ 46 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1; thêm 2 endpoint `UC-25` v1.2) |
+| **Phiên bản** | 1.3 (Bản đầu + Phạm vi v1.1 + Phạm vi v1.2 + Phạm vi v1.3) |
+| **Cập nhật lần cuối** | 2026-12-22 |
+| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + 4 UC v1.1 (`UC-07`, `UC-31`, `UC-29`, `UC-30`) + 2 UC v1.2 (`UC-25`, `UC-26`) + 2 UC v1.3 (`UC-35`, `UC-36`) + log nền `UC-34` |
+| **Số endpoint** | **58 dòng quyền ↔ 57 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1; thêm 6 endpoint Phạm vi v1.2; thêm 7 endpoint Phạm vi v1.3) |
 | **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---
@@ -144,6 +145,7 @@ Chỉ những cột dưới đây được phép `sort` và `q`; tên index lấ
 | `GET /api/operating-expenses` | `expense_date`, `amount_vnd` (`idx_operating_expenses_branch_status_date`) | — | `PENDING_APPROVAL`, `APPROVED`, `REJECTED` (lọc thêm `category`, `branch_id`, `from`/`to`) |
 | `GET /api/marketing-expenses` | `expense_date`, `total_amount_vnd` (`idx_marketing_expenses_date`) | — | *(không có)* — lọc theo `category`, `branch_id`, `from`/`to` |
 | `GET /api/care-reminders` | `due_date`, `created_at` (`idx_care_reminders_owner_status_due`, `idx_care_reminders_branch_status_due`) | `customer_name`, `customer_phone`, `order_code` | `PENDING`, `COMPLETED`, `SUPERSEDED`, `CANCELLED` (lọc thêm `due_scope=today\|overdue\|upcoming\|all`, `branch_id`, `assigned_sale_user_id`, `from`/`to`) |
+| `GET /api/customers/directory` | `created_at`, `full_name`, `loyalty_stamp_count`, `last_order_at`, `total_spent_vnd` (`idx_customers_primary_branch_id`, `idx_customers_full_name_trgm`, `idx_customers_tags_gin`) | `phone` (`idx_customers_phone_trgm`), `full_name` (`idx_customers_full_name_trgm`) | `ACTIVE`, `PAUSED` (`care_status`; lọc thêm `branch_id`, `care_owner_user_id`, `source_channel`, `tag`, `inactive_days`) |
 
 ### 1.7 Che dữ liệu theo quyền (áp ở tầng serialize, không ở SQL)
 
@@ -156,12 +158,14 @@ Chỉ những cột dưới đây được phép `sort` và `q`; tên index lấ
 
 ### 1.8 Ngoại lệ pháp lý cho `GET /api/customers` (NĐ 13/2023/NĐ-CP)
 
-Tra cứu khách hàng là **tìm kiếm có chủ đích**, không phải duyệt danh bạ. Vì vậy endpoint này **không** theo khuôn phân trang 1.5:
+Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm kiếm có chủ đích**, không phải duyệt danh bạ. Vì vậy endpoint `GET /api/customers` **giữ nguyên 100%** ngoại lệ (không đổi hành vi ở `v1.3`):
 
 - Bắt buộc có `q` **≥ 3 ký tự** (SĐT chuẩn hóa `+84…`→`0…`, hoặc tên **bỏ dấu**); thiếu hoặc ngắn hơn → `400` `VAL-006`.
 - Trả **tối đa 5 bản ghi**, **không** trả `meta.total` / `meta.total_pages`, **không** nhận `page`/`limit`.
 - Vượt ngưỡng tra cứu (quá nhiều lần/phút trên 1 tài khoản) → `429` `APP-003`.
 - Chỉ `ADMIN` và `SALE_CSKH` gọi được; vai trò khác → `403` `AUTH-002`.
+
+> **Tách riêng danh bạ quản trị ở `v1.3` (`UC-35`):** màn hình `SCR-16` dùng đường dẫn tĩnh riêng `GET /api/customers/directory` (khai báo **trước** `/api/customers/:id`) theo khuôn phân trang Mục 1.5, vẫn áp phân quyền chặt 2 trục (`ADMIN` toàn bộ; `SALE_CSKH` chỉ chi nhánh được gán; 3 vai trò còn lại chặn `403 AUTH-002`).
 
 ---
 
@@ -310,6 +314,20 @@ Tra cứu khách hàng là **tìm kiếm có chủ đích**, không phải duy�
 | `UC-26` | `POST` | `/api/customers/:id/care-notes` | `{ note, care_reminder_id? }` (`note` bắt buộc, tối đa 500 ký tự sau `.trim()`) | `{ care_log }` + `audit_logs` `CARE_OUTCOME_RECORDED` (`outcome_code = 'NOTE_ADDED'`) — ghi chú bổ sung khi nhắc đã đóng (`E5`) hoặc khách `Tạm dừng nhắc` (`E4`); sai quyền 2 trục → `403 AUTH-002` + `AUTH_DENIED` | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002` | `ADMIN` Được · `SALE_CSKH` Của mình (phạm vi CN) · còn lại `403` |
 | `UC-26` | `POST` | `/api/customers/:id/resume-care` | `{ note? }` | `{ customer, care_log }` + `audit_logs` `CUSTOMER_CARE_RESUMED` (`outcome_code = 'CARE_RESUMED'`) — bật lại chăm sóc từ `PAUSED` → `ACTIVE`; nếu khách đang `ACTIVE` → `409 BIZ-017`; sai quyền 2 trục → `403 AUTH-002` + `AUTH_DENIED` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-017` | `ADMIN` Được · `SALE_CSKH` Của mình (phạm vi CN) · còn lại `403` |
 
+### 2.15 `UC-35` & `UC-36` — Quản lý khách hàng *(v1.3)*
+
+> **Lưu ý thứ tự route Express:** khai báo 2 route tĩnh `GET /api/customers/directory` và `GET /api/customers/import-template` (và `POST /api/customers/imports`) **trước** `/api/customers/:id`.
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-35` | `GET` | `/api/customers/directory` | `?branch_id, care_owner_user_id, source_channel, tag, care_status, inactive_days, q, sort, page, limit` | `{ data: CustomerDirectoryItem[], meta }` — mỗi dòng gồm thông tin hồ sơ (`id`, `phone`, `full_name`, `primary_branch_id`, `primary_branch_name`, `care_owner_user_id`, `care_owner_name`, `source_channel`, `tags`, `note`, `care_status`, `loyalty_stamp_count`, `is_anonymized`) + **4 chỉ số động** từ đơn `COMPLETED` (`total_completed_orders`, `total_boxes_purchased`, `total_spent_vnd`, `last_order_at`) | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+| `UC-35` | `POST` | `/api/customers` | `{ phone, full_name, default_address?, primary_branch_id?, care_owner_user_id?, source_channel?, tags?, note?, has_prior_delivery_history?, opening_loyalty_stamps?, opening_loyalty_reason?, initial_care_due_date? }` (`opening_loyalty_stamps` `1..4` kèm `opening_loyalty_reason` chỉ `ADMIN`) | `{ customer, initial_reminder?, loyalty_ledger? }` + `audit_logs` (`CUSTOMER_CREATED`, tùy chọn `LOYALTY_OPENING_BALANCE`) | `201` | `400 VAL-001` `VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-017` `BIZ-018`, `422 VAL-004` `BIZ-010` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+| `UC-35` | `GET` | `/api/customers/:id` | *(không body)* | `{ customer, stats: { total_completed_orders, total_boxes_purchased, total_spent_vnd, last_order_at, favorite_product, preferred_delivery_method, freeship_eligible }, active_reminder, recent_orders: [...], loyalty_ledgers: [...], recent_care_logs: [...] }` — Hồ sơ khách 360° | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+| `UC-35` | `PATCH` | `/api/customers/:id` | `{ full_name?, default_address?, primary_branch_id?, care_owner_user_id?, source_channel?, tags?, note?, has_prior_delivery_history? }` (`care_owner_user_id` & `has_prior_delivery_history` chỉ `ADMIN`) | `{ customer }` + `audit_logs` (`CUSTOMER_UPDATED`, thêm `CUSTOMER_OWNER_CHANGED` nếu đổi người phụ trách) | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-018` | `ADMIN` Được · `SALE_CSKH` Của mình (phạm vi CN) · còn lại `403` |
+| `UC-36` | `POST` | `/api/customers/:id/anonymize` | `{ reason }` (**bắt buộc**) | `{ customer: { id, full_name: "Khách đã ẩn danh", is_anonymized: true, anonymized_at }, cancelled_reminders_count }` + `audit_logs` `CUSTOMER_ANONYMIZED` — giữ nguyên `orders` và `order_payments` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-018`, `422 BIZ-010` | **Chỉ** `ADMIN` · còn lại `403` |
+| `UC-36` | `GET` | `/api/customers/import-template` | *(không tham số)* | Tệp CSV UTF-8 BOM (`text/csv; charset=utf-8`) kèm tiêu đề cột chuẩn và 1 dòng ví dụ | `200` | `401 AUTH-001`, `403 AUTH-002` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+| `UC-36` | `POST` | `/api/customers/imports` | `{ mode: "PREVIEW" \| "COMMIT", duplicate_strategy?: "SKIP" \| "FILL_EMPTY", rows: [...] }` (tối đa 500 dòng; cột `opening_loyalty_stamps` chỉ `ADMIN`) | `{ mode, summary: { total, valid, created, updated, skipped, failed }, results: [{ row_number, status, phone, issues? }] }` + `audit_logs` `CUSTOMER_IMPORTED` (khi `COMMIT`) | `200` (`PREVIEW`) / `201` (`COMMIT`) | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 BIZ-019` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
+
 ---
 
 ## 3. Tự soát đường dẫn theo 5 nguyên tắc REST
@@ -338,8 +356,8 @@ Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn
 
 ### 3.3 Kết luận tự soát
 
-- **51/51 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (32 dòng v1.0 + 13 dòng Phạm vi v1.1 + 6 dòng Phạm vi v1.2 — `UC-25`, `UC-26`). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
-- **50 cặp `METHOD + PATH` duy nhất** (44 path mở OpenAPI: 40 path trước `UC-26` + 4 path `UC-26`), đúng bằng số dòng quyền trừ 1 (do `cancel` tách 2 nhánh).
+- **58/58 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (32 dòng v1.0 + 13 dòng Phạm vi v1.1 + 6 dòng Phạm vi v1.2 + 7 dòng Phạm vi v1.3 — `UC-35`, `UC-36`). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
+- **57 cặp `METHOD + PATH` duy nhất** (đúng bằng số dòng quyền trừ 1 do `cancel` tách 2 nhánh).
 - **Quyền không đổi 1 ô nào**: mọi dòng giữ nguyên chức vụ + phạm vi chi nhánh như [phan-quyen.md](phan-quyen.md). Chỉ **hình dạng đường dẫn** được chuẩn hóa, không thêm/bớt quyền, không lộ Use Case Bản sau (`UC-03`, `UC-05`, `UC-07`, `UC-08`, `UC-10`…`UC-33` trừ `UC-32` đều **không** xuất hiện).
 
 ### 3.4 Trạng thái đồng bộ với các tài liệu khác (đã xử lý ngày 2026-12-15)

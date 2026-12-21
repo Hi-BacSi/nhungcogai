@@ -16,7 +16,7 @@
 
 ### 1.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
 
-> **Ghi chú (2026-12-21):** 4 UC `UC-07`, `UC-29`, `UC-30`, `UC-31` đã hoàn tất và phát hành lên Production ở **v1.1** (xem [pham-vi.md](pham-vi.md); đã đóng `TD-002`). `UC-25` và `UC-26` đã được chuyển sang **Đợt v1.2 — Chăm sóc khách hàng** (`UC-25` đã đóng trên nhánh `feat/v1.2-cham-soc-khach-hang`, `UC-26` thuộc Bước 2 đợt v1.2).
+> **Ghi chú (2026-12-21 & 2026-12-22):** 4 UC `UC-07`, `UC-29`, `UC-30`, `UC-31` đã hoàn tất và phát hành lên Production ở **v1.1** (xem [pham-vi.md](pham-vi.md); đã đóng `TD-002`). `UC-25` và `UC-26` đã hoàn tất **v1.2** và được merge vào `main` qua PR `#36` (`d36ff9f`). Đợt **v1.3 — Quản lý khách hàng** gồm 2 UC mới (`UC-35`, `UC-36`) đã chốt tài liệu thiết kế và đang triển khai trên nhánh `feat/v1.3-quan-ly-khach-hang`.
 
 | Thứ tự ưu tiên | Mã | Tên Use Case | Nhóm | Lý do | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -25,7 +25,9 @@
 | 3 | `UC-22` | Dời lịch giao sang kỳ kế tiếp | Bản sau — Should | Xử lý ngoại lệ dời lịch +7 ngày thay giấy note tay trên gói tháng; phụ thuộc `UC-19` nên đi cùng cụm gói tháng. | `UC-19`, `UC-21` | Mở — Bản sau |
 | 4 | `UC-24` | Nhắc lịch giao và gia hạn gói tháng | Bản sau — Should | Trị điểm đau tự note giấy lịch giao tuần và nhắc gia hạn trước tuần 4; phụ thuộc `UC-19` và cần tác vụ quét định kỳ. | `UC-19`, `UC-22` | Mở — Bản sau |
 
-> **Chuyển sang đợt v1.2 (2026-12-21):** `UC-25` — Nhắc gọi khách hàng mua lại (`Đã đóng — v1.2 Bước 1, commit fd44fa4, nhánh feat/v1.2-cham-soc-khach-hang, Migration 004, SCR-15, npm test 380/380 & E2E 2/2 pass`, `SCR-15`) và `UC-26` — Cập nhật kết quả chăm sóc khách hàng (`Đã đóng — v1.2 Bước 2, nhánh feat/v1.2-cham-soc-khach-hang, Migration 005 (customer_care_logs + parent_reminder_id + 3 mã audit), SCR-15 & hồ sơ chăm sóc khách /cham-soc-khach-hang/khach-hang/[id], npm test 397/397 & E2E 3/3 pass`, `SCR-15`).
+> **Chuyển sang đợt v1.2 (2026-12-21, merge `main` PR #36 ngày 2026-12-22):** `UC-25` — Nhắc gọi khách hàng mua lại (`Đã đóng — v1.2 Bước 1, commit fd44fa4, PR #36, Migration 004, SCR-15, npm test 380/380 & E2E 2/2 pass`, `SCR-15`) và `UC-26` — Cập nhật kết quả chăm sóc khách hàng (`Đã đóng — v1.2 Bước 2, commit 1cd9170, PR #36, Migration 005 (customer_care_logs + parent_reminder_id + 3 mã audit), SCR-15 & hồ sơ chăm sóc khách /cham-soc-khach-hang/khach-hang/[id], npm test 397/397 & E2E 3/3 pass`, `SCR-15`).
+>
+> **Chuyển sang đợt v1.3 — Quản lý khách hàng (2026-12-22):** `UC-35` — Quản lý hồ sơ & danh sách khách hàng (`Đang làm — Đã chốt tài liệu`, `SCR-16` `/khach-hang`, `/khach-hang/[id]`) và `UC-36` — Nhập danh sách khách hàng sẵn có & Ẩn danh khách Cách A (`Đang làm — Đã chốt tài liệu`, `SCR-16` `/khach-hang`).
 
 ### 1.2 BẢN SAU — Could (ưu tiên 11–16)
 
