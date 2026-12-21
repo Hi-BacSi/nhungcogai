@@ -74,6 +74,12 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     href: "/quy-chi-nhanh",
     roles: ["ADMIN", "ACCOUNTANT", "BRANCH_OPS", "SHIPPER"],
   },
+  {
+    id: "SCR-13",
+    label: "Chi phí Vận hành chi nhánh",
+    href: "/chi-phi",
+    roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+  },
 ];
 
 /**

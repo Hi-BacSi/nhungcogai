@@ -91,6 +91,12 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SHIPPER` Của mình · `SALE_CSKH` `403 AUTH-002`.",
   codWrite:
     "`ADMIN` Được · `SHIPPER` Của mình (chi nhánh làm việc) · còn lại `403 AUTH-002`.",
+  operatingExpenseRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+  operatingExpenseCreate:
+    "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
+  operatingExpenseReview:
+    "`ADMIN` Được · `ACCOUNTANT` Được · còn lại `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -160,6 +166,10 @@ export const openApiDocument = {
     {
       name: "Sổ quỹ",
       description: "Theo dõi thu chi quỹ chi nhánh và phiếu nộp tiền thu hộ (UC-31 SCR-12).",
+    },
+    {
+      name: "Chi phí vận hành",
+      description: "Lập phiếu chi vận hành chi nhánh, duyệt/từ chối và trừ quỹ khi duyệt (UC-29 SCR-13).",
     },
   ],
   components: {
@@ -1359,6 +1369,87 @@ export const openApiDocument = {
             nullable: true,
             description: "Bắt buộc khi số tiền nộp lệch tổng đã thu (`BIZ-010`).",
           },
+        },
+      },
+      OperatingExpense: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          created_by_user_id: { type: "integer", example: 3 },
+          created_by_name: { type: "string", nullable: true, example: "Bếp Sài Gòn" },
+          reviewed_by_user_id: { type: "integer", nullable: true, example: 5 },
+          reviewed_by_name: { type: "string", nullable: true, example: "Kế toán" },
+          category: {
+            type: "string",
+            enum: ["DELIVERY_FUEL", "FRIDGE_ELECTRICITY", "PACKAGING_SUPPLIES", "OTHER_OPERATING"],
+            example: "DELIVERY_FUEL",
+          },
+          expense_date: { type: "string", format: "date", example: "2026-12-21" },
+          amount_vnd: { type: "integer", example: 150000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          status: {
+            type: "string",
+            enum: ["PENDING_APPROVAL", "APPROVED", "REJECTED"],
+            example: "PENDING_APPROVAL",
+          },
+          note: { type: "string", nullable: true, example: "Đổ xăng giao đơn Quận 1" },
+          rejection_reason: { type: "string", nullable: true, example: null },
+          reviewed_at: { type: "string", format: "date-time", nullable: true },
+          cashbook_entry_id: { type: "integer", nullable: true, example: 15 },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      OperatingExpenseSummary: {
+        type: "object",
+        properties: {
+          pending_amount_vnd: { type: "integer", example: 150000 },
+          approved_amount_vnd: { type: "integer", example: 150000 },
+          missing_electricity_or_fuel_in_month: { type: "boolean", example: true },
+        },
+      },
+      OperatingExpenseListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/OperatingExpense" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+          summary: { $ref: "#/components/schemas/OperatingExpenseSummary" },
+        },
+      },
+      CreateOperatingExpenseRequest: {
+        type: "object",
+        required: ["category", "expense_date", "amount_vnd", "funding_source"],
+        properties: {
+          branch_id: { type: "integer", example: 1 },
+          category: {
+            type: "string",
+            enum: ["DELIVERY_FUEL", "FRIDGE_ELECTRICITY", "PACKAGING_SUPPLIES", "OTHER_OPERATING"],
+            example: "DELIVERY_FUEL",
+          },
+          expense_date: { type: "string", format: "date", example: "2026-12-21" },
+          amount_vnd: { type: "integer", example: 150000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      RejectOperatingExpenseRequest: {
+        type: "object",
+        required: ["reason"],
+        properties: {
+          reason: { type: "string", maxLength: 500, example: "Thiếu hóa đơn chứng từ" },
         },
       },
       AdjustLossRequest: {
@@ -3681,6 +3772,148 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-003", "BIZ-010", "BIZ-015"],
+      },
+    },
+    "/api/operating-expenses": {
+      get: {
+        tags: ["Chi phí vận hành"],
+        summary: "Danh sách phiếu chi vận hành chi nhánh (SCR-13, UC-29)",
+        operationId: "listOperatingExpenses",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.operatingExpenseRead,
+          "Danh sách phiếu chi có lọc theo chi nhánh, trạng thái, danh mục, khoảng ngày; trả kèm `summary.missing_electricity_or_fuel_in_month` độc lập bộ lọc (`E7`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "status", in: "query", required: false, schema: { type: "string", enum: ["PENDING_APPROVAL", "APPROVED", "REJECTED"] } },
+          { name: "category", in: "query", required: false, schema: { type: "string", enum: ["DELIVERY_FUEL", "FRIDGE_ELECTRICITY", "PACKAGING_SUPPLIES", "OTHER_OPERATING"] } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-01" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
+          { name: "sort", in: "query", required: false, schema: { type: "string", example: "-expense_date" } },
+          { name: "fields", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách phiếu chi vận hành có phân trang và tổng hợp.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/OperatingExpenseListResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+      post: {
+        tags: ["Chi phí vận hành"],
+        summary: "Lập phiếu chi vận hành chi nhánh (SCR-13, UC-29)",
+        operationId: "createOperatingExpense",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.operatingExpenseCreate,
+          "Tạo phiếu chi ở trạng thái `PENDING_APPROVAL` và ghi `audit_logs.OPERATING_EXPENSE_CREATED`; kiểm số dư quỹ theo đúng kênh khi nguồn `BRANCH_FUND` (`409 BIZ-015`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateOperatingExpenseRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Phiếu chi vận hành vừa tạo.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/OperatingExpense" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "VAL-003", "VAL-004", "AUTH-001", "AUTH-002", "BIZ-015"],
+      },
+    },
+    "/api/operating-expenses/{id}/approve": {
+      post: {
+        tags: ["Chi phí vận hành"],
+        summary: "Duyệt phiếu chi vận hành và trừ quỹ chi nhánh nếu BRANCH_FUND (SCR-13, UC-29)",
+        operationId: "approveOperatingExpense",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.operatingExpenseReview,
+          "Duyệt phiếu `PENDING_APPROVAL` → `APPROVED`, khóa dòng phiếu & chi nhánh kiểm lại số dư, ghi sổ quỹ `OUT` nếu `BRANCH_FUND` và `audit_logs.OPERATING_EXPENSE_APPROVED` trong cùng transaction.",
+          "",
+          "**Mã lỗi:** `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "Phiếu chi đã duyệt.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/OperatingExpense" } },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["AUTH-001", "AUTH-002", "APP-002", "BIZ-015"],
+      },
+    },
+    "/api/operating-expenses/{id}/reject": {
+      post: {
+        tags: ["Chi phí vận hành"],
+        summary: "Từ chối phiếu chi vận hành kèm lý do bắt buộc (SCR-13, UC-29)",
+        operationId: "rejectOperatingExpense",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.operatingExpenseReview,
+          "Từ chối phiếu `PENDING_APPROVAL` → `REJECTED` kèm `reason` bắt buộc (`422 BIZ-010`) và `audit_logs.OPERATING_EXPENSE_REJECTED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 BIZ-010`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/RejectOperatingExpenseRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Phiếu chi đã bị từ chối.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/OperatingExpense" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-015", "BIZ-010"],
       },
     },
   },

@@ -29,6 +29,7 @@ import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createInventoryRepository } from "./repositories/inventory.repository.js";
 import { createLossRepository } from "./repositories/loss.repository.js";
 import { createCashbookRepository } from "./repositories/cashbook.repository.js";
+import { createOperatingExpenseRepository } from "./repositories/operating-expense.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
@@ -42,6 +43,7 @@ import { createBatchService } from "./services/batch.service.js";
 import { createInventoryService } from "./services/inventory.service.js";
 import { createLossService } from "./services/loss.service.js";
 import { createCashbookService } from "./services/cashbook.service.js";
+import { createOperatingExpenseService } from "./services/operating-expense.service.js";
 import { createReportService } from "./services/report.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
@@ -111,6 +113,10 @@ export function createApp(deps = {}) {
       ? null
       : cashbookRepository);
   const reportRepository = deps.reportRepository ?? createReportRepository();
+  const operatingExpenseRepository =
+    deps.operatingExpenseRepository ?? createOperatingExpenseRepository();
+  const operatingExpenseCashbookRepository =
+    deps.cashbookRepository ?? cashbookWriteRepository ?? createCashbookRepository();
 
   const healthService = createHealthService({ healthRepository });
   const authService = createAuthService({
@@ -146,6 +152,11 @@ export function createApp(deps = {}) {
   const inventoryService = createInventoryService({ inventoryRepository });
   const lossService = createLossService({ lossRepository, auditLogRepository });
   const cashbookService = createCashbookService({ cashbookRepository, auditLogRepository });
+  const operatingExpenseService = createOperatingExpenseService({
+    operatingExpenseRepository,
+    cashbookRepository: operatingExpenseCashbookRepository,
+    auditLogRepository,
+  });
   const reportService = createReportService({ reportRepository, auditLogRepository });
 
   const authn = createAuthnMiddleware({ authService });
@@ -208,6 +219,7 @@ export function createApp(deps = {}) {
     inventoryService,
     lossService,
     cashbookService,
+    operatingExpenseService,
     reportService,
     authn,
     authz,
