@@ -272,6 +272,46 @@ export function AdminSidebar({ me, loggingOut, onLogout }: AdminSidebarProps) {
 
   const roleLabel = me.roles.map((r) => r.role_name).join(" + ");
 
+  function renderUserCard() {
+    return (
+      <div
+        className="rounded p-3"
+        style={{
+          backgroundColor: "#faf7f2",
+          border: "1px solid var(--color-border)",
+          borderRadius: "var(--radius-control)",
+        }}
+      >
+        <p
+          className="font-semibold"
+          style={{
+            color: "var(--color-text)",
+            fontSize: "var(--text-body)",
+          }}
+        >
+          {me.user.full_name}
+        </p>
+        <p
+          className="mt-1"
+          style={{
+            color: "var(--color-text-muted)",
+            fontSize: "var(--text-caption)",
+          }}
+        >
+          Chức vụ: {roleLabel}
+        </p>
+        <p
+          style={{
+            color: "var(--color-text-muted)",
+            fontSize: "var(--text-caption)",
+          }}
+        >
+          Phạm vi: {scopeLabel}
+        </p>
+      </div>
+    );
+  }
+
   function renderNav(compact: boolean) {
     return (
       <nav
@@ -426,6 +466,21 @@ export function AdminSidebar({ me, loggingOut, onLogout }: AdminSidebarProps) {
           }}
         >
           {renderNav(false)}
+
+          <div
+            className="flex flex-col gap-3 pt-3"
+            style={{ borderTop: "1px solid var(--color-border)" }}
+          >
+            {renderUserCard()}
+            <Button
+              variant="secondary"
+              loading={loggingOut}
+              loadingText="Đang thoát..."
+              onClick={onLogout}
+            >
+              Đăng xuất
+            </Button>
+          </div>
         </div>
       )}
 
@@ -524,43 +579,7 @@ export function AdminSidebar({ me, loggingOut, onLogout }: AdminSidebarProps) {
           }`}
           style={{ borderTop: "1px solid var(--color-border)" }}
         >
-          {!collapsed && (
-            <div
-              className="rounded p-3"
-              style={{
-                backgroundColor: "#faf7f2",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-control)",
-              }}
-            >
-              <p
-                className="font-semibold"
-                style={{
-                  color: "var(--color-text)",
-                  fontSize: "var(--text-body)",
-                }}
-              >
-                {me.user.full_name}
-              </p>
-              <p
-                className="mt-1"
-                style={{
-                  color: "var(--color-text-muted)",
-                  fontSize: "var(--text-caption)",
-                }}
-              >
-                Chức vụ: {roleLabel}
-              </p>
-              <p
-                style={{
-                  color: "var(--color-text-muted)",
-                  fontSize: "var(--text-caption)",
-                }}
-              >
-                Phạm vi: {scopeLabel}
-              </p>
-            </div>
-          )}
+          {!collapsed && renderUserCard()}
 
           {collapsed ? (
             <button
