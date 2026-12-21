@@ -1,6 +1,8 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 import { OrderForm } from "@/components/features/orders/OrderForm";
 
@@ -8,7 +10,10 @@ import { OrderForm } from "@/components/features/orders/OrderForm";
  * SCR-06: Tạo đơn hàng mới (`/don-hang/tao`, UC-09).
  * Hỗ trợ chế độ Bán tại quầy nhanh (POS) nếu tài khoản có quyền.
  */
-export default function CreateOrderPage() {
+function CreateOrderContent() {
+  const searchParams = useSearchParams();
+  const initialPosMode = searchParams.get("mode") === "pos";
+
   return (
     <div className="flex flex-col" style={{ gap: "var(--space-xl)" }}>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -36,7 +41,15 @@ export default function CreateOrderPage() {
         </Link>
       </div>
 
-      <OrderForm mode="create" />
+      <OrderForm mode="create" initialPosMode={initialPosMode} />
     </div>
+  );
+}
+
+export default function CreateOrderPage() {
+  return (
+    <Suspense fallback={null}>
+      <CreateOrderContent />
+    </Suspense>
   );
 }

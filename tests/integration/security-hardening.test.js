@@ -4,6 +4,7 @@ import { PassThrough } from "node:stream";
 
 import { createApp } from "../../src/api/app.js";
 import { createLogger, logger, stripQueryString } from "../../src/api/config/logger.js";
+import { maskAddress } from "../../src/api/lib/phone.js";
 import { ROLES, SCOPE_TYPES } from "../../src/api/config/roles.js";
 import { signAccessJwt } from "../../src/api/lib/jwt.js";
 
@@ -238,6 +239,27 @@ describe("B2 — stripQueryString bỏ query string", () => {
     expect(stripQueryString(undefined)).toBe("");
     expect(stripQueryString(null)).toBe("");
     expect(stripQueryString(123)).toBe("");
+  });
+});
+
+describe("UAT #1 — maskAddress che số nhà / tên đường", () => {
+  it("địa chỉ 4 đoạn chỉ giữ khu vực 2 đoạn cuối", () => {
+    expect(maskAddress("12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM")).toBe("***, Quận 1, TP.HCM");
+    expect(maskAddress("12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM")).not.toContain("Nguyễn Trãi");
+  });
+
+  it("địa chỉ 2 đoạn giữ đoạn sau", () => {
+    expect(maskAddress("123 Đường Test, Quận 1")).toBe("***, Quận 1");
+  });
+
+  it("địa chỉ 1 đoạn che toàn bộ", () => {
+    expect(maskAddress("123 Đường Test")).toBe("Đã ẩn địa chỉ chi tiết");
+  });
+
+  it("rỗng hoặc null trả null", () => {
+    expect(maskAddress("")).toBeNull();
+    expect(maskAddress(null)).toBeNull();
+    expect(maskAddress(undefined)).toBeNull();
   });
 });
 

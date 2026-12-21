@@ -25,6 +25,7 @@ interface LineDraft {
 export interface OrderFormProps {
   mode: "create" | "edit";
   initialOrder?: OrderDetail | null;
+  initialPosMode?: boolean;
 }
 
 function defaultScheduleInputValue(iso?: string): string {
@@ -39,7 +40,7 @@ function defaultScheduleInputValue(iso?: string): string {
  * - SĐT luôn đặt trước họ tên (`inputMode="tel"`), gõ >= 3 ký tự gợi ý khách từ `GET /api/customers`.
  * - Hiện rõ từng dòng số hũ trả tiền, hũ tặng combo, hũ tặng tích điểm (đơn thứ 5), tổng hũ giao.
  */
-export function OrderForm({ mode, initialOrder = null }: OrderFormProps) {
+export function OrderForm({ mode, initialPosMode = false, initialOrder = null }: OrderFormProps) {
   const router = useRouter();
   const {
     me,
@@ -139,6 +140,14 @@ export function OrderForm({ mode, initialOrder = null }: OrderFormProps) {
     );
     return hasSale && hasOps;
   }, [me, branchId]);
+
+  // Tự bật chế độ POS khi mở từ menu "Bán tại quầy (POS)" (/don-hang/tao?mode=pos)
+  // — chỉ bật khi tài khoản thực sự có quyền POS tại chi nhánh đang chọn.
+  useEffect(() => {
+    if (mode === "create" && initialPosMode && canUsePosOnSelectedBranch) {
+      setIsPosMode(true);
+    }
+  }, [mode, initialPosMode, canUsePosOnSelectedBranch]);
 
   const productMap = useMemo(() => {
     const map = new Map<string, ProductOption>();
@@ -282,7 +291,7 @@ export function OrderForm({ mode, initialOrder = null }: OrderFormProps) {
       return;
     }
 
-    if (isPosMode) {
+    if (isPosMode && canUsePosOnSelectedBranch) {
       const createdPos = await submitCounterSale({
         branch_id: Number(branchId),
         is_walk_in: isWalkIn,

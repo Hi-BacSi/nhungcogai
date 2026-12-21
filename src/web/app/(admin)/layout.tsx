@@ -14,6 +14,7 @@ interface SidebarItem {
   label: string;
   href?: string;
   roles: string[];
+  requireAllRoles?: string[];
   comingSoon?: boolean;
 }
 
@@ -27,8 +28,9 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   {
     id: "SCR-10",
     label: "Bán tại quầy (POS)",
-    roles: ["ADMIN", "SALE_CSKH", "BRANCH_OPS"],
-    comingSoon: true,
+    href: "/don-hang/tao?mode=pos",
+    roles: ["ADMIN"],
+    requireAllRoles: ["SALE_CSKH", "BRANCH_OPS"],
   },
   {
     id: "SCR-04",
@@ -126,9 +128,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   const userRoleCodes = new Set<string>((me?.roles ?? []).map((r) => r.role_code));
   const isShipperOnly = userRoleCodes.size === 1 && userRoleCodes.has("SHIPPER");
-  const visibleItems = SIDEBAR_ITEMS.filter(
-    (item) => userRoleCodes.size === 0 || item.roles.some((code) => userRoleCodes.has(code)),
-  );
+  const visibleItems = SIDEBAR_ITEMS.filter((item) => {
+    if (userRoleCodes.size === 0) return true;
+    const matchesAny = item.roles.some((code) => userRoleCodes.has(code));
+    const matchesAll =
+      Boolean(item.requireAllRoles?.length) &&
+      item.requireAllRoles!.every((code) => userRoleCodes.has(code));
+    return matchesAny || matchesAll;
+  });
 
   const scopeLabel = me
     ? me.roles.some((r) => r.scope_type === "GLOBAL")
@@ -247,9 +254,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             className="flex flex-wrap gap-1.5 lg:flex-col"
           >
             {visibleItems.map((item) => {
+              const itemPath = item.href ? item.href.split("?")[0] : "";
               const isActive =
-                Boolean(item.href) &&
-                (pathname === item.href || pathname.startsWith(`${item.href}/`));
+                Boolean(itemPath) &&
+                (pathname === itemPath || pathname.startsWith(`${itemPath}/`));
 
               if (item.comingSoon || !item.href) {
                 return (

@@ -789,7 +789,8 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     const listBep = await request(app).get("/api/orders").set("Cookie", bepSg);
     expect(listBep.status).toBe(200);
     expect(listBep.body.data[0].customer_phone_snapshot).toBe("0901***567");
-    expect(listBep.body.data[0].delivery_address_snapshot).toBe("88 Lê Lợi, Phường Bến Nghé");
+    expect(listBep.body.data[0].delivery_address_snapshot).toBe("***, Quận 1, TP.HCM");
+    expect(listBep.body.data[0].delivery_address_snapshot).not.toContain("88 Lê Lợi");
     expect(listBep.body.meta).toMatchObject({ page: 1, limit: 20, total: 2, total_pages: 1 });
 
     const detailSale = await request(app).get("/api/orders/2").set("Cookie", saleSg);
