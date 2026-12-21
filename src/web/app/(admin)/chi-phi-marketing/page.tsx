@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ExpenseTabs } from "@/components/features/expenses/ExpenseTabs";
 import { MarketingExpenseFormCard } from "@/components/features/marketing-expenses/MarketingExpenseFormCard";
 import { MarketingExpenseTable } from "@/components/features/marketing-expenses/MarketingExpenseTable";
 import {
@@ -68,6 +69,8 @@ export default function MarketingExpensesPage() {
           </Button>
         )}
       </div>
+
+      {me && <ExpenseTabs roles={me.roles.map((r) => r.role_code)} />}
 
       {initError && (
         <Alert
