@@ -47,6 +47,7 @@ export interface MeResponse {
 }
 
 export function login(payload: LoginPayload): Promise<LoginResponse> {
+  cachedGetMe = null;
   return apiRequest<LoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -54,22 +55,45 @@ export function login(payload: LoginPayload): Promise<LoginResponse> {
 }
 
 export function refreshSession(): Promise<{ refreshed: boolean }> {
+  cachedGetMe = null;
   return apiRequest<{ refreshed: boolean }>("/auth/refresh", {
     method: "POST",
   });
 }
 
 export function logout(): Promise<{ revoked: boolean }> {
+  cachedGetMe = null;
   return apiRequest<{ revoked: boolean }>("/auth/logout", {
     method: "POST",
   });
 }
 
+let pendingGetMe: { key: string; promise: Promise<MeResponse> } | null = null;
+let cachedGetMe: { key: string; data: MeResponse; expiresAt: number } | null = null;
+const GET_ME_CACHE_MS = 2000;
+
 export function getMe(
   options: Pick<ApiRequestOptions, "skipUnauthorizedRedirect"> = {},
 ): Promise<MeResponse> {
-  return apiRequest<MeResponse>("/auth/me", {
+  const key = options.skipUnauthorizedRedirect ? "skip" : "default";
+  const now = Date.now();
+  if (cachedGetMe && cachedGetMe.key === key && cachedGetMe.expiresAt > now) {
+    return Promise.resolve(cachedGetMe.data);
+  }
+  if (pendingGetMe && pendingGetMe.key === key) {
+    return pendingGetMe.promise;
+  }
+  const promise = apiRequest<MeResponse>("/auth/me", {
     method: "GET",
     skipUnauthorizedRedirect: options.skipUnauthorizedRedirect,
-  });
+  })
+    .then((res) => {
+      cachedGetMe = { key, data: res, expiresAt: Date.now() + GET_ME_CACHE_MS };
+      return res;
+    })
+    .finally(() => {
+      if (pendingGetMe?.promise === promise) pendingGetMe = null;
+    });
+  pendingGetMe = { key, promise };
+  return promise;
 }

@@ -31,6 +31,7 @@ import { createLossRepository } from "./repositories/loss.repository.js";
 import { createCashbookRepository } from "./repositories/cashbook.repository.js";
 import { createOperatingExpenseRepository } from "./repositories/operating-expense.repository.js";
 import { createMarketingExpenseRepository } from "./repositories/marketing-expense.repository.js";
+import { createCareReminderRepository } from "./repositories/care-reminder.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
@@ -46,6 +47,7 @@ import { createLossService } from "./services/loss.service.js";
 import { createCashbookService } from "./services/cashbook.service.js";
 import { createOperatingExpenseService } from "./services/operating-expense.service.js";
 import { createMarketingExpenseService } from "./services/marketing-expense.service.js";
+import { createCareReminderService } from "./services/care-reminder.service.js";
 import { createReportService } from "./services/report.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
@@ -120,8 +122,16 @@ export function createApp(deps = {}) {
     deps.operatingExpenseRepository ?? createOperatingExpenseRepository();
   const marketingExpenseRepository =
     deps.marketingExpenseRepository ?? createMarketingExpenseRepository();
+  const careReminderRepository = deps.careReminderRepository ?? createCareReminderRepository();
   const operatingExpenseCashbookRepository =
     deps.cashbookRepository ?? cashbookWriteRepository ?? createCashbookRepository();
+  const careReminderWriteService =
+    deps.careReminderService ??
+    (deps.careReminderRepository
+      ? createCareReminderService({ careReminderRepository, auditLogRepository })
+      : deps.paymentRepository || deps.orderRepository
+        ? null
+        : createCareReminderService({ careReminderRepository, auditLogRepository }));
 
   const healthService = createHealthService({ healthRepository });
   const authService = createAuthService({
@@ -142,12 +152,14 @@ export function createApp(deps = {}) {
     auditLogRepository,
     deliveryRepository,
     cashbookRepository: cashbookWriteRepository,
+    careReminderService: careReminderWriteService,
   });
   const paymentService = createPaymentService({
     paymentRepository,
     customerRepository,
     auditLogRepository,
     cashbookRepository: cashbookWriteRepository,
+    careReminderService: careReminderWriteService,
   });
   const deliveryService = createDeliveryService({ deliveryRepository, auditLogRepository });
   const batchService = createBatchService({
@@ -167,6 +179,9 @@ export function createApp(deps = {}) {
     cashbookRepository: operatingExpenseCashbookRepository,
     auditLogRepository,
   });
+  const careReminderService =
+    deps.careReminderService ??
+    createCareReminderService({ careReminderRepository, auditLogRepository });
   const reportService = createReportService({ reportRepository, auditLogRepository });
 
   const authn = createAuthnMiddleware({ authService });
@@ -231,6 +246,7 @@ export function createApp(deps = {}) {
     cashbookService,
     operatingExpenseService,
     marketingExpenseService,
+    careReminderService,
     reportService,
     authn,
     authz,

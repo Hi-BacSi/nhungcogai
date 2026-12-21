@@ -13,7 +13,8 @@
 > |---|---|---|
 > | **BẢN ĐẦU (Must)** | Bắt buộc có ở phiên bản đầu, chạy trọn một vòng nghiệp vụ từ đầu tới cuối | **8 / 8** |
 > | **ĐỢT NÂNG CẤP v1.1 (Should)** | Chuyển từ Bản sau vào đợt v1.1 để hoàn thiện hạch toán hao hụt, sổ quỹ và chi phí vận hành/marketing | **4** |
-> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.1, xếp theo thứ tự ưu tiên | **12** |
+> | **ĐỢT NÂNG CẤP v1.2 (Should)** | Chuyển `UC-25` và `UC-26` vào đợt v1.2 để hoàn thiện chăm sóc khách hàng và nhắc mua lại | **2** |
+> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.2, xếp theo thứ tự ưu tiên | **10** |
 > | **KHÔNG LÀM (Won't)** | Không làm trong phạm vi hiện tại, có điều kiện xem lại | **1** |
 >
 > Toàn bộ use case ở **BẢN SAU còn lại** và **KHÔNG LÀM** được theo dõi chi tiết, kèm thứ tự
@@ -90,13 +91,31 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 ---
 
+## 1C. Phạm vi v1.2 — Chăm sóc khách hàng (`UC-25`, `UC-26`)
+
+> **Chốt phạm vi:** 2026-12-21 — Chủ dự án duyệt triển khai cuốn chiếu cụm Chăm sóc khách hàng sau khi hoàn tất đợt dọn nợ kỹ thuật `PR #34`.
+
+| Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.2 |
+|---|---|---|---|---|
+| 1 | `UC-25` | Nhắc gọi khách hàng mua lại | `SCR-15` (`/cham-soc-khach-hang`) | Tự động tính mốc nhắc theo 5 bậc số hộp khách mua và gán đúng `Sale & CSKH` phụ trách, tránh gọi trùng hoặc sót khách. |
+| 2 | `UC-26` | Cập nhật kết quả chăm sóc khách hàng | `SCR-15` (`/cham-soc-khach-hang`) | Đóng nhắc việc sau khi gọi, ghi lịch sử chăm sóc và bật/tắt `Tạm dừng nhắc` cho khách phản hồi khẩu vị. |
+
+- **Bảng phụ thuộc cụm v1.2:**
+
+| Mã | Phải xong trước (phụ thuộc cứng) | Ghi chú |
+|---|---|---|
+| `UC-25` | `UC-14`, `UC-16` (đã có ở v1.0) | Kích hoạt trong cùng transaction hoàn tất đơn, tự đóng nhắc cũ khi có đơn mới (`E1`), bỏ qua gói tháng hoặc `Tạm dừng nhắc` (`E2`). |
+| `UC-26` | `UC-25` | Bổ sung cập nhật kết quả chăm sóc trên từng nhắc việc và chuyển sang `Tạm dừng nhắc` khi cần. |
+
+---
+
 ## 2. Ngoài phạm vi BẢN ĐẦU — BẢN SAU còn lại (Should / Could)
 
-Toàn bộ 12 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
-**Phạm vi v1.1** ở Mục 1B) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
+Toàn bộ 10 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
+**Phạm vi v1.1** ở Mục 1B và `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
 theo đúng thứ tự ưu tiên.
 
-### 2.1 BẢN SAU — Should (6 UC, ưu tiên 1–6)
+### 2.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
 
 | Ưu tiên | Mã | Hạng mục | Lý do nằm ở BẢN SAU |
 |---|---|---|---|
@@ -104,8 +123,6 @@ theo đúng thứ tự ưu tiên.
 | 2 | `UC-21` | Tra cứu tiến độ và thêm hộp lẻ cho gói tháng | Phụ thuộc trực tiếp vào `UC-19` để theo dõi 4/4 tuần giao và tính tiền lẻ mua thêm lúc giao, nên triển khai trọn cụm gói tháng ở Bản sau. |
 | 3 | `UC-22` | Dời lịch giao sang kỳ kế tiếp | Xử lý ngoại lệ dời lịch +7 ngày thay giấy note tay trên gói tháng; phụ thuộc `UC-19` nên đi cùng cụm gói tháng ở Bản sau. |
 | 4 | `UC-24` | Nhắc lịch giao và gia hạn gói tháng | Trị điểm đau phải tự note giấy lịch giao tuần và nhắc xin gia hạn trước tuần 4; phụ thuộc `UC-19` và cần tác vụ quét định kỳ nên xếp ở Bản sau. |
-| 5 | `UC-25` | Nhắc gọi khách hàng mua lại | Trị điểm đau quên mốc chăm sóc 3 nhịp (4–5 / 7 / 2–3 ngày) phân tán theo từng founder; là tính năng tối ưu doanh thu quay lại nên làm sau khi có lịch sử đơn hoàn tất ổn định từ `UC-14`. |
-| 6 | `UC-26` | Cập nhật kết quả chăm sóc khách hàng | Đi cặp với `UC-25` để đóng nhắc việc (tránh gọi trùng) và tạm dừng nhắc khách chê `chua quá`/`ngọt quá`, không ảnh hưởng vòng bán hàng cốt lõi của Bản đầu. |
 
 ### 2.2 BẢN SAU — Could (6 UC, ưu tiên 7–12)
 
@@ -196,7 +213,7 @@ flowchart LR
 | 2 — Nghiệp vụ | Hiểu rõ bài toán | Phỏng vấn, use case, phạm vi | Use case và phạm vi 3 nhóm được duyệt |
 | 3 — Thiết kế | Có bản thiết kế để code | Kiến trúc, DB, UI cho 8 use case Bản đầu | Thiết kế được duyệt |
 | 4 — Triển khai Bản đầu | Có phần mềm chạy trọn vòng nghiệp vụ | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` | **Đạt (v1.0.0 — 2026-12-21):** test xanh, chạy ổn định trên Production `https://app.nhungcogai.com` |
-| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Bản sau còn lại:** 12 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
+| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26`; **Bản sau còn lại:** 10 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
 | 6 — Vận hành | Chạy ổn định | Deploy, giám sát, sao lưu | _..._ |
 
 ---

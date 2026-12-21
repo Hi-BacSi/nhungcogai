@@ -99,6 +99,8 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `ACCOUNTANT` Được · còn lại `403 AUTH-002`.",
   marketingExpense:
     "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403 AUTH-002`.",
+  careReminder:
+    "`ADMIN` Được · `SALE_CSKH` Của mình (phạm vi CN) · còn lại `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -172,6 +174,10 @@ export const openApiDocument = {
     {
       name: "Chi phí vận hành",
       description: "Lập phiếu chi vận hành chi nhánh, duyệt/từ chối và trừ quỹ khi duyệt (UC-29 SCR-13).",
+    },
+    {
+      name: "Chăm sóc khách hàng",
+      description: "Danh sách nhắc gọi khách hàng mua lại theo 5 mốc số hộp (UC-25 SCR-15).",
     },
   ],
   components: {
@@ -1555,6 +1561,157 @@ export const openApiDocument = {
           },
         },
       },
+      CareReminder: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          customer_id: { type: "integer", example: 12 },
+          customer_name: { type: "string", example: "Chị Lan" },
+          customer_phone: { type: "string", example: "0901234567" },
+          source_order_id: { type: "integer", example: 42 },
+          order_code: { type: "string", example: "ORD-SG-20261201-001" },
+          assigned_sale_user_id: { type: "integer", example: 2 },
+          assigned_sale_name: { type: "string", example: "Sale Sài Gòn" },
+          paid_box_quantity: { type: "integer", example: 10 },
+          reminder_days: { type: "integer", example: 5 },
+          due_date: { type: "string", format: "date", example: "2026-12-06" },
+          status: {
+            type: "string",
+            enum: ["PENDING", "COMPLETED", "SUPERSEDED", "CANCELLED"],
+            example: "PENDING",
+          },
+          is_overdue: { type: "boolean", example: false },
+          superseded_by_reminder_id: { type: "integer", nullable: true, example: null },
+          closed_at: { type: "string", format: "date-time", nullable: true },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      CareReminderDetail: {
+        allOf: [
+          { $ref: "#/components/schemas/CareReminder" },
+          {
+            type: "object",
+            properties: {
+              customer_care_status: { type: "string", enum: ["ACTIVE", "PAUSED"], example: "ACTIVE" },
+              customer_care_pause_reason: { type: "string", nullable: true, example: null },
+              customer_care_paused_at: { type: "string", format: "date-time", nullable: true },
+              care_logs: {
+                type: "array",
+                items: { $ref: "#/components/schemas/CustomerCareLog" },
+              },
+              recent_orders: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "integer", example: 42 },
+                    order_code: { type: "string", example: "ORD-SG-20261201-001" },
+                    status: { type: "string", example: "COMPLETED" },
+                    paid_at: { type: "string", format: "date-time", nullable: true },
+                    paid_box_quantity: { type: "integer", example: 10 },
+                    total_quantity: { type: "integer", example: 11 },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+      CustomerCareLog: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", nullable: true, example: 1 },
+          branch_name: { type: "string", nullable: true, example: "Sài Gòn" },
+          customer_id: { type: "integer", example: 12 },
+          care_reminder_id: { type: "integer", nullable: true, example: 5 },
+          actor_user_id: { type: "integer", example: 2 },
+          actor_name: { type: "string", example: "Sale Sài Gòn" },
+          outcome_code: {
+            type: "string",
+            enum: [
+              "REORDERED",
+              "STILL_HAS_STOCK",
+              "TASTE_MISMATCH",
+              "UNREACHABLE",
+              "NOTE_ADDED",
+              "CARE_RESUMED",
+            ],
+          },
+          taste_reason: { type: "string", nullable: true },
+          next_follow_up_date: { type: "string", format: "date", nullable: true },
+          follow_up_reminder_id: { type: "integer", nullable: true },
+          note: { type: "string", nullable: true },
+          contacted_at: { type: "string", format: "date-time" },
+          created_at: { type: "string", format: "date-time" },
+        },
+      },
+      RecordCareOutcomeRequest: {
+        type: "object",
+        required: ["outcome_code"],
+        properties: {
+          outcome_code: {
+            type: "string",
+            enum: ["REORDERED", "STILL_HAS_STOCK", "TASTE_MISMATCH", "UNREACHABLE"],
+          },
+          taste_reason: { type: "string", nullable: true },
+          next_follow_up_date: { type: "string", format: "date", nullable: true },
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      RecordCareOutcomeResponse: {
+        type: "object",
+        properties: {
+          reminder: { $ref: "#/components/schemas/CareReminder" },
+          care_log: { $ref: "#/components/schemas/CustomerCareLog" },
+          follow_up_reminder: { $ref: "#/components/schemas/CareReminder" },
+          customer_care_status: { type: "string", enum: ["ACTIVE", "PAUSED"] },
+          create_order_prefill: {
+            type: "object",
+            nullable: true,
+            properties: {
+              customer_id: { type: "integer" },
+              customer_phone: { type: "string" },
+              customer_name: { type: "string" },
+              default_address: { type: "string", nullable: true },
+            },
+          },
+        },
+      },
+      CustomerCareHistoryResponse: {
+        type: "object",
+        properties: {
+          customer: { type: "object" },
+          active_reminder: { allOf: [{ $ref: "#/components/schemas/CareReminder" }], nullable: true },
+          data: { type: "array", items: { $ref: "#/components/schemas/CustomerCareLog" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      AddCustomerCareNoteRequest: {
+        type: "object",
+        required: ["note"],
+        properties: {
+          note: { type: "string", maxLength: 500 },
+          care_reminder_id: { type: "integer" },
+        },
+      },
+      ResumeCustomerCareRequest: {
+        type: "object",
+        properties: {
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      CareReminderListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/CareReminder" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
       AdjustLossRequest: {
         type: "object",
         required: ["quantity", "reason_code", "note"],
@@ -2548,6 +2705,126 @@ export const openApiDocument = {
           "429": { $ref: "#/components/responses/Error429" },
         },
         "x-error-codes": ["VAL-001", "VAL-006", "AUTH-001", "AUTH-002", "APP-003"],
+      },
+    },
+    "/api/customers/{id}/care-history": {
+      get: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Hồ sơ & lịch sử chăm sóc khách hàng (SCR-15, UC-26)",
+        operationId: "getCustomerCareHistory",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Trả hồ sơ trạng thái chăm sóc khách, nhắc việc đang mở và lịch sử chăm sóc phân trang. `SALE_CSKH` phải thỏa đồng thời `care_owner_user_id === req.user.id` và phạm vi chi nhánh.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Hồ sơ chăm sóc khách và lịch sử chăm sóc phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CustomerCareHistoryResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+    },
+    "/api/customers/{id}/care-notes": {
+      post: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Thêm ghi chú bổ sung chăm sóc khách (SCR-15, UC-26)",
+        operationId: "addCustomerCareNote",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Ghi chú bổ sung khi nhắc đã đóng (`E5`) hoặc khách đang `Tạm dừng nhắc` (`E4`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AddCustomerCareNoteRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Đã lưu ghi chú chăm sóc.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { care_log: { $ref: "#/components/schemas/CustomerCareLog" } },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+    },
+    "/api/customers/{id}/resume-care": {
+      post: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Bật lại chăm sóc khách từ Tạm dừng nhắc (SCR-15, UC-26)",
+        operationId: "resumeCustomerCare",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Chuyển khách từ `PAUSED` (`Tạm dừng nhắc`) sang `ACTIVE`; nếu khách đang `ACTIVE` → `409 BIZ-017`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-017`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/ResumeCustomerCareRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã bật lại chăm sóc cho khách.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    customer: { type: "object" },
+                    care_log: { $ref: "#/components/schemas/CustomerCareLog" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-017"],
       },
     },
     "/api/orders": {
@@ -4097,6 +4374,124 @@ export const openApiDocument = {
           "VAL-003",
           "VAL-004",
           "BIZ-016",
+        ],
+      },
+    },
+    "/api/care-reminders": {
+      get: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Danh sách nhắc gọi khách hàng mua lại (SCR-15, UC-25)",
+        operationId: "listCareReminders",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Danh sách khách cần nhắc mua lại theo 5 mốc số hộp (`<5`: 3d, `=5`: 4d, `6–10`: 5d, `11–19`: 6d, `>=20`: 7d), hỗ trợ lọc nhanh `due_scope` (`today`/`overdue`/`upcoming`/`all`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "due_scope", in: "query", required: false, schema: { type: "string", enum: ["today", "overdue", "upcoming", "all"] } },
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "assigned_sale_user_id", in: "query", required: false, schema: { type: "integer", example: 2 } },
+          { name: "status", in: "query", required: false, schema: { type: "string", example: "PENDING" } },
+          { name: "q", in: "query", required: false, schema: { type: "string", maxLength: 500 } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-11-21" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
+          { name: "sort", in: "query", required: false, schema: { type: "string", example: "due_date:asc" } },
+          { name: "fields", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách lịch nhắc gọi mua lại có phân trang.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CareReminderListResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/care-reminders/{id}": {
+      get: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Chi tiết nhắc gọi khách mua lại & lịch sử đơn gần nhất (SCR-15, UC-25)",
+        operationId: "getCareReminderDetail",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Chi tiết 1 lịch nhắc mua lại kèm tối đa 5 đơn hoàn tất gần nhất của khách; `SALE_CSKH` không phụ trách khách nhận `403 AUTH-002` + `audit_logs.AUTH_DENIED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+        ],
+        responses: {
+          "200": {
+            description: "Chi tiết lịch nhắc mua lại và lịch sử đơn hoàn tất gần nhất.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CareReminderDetail" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+    },
+    "/api/care-reminders/{id}/outcomes": {
+      post: {
+        tags: ["Chăm sóc khách hàng"],
+        summary: "Cập nhật kết quả chăm sóc khách hàng (SCR-15, UC-26)",
+        operationId: "recordCareOutcome",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.careReminder,
+          "Ghi nhận 1 trong 4 kết quả chăm sóc, đóng nhắc hiện tại (`COMPLETED`), lưu lịch sử và tạo nhắc nối tiếp hoặc chuyển khách sang `Tạm dừng nhắc` trong 1 giao dịch.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-017`, `422 VAL-004`, `422 BIZ-010`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/RecordCareOutcomeRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Đã ghi nhận kết quả chăm sóc.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RecordCareOutcomeResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-017",
+          "VAL-004",
+          "BIZ-010",
         ],
       },
     },

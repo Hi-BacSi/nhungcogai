@@ -18,6 +18,7 @@ import { createLossRouter } from "./loss.route.js";
 import { createCashbookRouter, createCodRemittanceRouter } from "./cashbook.route.js";
 import { createOperatingExpenseRouter } from "./operating-expense.route.js";
 import { createMarketingExpenseRouter } from "./marketing-expense.route.js";
+import { createCareReminderRouter } from "./care-reminder.route.js";
 import { createReportRouter } from "./report.route.js";
 
 /**
@@ -100,6 +101,7 @@ export function createApiRouter(deps = {}) {
       "/customers",
       createCustomerRouter({
         customerService: deps.customerService,
+        careReminderService: deps.careReminderService ?? null,
         authn: deps.authn,
         authz: deps.authz,
         customerSearchRateLimiter: deps.customerSearchRateLimiter,
@@ -216,6 +218,17 @@ export function createApiRouter(deps = {}) {
       "/marketing-expenses",
       createMarketingExpenseRouter({
         marketingExpenseService: deps.marketingExpenseService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.careReminderService && deps.authn && deps.authz) {
+    router.use(
+      "/care-reminders",
+      createCareReminderRouter({
+        careReminderService: deps.careReminderService,
         authn: deps.authn,
         authz: deps.authz,
       }),

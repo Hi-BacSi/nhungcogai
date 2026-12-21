@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-import type { CustomerSuggestion } from "@/api/customers";
+import { searchCustomers, type CustomerSuggestion } from "@/api/customers";
 import type { OrderDetail } from "@/api/orders";
 import type { ProductOption } from "@/api/products";
 import { useOrderForm } from "@/hooks/use-order-form";
@@ -26,6 +26,7 @@ export interface OrderFormProps {
   mode: "create" | "edit";
   initialOrder?: OrderDetail | null;
   initialPosMode?: boolean;
+  initialCustomerPhone?: string;
 }
 
 function defaultScheduleInputValue(iso?: string): string {
@@ -40,7 +41,12 @@ function defaultScheduleInputValue(iso?: string): string {
  * - SĐT luôn đặt trước họ tên (`inputMode="tel"`), gõ >= 3 ký tự gợi ý khách từ `GET /api/customers`.
  * - Hiện rõ từng dòng số hũ trả tiền, hũ tặng combo, hũ tặng tích điểm (đơn thứ 5), tổng hũ giao.
  */
-export function OrderForm({ mode, initialPosMode = false, initialOrder = null }: OrderFormProps) {
+export function OrderForm({
+  mode,
+  initialPosMode = false,
+  initialOrder = null,
+  initialCustomerPhone = "",
+}: OrderFormProps) {
   const router = useRouter();
   const {
     me,
@@ -65,7 +71,7 @@ export function OrderForm({ mode, initialPosMode = false, initialOrder = null }:
     initialOrder ? String(initialOrder.branch_id) : "",
   );
   const [customerPhone, setCustomerPhone] = useState(
-    initialOrder?.customer_phone_snapshot ?? "",
+    initialOrder?.customer_phone_snapshot ?? initialCustomerPhone,
   );
   const [customerName, setCustomerName] = useState(
     initialOrder?.customer_name_snapshot ?? "",
@@ -226,6 +232,36 @@ export function OrderForm({ mode, initialPosMode = false, initialOrder = null }:
     setSelectedStampCount(customer.loyalty_stamp_count);
     clearSuggestions();
   }
+
+  // TC-107 (UC-26): mở từ `/don-hang/tao?phone=...` thì tự điền sẵn thông tin khách.
+  // Chỉ đánh dấu đã điền SAU khi tìm thấy khách: ở chế độ dev React chạy effect 2 lần,
+  // nếu đánh dấu trước thì lần chạy thứ hai bị chặn và tên khách không bao giờ được điền.
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    if (mode !== "create" || prefilledRef.current) return;
+    const phone = initialCustomerPhone.trim();
+    if (phone.length < 10) return;
+    let active = true;
+    void searchCustomers(phone)
+      .then((res) => {
+        if (!active || prefilledRef.current) return;
+        const match = (res.data ?? []).find((row) => row.phone === phone);
+        if (!match) return;
+        prefilledRef.current = true;
+        setCustomerName(match.full_name);
+        setSelectedStampCount(match.loyalty_stamp_count);
+        if (match.default_address) {
+          setDeliveryAddress((prev) => prev || match.default_address || "");
+        }
+        clearSuggestions();
+      })
+      .catch(() => {
+        // Bỏ qua: người dùng vẫn có thể tự nhập tay.
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, initialCustomerPhone, clearSuggestions]);
 
   function handleAddLine() {
     const firstId = products[0] ? String(products[0].id) : "";

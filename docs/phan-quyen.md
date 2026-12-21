@@ -135,6 +135,22 @@
 | `UC-32` | Xem báo cáo lãi lỗ Sài Gòn / Bảo Lộc / Tổng (`GET /api/reports/pnl` — `SCR-09`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Được |
 | `UC-32` | Xuất báo cáo lãi lỗ CSV/PDF (`GET /api/reports/pnl/exports`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Được |
 
+### 2.12 `UC-25` — Nhắc gọi khách hàng mua lại *(v1.2)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-25` | Xem danh sách nhắc gọi khách mua lại (`GET /api/care-reminders` — `SCR-15`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-25` | Xem chi tiết nhắc việc & lịch sử đơn gần nhất (`GET /api/care-reminders/:id`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
+### 2.13 `UC-26` — Cập nhật kết quả chăm sóc khách hàng *(v1.2)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-26` | Cập nhật kết quả chăm sóc khách hàng (`POST /api/care-reminders/:id/outcomes`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-26` | Xem hồ sơ & lịch sử chăm sóc khách hàng (`GET /api/customers/:id/care-history`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-26` | Thêm ghi chú bổ sung chăm sóc khách (`POST /api/customers/:id/care-notes`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-26` | Bật lại chăm sóc khách (`POST /api/customers/:id/resume-care`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
 ---
 
 ## 3. Chi tiết kiểm phạm vi dữ liệu (row-level) & lọc trường nhạy cảm (field-level)
@@ -178,6 +194,7 @@
     trang — mỗi lần gõ lại là một lần gọi mới, có giới hạn tần suất ở tầng API.
   - `Vận hành chi nhánh`, `Giao hàng`, `Kế toán` được gọi endpoint này → `AUTH-002`; vai trò khác bị
     chặn hoàn toàn.
+- **Chăm sóc khách hàng (`UC-25`, `UC-26` v1.2):** với `UC-25`, chỉ xem được lịch nhắc mua lại và chi tiết nhắc việc của khách có `care_reminders.assigned_sale_user_id = req.user.id` **và** `care_reminders.branch_id` thuộc phạm vi chi nhánh được gán chức vụ `SALE_CSKH` (hoặc mọi chi nhánh khi `scope_type = 'GLOBAL'`). Với 3 route `/api/customers/:id/*` (`care-history`, `care-notes`, `resume-care`) và `POST /api/care-reminders/:id/outcomes`, `Sale & CSKH` phải thỏa **đồng thời**: `customers.care_owner_user_id === req.user.id` **và** chi nhánh của khách / nhắc việc thuộc phạm vi chi nhánh `SALE_CSKH` (hoặc `scope_type = 'GLOBAL'`). Vi phạm bất kỳ điều kiện nào → `403 AUTH-002` + ghi `audit_logs.AUTH_DENIED` (`UC-25` E4 / `UC-26` E7 / `TC-106` / `TC-113`).
 - Trên `GET /api/branches`: chỉ trả chi nhánh thuộc phạm vi chức vụ (`AUTH-002` nếu truyền
   `branchId` ngoài phạm vi).
 
@@ -224,6 +241,7 @@
   thu hộ cho chi nhánh/shipper khác → `AUTH-002` (không lộ số dư quỹ, chi phí chi nhánh hoặc
   khoản thu hộ người khác).
 - **`UC-07`, `UC-29`, `UC-30` (v1.1):** bị chặn hoàn toàn (`AUTH-002`).
+- **`UC-25`, `UC-26` (v1.2):** bị chặn hoàn toàn (`AUTH-002`, ghi `audit_logs.AUTH_DENIED`, ẩn menu).
 
 ### 3.5 Kế toán
 
@@ -234,6 +252,7 @@
   được xem/đối soát `UC-07`, `UC-31` (sổ quỹ, nộp thu hộ), `UC-29`, `UC-30` trên toàn hệ thống.
 - Được xem **đầy đủ giá vốn** (`products.unit_ref_cost_vnd`, `production_batches.ingredient_cost_vnd`,
   `production_batches.unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`) để đối soát.
+- **`UC-25`, `UC-26` (v1.2):** bị chặn hoàn toàn (`AUTH-002`, ghi `audit_logs.AUTH_DENIED`).
 - `GET /api/orders/:id` (**chi tiết đơn**) — **đã chốt ngày 2026-12-14: `Được`**. Kế toán được xem
   chi tiết từng đơn (kể cả `customer_phone_snapshot` / `delivery_address_snapshot`) để đối soát số
   liệu [UC-32](usecase/use-case.md) với từng đơn thật; vẫn **chỉ đọc**, mọi thao tác ghi trả
@@ -257,7 +276,7 @@
 |---|---|
 | Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
-| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..26`, `UC-33`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint |
+| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..24`, `UC-33`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint và `UC-25`, `UC-26` thuộc Phạm vi v1.2 đã có 6 hàng endpoint |
 | Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 10 mục menu chia 3 nhóm (v1.0 7 mục + v1.1 gộp `SCR-11`, `SCR-12` và `SCR-13`+`SCR-14` dưới mục `Chi phí` kèm thanh tab lọc theo quyền); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
 | Khớp bảng mã lỗi v1.3 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006`; lô hết/vượt tồn = `BIZ-014` (`409`); quỹ không đủ = `BIZ-015` (`409`); tổng phân bổ marketing lệch = `BIZ-016` (`422`) |
 
@@ -273,3 +292,5 @@
 | 2026-12-14 | Bổ sung **Bán tại quầy — POS gọn `SCR-10`**: thêm endpoint `POST /api/orders/counter-sales` (31 → **32 endpoint**), quy định tài khoản phải kiêm đồng thời `Sale & CSKH` + `Vận hành chi nhánh`, cho phép khách vãng lai `customer_id = NULL` (không tích điểm, không ảnh hưởng `Freeship đơn đầu`) |
 | 2026-12-15 | **Chuẩn hóa 4 đường dẫn theo [api.md](api.md) Mục 1.2 (5 nguyên tắc REST)** — giữ nguyên **100%** cột phân quyền, chỉ đổi hình dạng path: `GET /api/customers/lookup` → `GET /api/customers`; `POST /api/orders/counter-sale` → `POST /api/orders/counter-sales`; `POST /api/orders/:id/delivery-failed` → `POST /api/orders/:id/fail-delivery`; `GET /api/reports/pnl/export` → `GET /api/reports/pnl/exports` | |
 | 2026-12-21 | **Nâng lên v1.1 (Phạm vi v1.1):** bổ sung 4 UC (`UC-07`, `UC-31`, `UC-29`, `UC-30`) với **13 endpoint mới** (32 → **45 hàng quyền**); chốt `OQ-002` quyền nhập `UC-30` chỉ cho `Admin` & `Kế toán`; xác định quyền ghi duyệt phiếu chi (`UC-29`) & nhập marketing (`UC-30`) của `Kế toán` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-21 | **Nâng lên v1.2 (`UC-25`):** bổ sung 2 hàng quyền (`GET /api/care-reminders`, `GET /api/care-reminders/:id` — 45 → **47 hàng quyền**) và quy tắc lọc theo người phụ trách chính cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-21 | **Bổ sung `UC-26` (v1.2):** thêm 4 hàng quyền (`POST /api/care-reminders/:id/outcomes`, `GET /api/customers/:id/care-history`, `POST /api/customers/:id/care-notes`, `POST /api/customers/:id/resume-care` — 47 → **51 hàng quyền**) và quy tắc kiểm tra đồng thời `care_owner_user_id` + phạm vi chi nhánh cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |

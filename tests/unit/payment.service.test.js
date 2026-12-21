@@ -539,7 +539,7 @@ describe("Checklist UC-16 · Nghiệp vụ thu tiền & thẻ tích điểm (Uni
       );
     });
 
-    it("E8b: đơn 4 hũ gắn loyalty_bonus_quantity = 2 → 0 ledger, thẻ giữ nguyên, audit LOYALTY_REVERT_CLAMPED", async () => {
+    it("E8b: đơn 4 hũ gắn loyalty_bonus_quantity = 2 → 0 ledger, thẻ giữ nguyên, audit LOYALTY_E8_SKIPPED", async () => {
       const { service, state, customerRepository, auditLogRepository } = makeHarness({
         customer: { loyalty_stamp_count: 4 },
         items: [{ id: 1, paid_quantity: 4, loyalty_bonus_quantity: 2, is_loyalty_eligible: true }],
@@ -554,7 +554,7 @@ describe("Checklist UC-16 · Nghiệp vụ thu tiền & thẻ tích điểm (Uni
       expect(customerRepository.updateLoyaltyStampCount).not.toHaveBeenCalled();
       expect(auditLogRepository.recordAuditLog).toHaveBeenCalledWith(
         expect.objectContaining({
-          actionType: AUDIT_ACTIONS.LOYALTY_REVERT_CLAMPED,
+          actionType: AUDIT_ACTIONS.LOYALTY_E8_SKIPPED,
           afterValue: expect.objectContaining({ e8_redeem_skipped: true }),
         }),
         { tx: true },

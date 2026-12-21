@@ -13,6 +13,7 @@ import { OrderForm } from "@/components/features/orders/OrderForm";
 function CreateOrderContent() {
   const searchParams = useSearchParams();
   const initialPosMode = searchParams.get("mode") === "pos";
+  const initialCustomerPhone = searchParams.get("phone") ?? "";
 
   return (
     <div className="flex flex-col" style={{ gap: "var(--space-xl)" }}>
@@ -41,7 +42,11 @@ function CreateOrderContent() {
         </Link>
       </div>
 
-      <OrderForm mode="create" initialPosMode={initialPosMode} />
+      <OrderForm
+        mode="create"
+        initialPosMode={initialPosMode}
+        initialCustomerPhone={initialCustomerPhone}
+      />
     </div>
   );
 }
