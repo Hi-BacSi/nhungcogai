@@ -290,6 +290,24 @@ export function createOperatingExpenseService({
     const validated = validateCreatePayload(payload, today);
 
     return operatingExpenseRepository.withTransaction(async (client) => {
+      if (operatingExpenseRepository.findRecentDuplicateOperatingExpense) {
+        const duplicate =
+          await operatingExpenseRepository.findRecentDuplicateOperatingExpense(
+            {
+              branchId,
+              category: validated.category,
+              expenseDate: validated.expenseDate,
+              amountVnd: payload.amount_vnd,
+              fundingSource: validated.fundingSource,
+              paymentChannel: validated.paymentChannel,
+            },
+            client,
+          );
+        if (duplicate) {
+          throw new AppError("BIZ-015", [{ field: "amount_vnd", issue: "DUPLICATE_SUBMISSION" }]);
+        }
+      }
+
       const branch = await operatingExpenseRepository.findBranchById(branchId, client);
       if (!branch) throw new AppError("APP-002");
 
@@ -381,20 +399,30 @@ export function createOperatingExpenseService({
       );
 
       if (expense.funding_source === "BRANCH_FUND") {
-        const entry = await cashbookRepository.insertCashbookEntry(
-          {
-            branchId: expense.branch_id,
-            createdByUserId: Number(authUser.id),
-            direction: "OUT",
-            paymentChannel: expense.payment_channel,
-            sourceType: "OPERATING_EXPENSE",
-            sourceId: expense.id,
-            amountVnd: expense.amount_vnd,
-            occurredAt: null,
-            note: expense.note ?? null,
-          },
-          client,
-        );
+        let entry;
+        try {
+          entry = await cashbookRepository.insertCashbookEntry(
+            {
+              branchId: expense.branch_id,
+              createdByUserId: Number(authUser.id),
+              direction: "OUT",
+              paymentChannel: expense.payment_channel,
+              sourceType: "OPERATING_EXPENSE",
+              sourceId: expense.id,
+              amountVnd: expense.amount_vnd,
+              occurredAt: null,
+              note: expense.note ?? null,
+            },
+            client,
+          );
+        } catch (err) {
+          if (err?.code === "23505") {
+            throw new AppError("BIZ-015", [
+              { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
+            ]);
+          }
+          throw err;
+        }
         if (!entry?.id) throw new AppError("APP-000");
         cashbookEntryId = entry.id;
       }
@@ -418,9 +446,8 @@ export function createOperatingExpenseService({
         client,
       );
 
-      const reviewer = await operatingExpenseRepository.findOperatingExpenseById(expense.id, client);
       return {
-        ...(reviewer ?? updated),
+        ...(updated ?? {}),
         status: "APPROVED",
         ...(cashbookEntryId != null ? { cashbook_entry_id: cashbookEntryId } : {}),
       };
@@ -478,8 +505,7 @@ export function createOperatingExpenseService({
         client,
       );
 
-      const reviewer = await operatingExpenseRepository.findOperatingExpenseById(expense.id, client);
-      return { ...(reviewer ?? updated), status: "REJECTED", rejection_reason: reason };
+      return { ...(updated ?? {}), status: "REJECTED", rejection_reason: reason };
     });
   }
 

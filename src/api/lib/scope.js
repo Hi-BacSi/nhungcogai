@@ -106,6 +106,21 @@ export function resolveAllowedBranchIds(authUser, allowedRoles) {
 }
 
 /**
+ * Kiểm tra tài khoản có chức vụ trong `allowedRoles` trên đúng một `branchId` hay không.
+ * Dùng cho xét quyền field-level theo `branch_id` của từng dòng dữ liệu (TD-018).
+ * @param {{ assignments?: Array<{ role_code: string, scope_type: string, branch_id: number | string | null }> }} authUser
+ * @param {string[]} allowedRoles
+ * @param {string | number | null | undefined} branchId
+ */
+export function hasRoleOnBranch(authUser, allowedRoles, branchId) {
+  const scope = resolveAllowedBranchIds(authUser, allowedRoles);
+  if (!scope.hasAccess) return false;
+  if (scope.isGlobal) return true;
+  if (branchId == null) return false;
+  return scope.branchIds.includes(String(branchId));
+}
+
+/**
  * Chặn nếu tài khoản không có quyền hoặc thao tác trên chi nhánh ngoài phạm vi.
  * @param {object} authUser
  * @param {string[]} allowedRoles

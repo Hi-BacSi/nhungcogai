@@ -37,11 +37,15 @@ export function InventoryBatchTable({
   onRetry,
   onPageChange,
 }: InventoryBatchTableProps) {
+  const isInitialLoading = loading && items.length === 0;
+  const isRefetching = loading && items.length > 0;
+
   return (
     <section
       className="ncg-card flex flex-col"
       style={{ padding: "var(--space-xl)", gap: "var(--space-lg)" }}
       aria-labelledby="inventory-table-title"
+      aria-busy={isRefetching}
     >
       <h2
         id="inventory-table-title"
@@ -52,14 +56,17 @@ export function InventoryBatchTable({
       </h2>
 
       <StateView
-        isLoading={loading}
+        isLoading={isInitialLoading}
         error={error}
         isEmpty={!loading && !error && items.length === 0}
         onRetry={onRetry}
         emptyTitle="Tủ lạnh chưa có lô nào"
         emptyDescription="Hãy ghi nhận mẻ nấu mới hoặc bỏ tích lọc trạng thái."
       >
-        <div className="flex flex-col" style={{ gap: "var(--space-lg)" }}>
+        <div
+          className={`flex flex-col transition-opacity ${isRefetching ? "opacity-60" : "opacity-100"}`}
+          style={{ gap: "var(--space-lg)" }}
+        >
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>

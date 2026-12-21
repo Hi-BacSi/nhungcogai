@@ -41,18 +41,6 @@ export function formatIsoDateVn(iso: string | null | undefined): string {
   return formatYmdVn(ymd);
 }
 
-/** Ngày hôm nay dạng `YYYY-MM-DD` theo giờ Việt Nam (UTC+7). */
-export function formatTodayVnYmd(now = new Date()): string {
-  return new Date(now.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
-}
-
-/** Cộng/trừ số ngày lịch trên chuỗi `YYYY-MM-DD`. */
-export function addDaysToYmd(ymd: string, days: number): string {
-  const baseMs = Date.parse(`${ymd}T00:00:00Z`);
-  if (!Number.isFinite(baseMs)) return ymd;
-  return new Date(baseMs + days * 86400000).toISOString().slice(0, 10);
-}
-
 /** Câu tiếng Việt cho số ngày còn lại: `Hết hạn hôm nay`, `Còn 1 ngày`, `Quá 3 ngày`. */
 export function formatDaysRemaining(daysRemaining: number | null | undefined): string {
   const days = Number(daysRemaining ?? 0);

@@ -101,7 +101,7 @@ const BRANCH_PNL_QUERY = `
     SELECT
       mea.branch_id,
       COALESCE(SUM(mea.allocated_amount_vnd), 0)::bigint AS marketing_cost_vnd,
-      COUNT(mea.id)::int AS marketing_allocation_count
+      COUNT(DISTINCT mea.id)::int AS marketing_allocation_count
     FROM marketing_expense_allocations mea
     INNER JOIN marketing_expenses me ON me.id = mea.marketing_expense_id
     WHERE mea.deleted_at IS NULL

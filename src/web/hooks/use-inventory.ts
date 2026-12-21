@@ -176,7 +176,6 @@ export function useInventory(initialParams: Partial<InventoryFilterParams> = {})
     roleCodes,
     products,
     branches: me?.allowed_branches ?? [],
-    scopeType: me?.roles.find((role) => role.scope_type === "GLOBAL")?.scope_type ?? null,
     items,
     meta,
     summary,

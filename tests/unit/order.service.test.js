@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ROLES, SCOPE_TYPES } from "../../src/api/config/roles.js";
-import { createOrderService } from "../../src/api/services/order.service.js";
+import { createOrderService, shouldMaskCustomerPii } from "../../src/api/services/order.service.js";
 
 function makeAuthUser(id, assignments) {
   return { id, username: `user${id}@local`, full_name: `User ${id}`, assignments };
@@ -286,5 +286,16 @@ describe("order.service (Transaction Rollback & PII Masking)", () => {
     expect(state.orderItems).toHaveLength(0);
     expect(state.payments).toHaveLength(0);
     expect(state.batches[0].remaining_quantity).toBe(50);
+  });
+});
+
+describe("TD-018 — order.service shouldMaskCustomerPii theo branch_id từng dòng", () => {
+  it("BRANCH_OPS SG + SALE_CSKH BL: che PII dòng SG, không che dòng BL", () => {
+    const multiUser = makeAuthUser(20, [
+      { role_code: ROLES.BRANCH_OPS, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 },
+      { role_code: ROLES.SALE_CSKH, scope_type: SCOPE_TYPES.BRANCH, branch_id: 2 },
+    ]);
+    expect(shouldMaskCustomerPii(multiUser, 1)).toBe(true);
+    expect(shouldMaskCustomerPii(multiUser, 2)).toBe(false);
   });
 });

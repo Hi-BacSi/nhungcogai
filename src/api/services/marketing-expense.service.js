@@ -361,6 +361,7 @@ export function createMarketingExpenseService({
         },
         client,
       );
+      if (!created?.id) throw new AppError("APP-000");
 
       const insertedAllocations = await marketingExpenseRepository.insertAllocations(
         {
@@ -375,20 +376,30 @@ export function createMarketingExpenseService({
 
       if (validated.fundingSource === "BRANCH_FUND") {
         for (const alloc of insertedAllocations) {
-          const entry = await cashbookRepository.insertCashbookEntry(
-            {
-              branchId: Number(alloc.branch_id),
-              createdByUserId: Number(authUser.id),
-              direction: "OUT",
-              paymentChannel: validated.paymentChannel,
-              sourceType: "MARKETING_EXPENSE",
-              sourceId: Number(alloc.id),
-              amountVnd: Number(alloc.allocated_amount_vnd),
-              occurredAt: null,
-              note: validated.note,
-            },
-            client,
-          );
+          let entry;
+          try {
+            entry = await cashbookRepository.insertCashbookEntry(
+              {
+                branchId: Number(alloc.branch_id),
+                createdByUserId: Number(authUser.id),
+                direction: "OUT",
+                paymentChannel: validated.paymentChannel,
+                sourceType: "MARKETING_EXPENSE",
+                sourceId: Number(alloc.id),
+                amountVnd: Number(alloc.allocated_amount_vnd),
+                occurredAt: null,
+                note: validated.note,
+              },
+              client,
+            );
+          } catch (err) {
+            if (err?.code === "23505") {
+              throw new AppError("BIZ-015", [
+                { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
+              ]);
+            }
+            throw err;
+          }
           if (!entry?.id) throw new AppError("APP-000");
           cashbookEntryIds.push(Number(entry.id));
         }

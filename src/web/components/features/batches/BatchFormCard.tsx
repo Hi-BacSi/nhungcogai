@@ -111,6 +111,11 @@ export function BatchFormCard({ me, products, branches, onSubmit }: BatchFormCar
       : null;
 
   function resetForm() {
+    setPendingPayload(null);
+    if (isAdmin) {
+      const activeBranch = branches.find((branch) => branch.status === "ACTIVE");
+      if (activeBranch) setBranchId(String(activeBranch.id));
+    }
     setProductId(products[0] ? String(products[0].id) : "");
     setCookedDate(formatTodayVnYmd());
     setQuantityRaw("");

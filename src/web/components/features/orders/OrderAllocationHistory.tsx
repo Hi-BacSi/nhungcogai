@@ -6,21 +6,25 @@ import { formatDateTimeVn } from "./order-utils";
 
 export interface OrderAllocationHistoryProps {
   allocations: OrderDetail["allocations"];
+  status?: OrderDetail["status"];
 }
 
 /**
  * Khối C của `SCR-07`: lịch sử xuất/hoàn lô FEFO của đơn (`OUTBOUND` / `RETURN_RESTOCK`).
  */
-export function OrderAllocationHistory({ allocations }: OrderAllocationHistoryProps) {
+export function OrderAllocationHistory({ allocations, status }: OrderAllocationHistoryProps) {
+  const emptyMessage =
+    status === "PREPARING"
+      ? "Chưa xuất kho — bấm Xác nhận xuất FEFO"
+      : "Chưa xuất kho — bấm Nhận soạn để giữ đơn";
+
   return (
     <section className="ncg-card overflow-x-auto" style={{ padding: "var(--space-xl)" }}>
       <h2 className="mb-3 font-semibold" style={{ fontSize: "var(--text-heading-sm)" }}>
         Khối C: Lịch sử xuất lô FEFO
       </h2>
       {allocations.length === 0 ? (
-        <p style={{ color: "var(--color-text-muted)" }}>
-          Chưa xuất kho — bấm Nhận soạn để giữ đơn
-        </p>
+        <p style={{ color: "var(--color-text-muted)" }}>{emptyMessage}</p>
       ) : (
         <table className="w-full border-collapse text-left">
           <thead>

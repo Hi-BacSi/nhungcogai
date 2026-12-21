@@ -228,7 +228,7 @@ function createInMemoryHarness({ now = new Date("2026-12-21T06:00:00Z") } = {}) 
     now: () => now,
   });
 
-  return { service, state, seedOpening };
+  return { service, state, seedOpening, cashbookRepository, marketingExpenseRepository };
 }
 
 describe("Checklist UC-30 — Nghiệp vụ Chi phí marketing theo chi nhánh (Unit)", () => {
@@ -509,5 +509,45 @@ describe("Checklist UC-30 — Nghiệp vụ Chi phí marketing theo chi nhánh (
     const denied = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED);
     expect(denied).toHaveLength(6);
     expect(denied.every((a) => a.entityType === "marketing_expenses")).toBe(true);
+  });
+
+  it("TD-023: createMarketingExpense ánh xạ 23505 từ cashbook sang 409 BIZ-015 và guard created?.id", async () => {
+    const { service, seedOpening, cashbookRepository, marketingExpenseRepository } =
+      createInMemoryHarness();
+    seedOpening(1, "CASH", 500000);
+
+    cashbookRepository.insertCashbookEntry = async () => {
+      const err = new Error("duplicate key");
+      err.code = "23505";
+      throw err;
+    };
+
+    await expect(
+      service.createMarketingExpense({
+        authUser: ACCOUNTANT,
+        payload: {
+          category: "LABELS",
+          expense_date: "2026-12-21",
+          total_amount_vnd: 100000,
+          funding_source: "BRANCH_FUND",
+          payment_channel: "CASH",
+          allocations: [{ branch_id: 1, allocated_amount_vnd: 100000 }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-015" });
+
+    marketingExpenseRepository.insertMarketingExpense = async () => null;
+    await expect(
+      service.createMarketingExpense({
+        authUser: ACCOUNTANT,
+        payload: {
+          category: "LABELS",
+          expense_date: "2026-12-21",
+          total_amount_vnd: 100000,
+          funding_source: "EXTERNAL_OUT_OF_POCKET",
+          allocations: [{ branch_id: 1, allocated_amount_vnd: 100000 }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "APP-000" });
   });
 });

@@ -109,6 +109,7 @@ export function createApp(deps = {}) {
   const inventoryRepository = deps.inventoryRepository ?? createInventoryRepository();
   const lossRepository = deps.lossRepository ?? createLossRepository();
   const cashbookRepository = deps.cashbookRepository ?? createCashbookRepository();
+  // Tắt tự động ghi sổ quỹ khi test cũ inject mock batch/payment/order không kèm cashbookRepository.
   const cashbookWriteRepository =
     deps.cashbookRepository ??
     (deps.batchRepository || deps.paymentRepository || deps.orderRepository

@@ -43,9 +43,6 @@ export default function DeliveriesPage() {
   const [failTarget, setFailTarget] = useState<DeliveryCardData | null>(null);
   const [payTarget, setPayTarget] = useState<DeliveryCardData | null>(null);
   const [paySuccess, setPaySuccess] = useState<string | null>(null);
-  const [startError, setStartError] = useState<{ code: string | null; message: string } | null>(
-    null,
-  );
 
   useEffect(() => {
     let active = true;
@@ -106,14 +103,7 @@ export default function DeliveriesPage() {
   }
 
   async function handleStart(card: DeliveryCardData) {
-    setStartError(null);
-    const ok = await submitStartDelivery(card.id);
-    if (!ok) {
-      setStartError({
-        code: "APP-000",
-        message: "Không thể bắt đầu giao đơn này. Vui lòng tải lại danh sách và thử lại.",
-      });
-    }
+    await submitStartDelivery(card.id);
   }
 
   return (
@@ -152,7 +142,6 @@ export default function DeliveriesPage() {
         loading={isLoading}
       />
 
-      {startError && <Alert variant="error" code={startError.code} message={startError.message} />}
       {paySuccess && <Alert variant="success" message={paySuccess} />}
       {actionError && (
         <Alert

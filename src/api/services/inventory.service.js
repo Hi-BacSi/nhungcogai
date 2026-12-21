@@ -9,7 +9,7 @@
  */
 
 import { ROLES } from "../config/roles.js";
-import { assertBranchAccess, hasAnyRole } from "../lib/scope.js";
+import { assertBranchAccess, hasRoleOnBranch } from "../lib/scope.js";
 import {
   addDaysToYmd,
   formatLocalDateYmd,
@@ -140,8 +140,9 @@ export function createInventoryService({ inventoryRepository }) {
     });
 
     const now = new Date();
-    const canViewCost = hasAnyRole(authUser, COST_VIEW_ROLES);
-    const views = data.map((row) => toBatchView(row, now, canViewCost));
+    const views = data.map((row) =>
+      toBatchView(row, now, hasRoleOnBranch(authUser, COST_VIEW_ROLES, row.branch_id)),
+    );
 
     return {
       data: filterFields(views, fields),

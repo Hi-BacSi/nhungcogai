@@ -30,7 +30,7 @@ export function LossAdjustModal({ original, onClose, onAdjusted }: LossAdjustMod
     }
     const qty = Number(quantity);
     if (!Number.isInteger(qty) || qty === 0) {
-      setError({ code: "VAL-003", message: "Số lượng điều chỉnh phải khác 0." });
+      setError({ code: "VAL-003", message: "Giá trị số lượng hoặc số tiền phải lớn hơn 0." });
       return;
     }
     setSubmitting(true);
@@ -43,7 +43,11 @@ export function LossAdjustModal({ original, onClose, onAdjusted }: LossAdjustMod
       onAdjusted();
     } catch (err) {
       if (err instanceof ApiError) setError({ code: err.code, message: err.message });
-      else setError({ code: "APP-000", message: "Máy chủ đang trục trặc, vui lòng thử lại sau." });
+      else
+        setError({
+          code: "APP-000",
+          message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+        });
     } finally {
       setSubmitting(false);
     }

@@ -9,6 +9,7 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { AppError } from "../loi.js";
 
 const CASHBOOK_SORT_COLUMN_MAP = Object.freeze({
   occurred_at: "ce.occurred_at",
@@ -219,26 +220,35 @@ export function createCashbookRepository(deps = {}) {
     ) {
       if (!Number.isInteger(amountVnd) || amountVnd <= 0) return null;
       const runner = client ?? requirePool();
-      const { rows } = await runner.query(
-        `INSERT INTO cashbook_entries (
-           branch_id, created_by_user_id, direction, payment_channel,
-           source_type, source_id, amount_vnd, occurred_at, note
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamptz, NOW()), $9)
-         RETURNING id, branch_id, created_by_user_id, direction, payment_channel,
-                   source_type, source_id, amount_vnd, occurred_at, note, created_at`,
-        [
-          branchId,
-          createdByUserId,
-          direction,
-          paymentChannel,
-          sourceType,
-          sourceId,
-          amountVnd,
-          occurredAt,
-          note,
-        ],
-      );
-      return rows[0] ?? null;
+      try {
+        const { rows } = await runner.query(
+          `INSERT INTO cashbook_entries (
+             branch_id, created_by_user_id, direction, payment_channel,
+             source_type, source_id, amount_vnd, occurred_at, note
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamptz, NOW()), $9)
+           RETURNING id, branch_id, created_by_user_id, direction, payment_channel,
+                     source_type, source_id, amount_vnd, occurred_at, note, created_at`,
+          [
+            branchId,
+            createdByUserId,
+            direction,
+            paymentChannel,
+            sourceType,
+            sourceId,
+            amountVnd,
+            occurredAt,
+            note,
+          ],
+        );
+        return rows[0] ?? null;
+      } catch (err) {
+        if (err?.code === "23505") {
+          throw new AppError("BIZ-015", [
+            { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
+          ]);
+        }
+        throw err;
+      }
     },
 
     /**

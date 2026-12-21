@@ -56,11 +56,17 @@ export function LossFormCard({
     e.preventDefault();
     setError(null);
     if (!batchId) {
-      setError({ code: "VAL-001", message: "Vui lòng chọn lô cần xuất hao hụt." });
+      setError({
+        code: "VAL-001",
+        message: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
+      });
       return;
     }
     if (!reasonCode) {
-      setError({ code: "VAL-001", message: "Vui lòng chọn lý do xuất hao hụt." });
+      setError({
+        code: "VAL-001",
+        message: "Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại các trường được đánh dấu.",
+      });
       return;
     }
     const qty = Number(quantity);
@@ -80,7 +86,11 @@ export function LossFormCard({
       onCreated();
     } catch (err) {
       if (err instanceof ApiError) setError({ code: err.code, message: err.message });
-      else setError({ code: "APP-000", message: "Máy chủ đang trục trặc, vui lòng thử lại sau." });
+      else
+        setError({
+          code: "APP-000",
+          message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+        });
     } finally {
       setSubmitting(false);
     }

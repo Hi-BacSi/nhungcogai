@@ -221,6 +221,10 @@ export function useCashbook() {
       setCodLoading(false);
       return;
     }
+    if (canViewCashbook && params.from && params.to && params.from > params.to) {
+      setCodLoading(false);
+      return;
+    }
     const requestId = ++codRequestIdRef.current;
     setCodLoading(true);
     setCodError(null);

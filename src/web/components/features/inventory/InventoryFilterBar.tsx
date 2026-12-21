@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { AuthBranchSummary } from "@/api/auth";
 import type { ExpiryStatus } from "@/api/inventory";
@@ -51,6 +51,10 @@ export function InventoryFilterBar({
   onReload,
 }: InventoryFilterBarProps) {
   const [draftQ, setDraftQ] = useState(filters.q);
+
+  useEffect(() => {
+    setDraftQ(filters.q);
+  }, [filters.q]);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

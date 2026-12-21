@@ -207,7 +207,8 @@ export function createLossService({ lossRepository, auditLogRepository }) {
       }
 
       const newRemaining = batch.remaining_quantity - payload.quantity;
-      await lossRepository.updateBatchRemaining(batch.id, newRemaining, client);
+      const updatedBatch = await lossRepository.updateBatchRemaining(batch.id, newRemaining, client);
+      if (!updatedBatch) throw new AppError("BIZ-005");
 
       const created = await lossRepository.insertLoss(
         {
@@ -311,7 +312,8 @@ export function createLossService({ lossRepository, auditLogRepository }) {
       }
 
       const newRemaining = batch.remaining_quantity - payload.quantity;
-      await lossRepository.updateBatchRemaining(batch.id, newRemaining, client);
+      const updatedBatch = await lossRepository.updateBatchRemaining(batch.id, newRemaining, client);
+      if (!updatedBatch) throw new AppError("BIZ-005");
 
       const created = await lossRepository.insertLoss(
         {

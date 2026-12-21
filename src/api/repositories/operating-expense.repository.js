@@ -345,25 +345,70 @@ export function createOperatingExpenseRepository(deps = {}) {
       return rows[0] ?? null;
     },
 
-    /** Cập nhật kết quả duyệt / từ chối phiếu chi vận hành. */
+    /** Cập nhật kết quả duyệt / từ chối phiếu chi vận hành và trả bản ghi đầy đủ. */
     async updateOperatingExpenseReview(
       { id, status, reviewedByUserId, rejectionReason = null },
       client = null,
     ) {
       const runner = client ?? requirePool();
       const { rows } = await runner.query(
-        `UPDATE operating_expenses
-         SET status = $2,
-             reviewed_by_user_id = $3,
-             reviewed_at = NOW(),
-             rejection_reason = $4,
-             updated_at = NOW()
-         WHERE id = $1 AND deleted_at IS NULL
-         RETURNING id, branch_id, created_by_user_id, reviewed_by_user_id,
-                   category, expense_date::text AS expense_date, amount_vnd,
-                   funding_source, payment_channel, status, note,
-                   rejection_reason, reviewed_at, created_at, updated_at`,
+        `WITH updated AS (
+           UPDATE operating_expenses
+           SET status = $2,
+               reviewed_by_user_id = $3,
+               reviewed_at = NOW(),
+               rejection_reason = $4,
+               updated_at = NOW()
+           WHERE id = $1 AND deleted_at IS NULL
+           RETURNING *
+         )
+         SELECT ${SELECT_EXPENSE_COLUMNS}
+         FROM updated oe
+         JOIN branches b ON b.id = oe.branch_id
+         JOIN users cu ON cu.id = oe.created_by_user_id
+         LEFT JOIN users ru ON ru.id = oe.reviewed_by_user_id`,
         [id, status, reviewedByUserId, rejectionReason],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Kiểm tra phiếu chi vận hành trùng lặp trong cửa sổ thời gian ngắn (chống gửi đúp). */
+    async findRecentDuplicateOperatingExpense(
+      {
+        branchId,
+        category,
+        expenseDate,
+        amountVnd,
+        fundingSource,
+        paymentChannel,
+        windowSeconds = 10,
+      },
+      client = null,
+    ) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT id, created_at
+         FROM operating_expenses
+         WHERE deleted_at IS NULL
+           AND branch_id = $1
+           AND category = $2
+           AND expense_date = $3::date
+           AND amount_vnd = $4
+           AND funding_source = $5
+           AND payment_channel = $6
+           AND status = 'PENDING_APPROVAL'
+           AND created_at >= NOW() - ($7 * INTERVAL '1 second')
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1`,
+        [
+          branchId,
+          category,
+          expenseDate,
+          amountVnd,
+          fundingSource,
+          paymentChannel,
+          windowSeconds,
+        ],
       );
       return rows[0] ?? null;
     },

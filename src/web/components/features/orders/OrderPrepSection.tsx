@@ -95,6 +95,15 @@ export function OrderPrepSection({ data, me, onChanged }: OrderPrepSectionProps)
     setDeliveryMethod(data.delivery_method);
   }, [data.delivery_method]);
 
+  useEffect(() => {
+    const availableShippers = data.available_shippers ?? [];
+    if (!shipperId) return;
+    const stillAvailable = availableShippers.some((s) => String(s.id) === shipperId);
+    if (!stillAvailable) {
+      setShipperId("");
+    }
+  }, [data.available_shippers, shipperId]);
+
   const canPrep =
     hasRole(me, "ADMIN") || hasBranchRole(me, "BRANCH_OPS", data.branch_id);
   const canViewDelivery = canPrep || hasRole(me, "SHIPPER");

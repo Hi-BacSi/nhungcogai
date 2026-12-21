@@ -139,7 +139,10 @@ export function PnlFilterBar({
           variant="primary"
           loading={isLoading}
           loadingText="Đang tải..."
-          onClick={onViewReport}
+          disabled={isLoading}
+          onClick={() => {
+            if (!isLoading) onViewReport();
+          }}
         >
           Xem báo cáo
         </Button>

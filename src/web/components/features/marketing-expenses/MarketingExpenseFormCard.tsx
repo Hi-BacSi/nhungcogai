@@ -27,10 +27,6 @@ const ERROR_TEXT = {
   VAL_003: "Giá trị số lượng hoặc số tiền phải lớn hơn 0.",
   VAL_004: "Ngày đã chọn không hợp lệ, vui lòng chọn lại mốc thời gian phù hợp.",
   BIZ_016: "Tổng số tiền phân bổ cho các chi nhánh phải bằng tổng khoản chi marketing.",
-  BIZ_015:
-    "Số dư quỹ chi nhánh không đủ cho khoản chi này hoặc phiếu chi đã được xử lý. Vui lòng chọn nguồn tiền khác hoặc kiểm tra lại phiếu.",
-  APP_002:
-    "Không tìm thấy dữ liệu yêu cầu, vui lòng tải lại trang hoặc kiểm tra lại đường dẫn.",
 } as const;
 
 export interface MarketingExpenseFormCardProps {

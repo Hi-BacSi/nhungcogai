@@ -13,16 +13,27 @@ import { DELIVERY_METHODS } from "../lib/order-pricing.js";
 import {
   assertBranchAccess,
   hasAnyRole,
+  hasRoleOnBranch,
   resolveAllowedBranchIds,
 } from "../lib/scope.js";
 import { maskAddress, maskPhone } from "../lib/phone.js";
 
 const PREP_ROLES = [ROLES.ADMIN, ROLES.BRANCH_OPS];
+const PII_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.SHIPPER];
 const MAX_LIST_SPAN_DAYS = 366;
 const DELIVERY_SORT_FIELDS = new Set(["delivery_scheduled_at", "created_at"]);
 
-/** Kiểm tra người gọi có phải `BRANCH_OPS` đơn lẻ hay không (che SĐT + địa chỉ). */
-export function shouldMaskCustomerPii(authUser) {
+/**
+ * Kiểm tra xem người gọi có bị che SĐT + địa chỉ giao trên dòng giao thuộc `branchId` hay không.
+ * Nếu truyền `branchId`, xét theo quyền của từng vai trò × chi nhánh của dòng (TD-018).
+ * Nếu bỏ trống `branchId`, giữ hành vi cũ để tương thích ngược.
+ * @param {object} authUser
+ * @param {string | number | null} [branchId]
+ */
+export function shouldMaskCustomerPii(authUser, branchId = null) {
+  if (branchId != null) {
+    return !hasRoleOnBranch(authUser, PII_VIEW_ROLES, branchId);
+  }
   const roles = new Set((authUser?.assignments ?? []).map((item) => item.role_code));
   return roles.size === 1 && roles.has(ROLES.BRANCH_OPS);
 }
@@ -380,9 +391,10 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
         limit,
       });
 
-      const shouldMask = shouldMaskCustomerPii(authUser);
       return {
-        data: rows.map((row) => serializeDeliveryRow(maskDeliveryRow(row, shouldMask))),
+        data: rows.map((row) =>
+          serializeDeliveryRow(maskDeliveryRow(row, shouldMaskCustomerPii(authUser, row.branch_id))),
+        ),
         meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
       };
     },

@@ -25,22 +25,28 @@ import {
   assertBranchAccess,
   assertOwnerAccess,
   hasAnyRole,
+  hasRoleOnBranch,
   resolveAllowedBranchIds,
 } from "../lib/scope.js";
 import { planFefoAllocations } from "./delivery.service.js";
 
 const ORDER_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.BRANCH_OPS];
 const ORDER_WRITE_ROLES = [ROLES.ADMIN, ROLES.SALE_CSKH];
+const PII_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.SHIPPER];
 const MAX_LIST_SPAN_DAYS = 366;
 const SCHEDULE_PAST_GRACE_MS = 5 * 60 * 1000;
 
 /**
- * Kiểm tra xem người gọi có phải `BRANCH_OPS` đơn lẻ hay không.
- * Nếu đúng thì che SĐT + địa chỉ giao (Nghị định 13/2023 & docs/phan-quyen.md).
- * Người kiêm thêm ADMIN / SALE_CSKH / ACCOUNTANT / SHIPPER sẽ không bị che.
+ * Kiểm tra xem người gọi có bị che SĐT + địa chỉ giao trên dòng đơn thuộc `branchId` hay không.
+ * Nếu truyền `branchId`, xét theo quyền của từng vai trò × chi nhánh của dòng (TD-018).
+ * Nếu bỏ trống `branchId`, giữ hành vi cũ để tương thích ngược các test 1 tham số.
  * @param {object} authUser
+ * @param {string | number | null} [branchId]
  */
-export function shouldMaskCustomerPii(authUser) {
+export function shouldMaskCustomerPii(authUser, branchId = null) {
+  if (branchId != null) {
+    return !hasRoleOnBranch(authUser, PII_VIEW_ROLES, branchId);
+  }
   const roles = new Set((authUser?.assignments ?? []).map((item) => item.role_code));
   return roles.size === 1 && roles.has(ROLES.BRANCH_OPS);
 }
@@ -263,9 +269,8 @@ export function createOrderService({
         limit,
       });
 
-      const shouldMask = shouldMaskCustomerPii(authUser);
       return {
-        data: rows.map((row) => maskOrderRow(row, shouldMask)),
+        data: rows.map((row) => maskOrderRow(row, shouldMaskCustomerPii(authUser, row.branch_id))),
         meta: {
           page,
           limit,
@@ -337,12 +342,12 @@ export function createOrderService({
         throw new AppError("AUTH-002");
       }
 
-      const result = maskOrderRow(detail, shouldMaskCustomerPii(authUser));
+      const result = maskOrderRow(detail, shouldMaskCustomerPii(authUser, detail.branch_id));
 
       if (
         deliveryRepository?.listActiveShippersByBranch &&
         deliveryRepository?.listAvailableFefoBatchesByProducts &&
-        hasAnyRole(authUser, [ROLES.ADMIN, ROLES.BRANCH_OPS])
+        hasRoleOnBranch(authUser, [ROLES.ADMIN, ROLES.BRANCH_OPS], detail.branch_id)
       ) {
         if (detail.status === "PREPARING") {
           const [availableShippers, batches] = await Promise.all([

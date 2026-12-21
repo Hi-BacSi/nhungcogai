@@ -419,7 +419,7 @@ export function CodRemittanceSection({
                   style={{ borderColor: "var(--color-border)", color: "var(--color-text-muted)" }}
                 >
                   <th className="p-2">Thời gian nộp</th>
-                  <th className="p-2">Shipper</th>
+                  <th className="p-2">Nhân viên giao hàng</th>
                   <th className="p-2">Kênh</th>
                   <th className="p-2 text-right">Tổng đã thu</th>
                   <th className="p-2 text-right">Thực nộp</th>

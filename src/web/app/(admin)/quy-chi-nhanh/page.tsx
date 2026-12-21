@@ -66,6 +66,10 @@ export default function CashbookPage() {
 
   function handleViewSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (params.page > 1) {
+      setParams((prev) => ({ ...prev, page: 1 }));
+      return;
+    }
     setParams((prev) => ({ ...prev, page: 1 }));
     void refetchCashbook();
     if (canViewCod) void refetchCod();
