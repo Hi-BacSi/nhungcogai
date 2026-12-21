@@ -6,23 +6,13 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { createRequirePool } from "../lib/query-helpers.js";
+import { AppError } from "../loi.js";
 
 const SORT_COLUMN_MAP = Object.freeze({
   delivery_scheduled_at: "o.delivery_scheduled_at",
   created_at: "o.created_at",
 });
-
-function createRequirePool(resolvePool) {
-  return () => {
-    const pool = resolvePool();
-    if (!pool) {
-      const err = new Error("Cơ sở dữ liệu chưa được cấu hình (DATABASE_URL).");
-      err.code = "ECONNREFUSED";
-      throw err;
-    }
-    return pool;
-  };
-}
 
 /**
  * Dựng mệnh đề WHERE cho danh sách đơn giao (`GET /api/deliveries`).
@@ -404,7 +394,9 @@ export function createDeliveryRepository(deps = {}) {
           sets.push(`${column} = $${values.length}`);
         }
       }
-      if (sets.length === 0) return null;
+      if (sets.length === 0) {
+        throw new AppError("APP-000", [{ field: "patch", issue: "EMPTY_UPDATE" }]);
+      }
       values.push(orderId);
       const { rows } = await runner.query(
         `UPDATE orders SET ${sets.join(", ")}, updated_at = NOW()

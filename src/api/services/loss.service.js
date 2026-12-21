@@ -11,6 +11,7 @@
 
 import { AUDIT_ACTIONS, ROLES } from "../config/roles.js";
 import { AppError } from "../loi.js";
+import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess } from "../lib/scope.js";
 import {
   addDaysToYmd,
@@ -49,18 +50,6 @@ const ALLOWED_FIELDS = new Set([
   "recorded_at",
   "created_at",
 ]);
-
-function filterFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!ALLOWED_FIELDS.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
-}
 
 /**
  * Khoảng ngày mặc định cho lịch sử hao hụt: hôm nay − 30 ngày → hôm nay.
@@ -107,6 +96,44 @@ function validateAdjustPayload(payload) {
     throw new AppError("VAL-003", [{ field: "quantity", issue: "ZERO_NOT_ALLOWED" }]);
   }
   return note;
+}
+
+function assertAdjustmentBounds({ original, batch, currentNetQty, quantity }) {
+  if (original.adjustment_of_loss_id != null) {
+    throw new AppError("BIZ-014", [
+      { field: "loss_id", issue: "CHI_DIEU_CHINH_BAN_GHI_GOC" },
+    ]);
+  }
+  if (currentNetQty + quantity < 0) {
+    throw new AppError("BIZ-014", [
+      {
+        field: "quantity",
+        issue: "HOAN_VUOT_SO_HAO_HUT_GOC",
+        max_refundable_quantity: currentNetQty,
+      },
+    ]);
+  }
+  if (quantity > 0 && quantity > batch.remaining_quantity) {
+    throw new AppError("BIZ-014", [
+      {
+        field: "quantity",
+        issue: "VUOT_TON_LO",
+        max_available_quantity: batch.remaining_quantity,
+      },
+    ]);
+  }
+  if (
+    quantity < 0 &&
+    batch.remaining_quantity + Math.abs(quantity) > batch.initial_quantity
+  ) {
+    throw new AppError("BIZ-014", [
+      {
+        field: "quantity",
+        issue: "VUOT_TON_LO_GOC",
+        max_available_quantity: batch.initial_quantity - batch.remaining_quantity,
+      },
+    ]);
+  }
 }
 
 /**
@@ -176,7 +203,7 @@ export function createLossService({ lossRepository, auditLogRepository }) {
     });
 
     return {
-      data: filterFields(data, fields),
+      data: pickFields(data, fields, ALLOWED_FIELDS),
       meta: {
         page,
         limit,
@@ -279,37 +306,12 @@ export function createLossService({ lossRepository, auditLogRepository }) {
       if (!batch) throw new AppError("APP-002");
 
       const currentNetQty = await lossRepository.sumLossGroupQuantity(original.id, client);
-      if (currentNetQty + payload.quantity < 0) {
-        throw new AppError("BIZ-014", [
-          {
-            field: "quantity",
-            issue: "HOAN_VUOT_SO_HAO_HUT_GOC",
-            max_refundable_quantity: currentNetQty,
-          },
-        ]);
-      }
-
-      if (payload.quantity > 0 && payload.quantity > batch.remaining_quantity) {
-        throw new AppError("BIZ-014", [
-          {
-            field: "quantity",
-            issue: "VUOT_TON_LO",
-            max_available_quantity: batch.remaining_quantity,
-          },
-        ]);
-      }
-      if (
-        payload.quantity < 0 &&
-        batch.remaining_quantity + Math.abs(payload.quantity) > batch.initial_quantity
-      ) {
-        throw new AppError("BIZ-014", [
-          {
-            field: "quantity",
-            issue: "VUOT_TON_LO_GOC",
-            max_available_quantity: batch.initial_quantity - batch.remaining_quantity,
-          },
-        ]);
-      }
+      assertAdjustmentBounds({
+        original,
+        batch,
+        currentNetQty,
+        quantity: payload.quantity,
+      });
 
       const newRemaining = batch.remaining_quantity - payload.quantity;
       const updatedBatch = await lossRepository.updateBatchRemaining(batch.id, newRemaining, client);

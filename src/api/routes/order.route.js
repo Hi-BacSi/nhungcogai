@@ -13,6 +13,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ALL_ROLES, ROLES } from "../config/roles.js";
+import { parseSort as parseSortWith, pickFields } from "../lib/query-helpers.js";
 import { validateBody, validateParams, validateQuery } from "../middlewares/validate.js";
 
 const ORDER_STATUSES = new Set([
@@ -62,32 +63,7 @@ const ALLOWED_LIST_FIELDS = new Set([
 ]);
 
 function parseSort(raw) {
-  if (!raw) return { sortBy: "created_at", sortDir: "DESC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
-}
-
-function pickFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (Object.prototype.hasOwnProperty.call(row, key)) {
-        out[key] = row[key];
-      }
-    }
-    return out;
-  });
+  return parseSortWith(raw, ALLOWED_SORT_FIELDS, { sortBy: "created_at", sortDir: "DESC" });
 }
 
 const positiveIntIdParamsSchema = z

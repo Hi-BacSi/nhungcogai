@@ -6,29 +6,21 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { createRequirePool } from "../lib/query-helpers.js";
 
 const SORT_COLUMN_MAP = Object.freeze({
   expires_at: "pb.expires_at",
   batch_code: "pb.batch_code",
 });
 
+const DAY_DIFF_SQL =
+  "((pb.expires_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)";
+
 const EMPTY_SUMMARY = Object.freeze({
   available_quantity: 0,
   expiring_soon_quantity: 0,
   expired_quantity: 0,
 });
-
-function createRequirePool(resolvePool) {
-  return () => {
-    const pool = resolvePool();
-    if (!pool) {
-      const err = new Error("Cơ sở dữ liệu chưa được cấu hình (DATABASE_URL).");
-      err.code = "ECONNREFUSED";
-      throw err;
-    }
-    return pool;
-  };
-}
 
 /**
  * Dựng mệnh đề WHERE chung (phạm vi chi nhánh, sản phẩm, từ khóa, khoảng `expires_at` UTC+7).
@@ -97,17 +89,48 @@ function buildStatusClause(statuses) {
     if (status === "DA_QUA_HAN") {
       clauses.push("pb.expires_at <= NOW()");
     } else if (status === "SAP_HET_HAN") {
-      clauses.push(
-        `(pb.expires_at > NOW() AND ((pb.expires_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) <= p.expiring_soon_days)`,
-      );
+      clauses.push(`(pb.expires_at > NOW() AND ${DAY_DIFF_SQL} <= p.expiring_soon_days)`);
     } else if (status === "CON_HAN") {
-      clauses.push(
-        `(pb.expires_at > NOW() AND ((pb.expires_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) > p.expiring_soon_days)`,
-      );
+      clauses.push(`(pb.expires_at > NOW() AND ${DAY_DIFF_SQL} > p.expiring_soon_days)`);
     }
   }
 
   return clauses.length > 0 ? `(${clauses.join(" OR ")})` : null;
+}
+
+function buildCountQuery(whereSql) {
+  return `SELECT COUNT(*)::int AS total
+          FROM production_batches pb
+          JOIN products p ON p.id = pb.product_id
+          WHERE ${whereSql}`;
+}
+
+function buildListQuery(whereSql, orderCol, orderDirection, paramCount) {
+  return `SELECT pb.id,
+                 pb.branch_id,
+                 b.code AS branch_code,
+                 b.name AS branch_name,
+                 pb.product_id,
+                 p.name AS product_name,
+                 p.shelf_life_days,
+                 p.expiring_soon_days,
+                 pb.batch_code,
+                 TO_CHAR(pb.cooked_date, 'YYYY-MM-DD') AS cooked_date,
+                 pb.expires_at,
+                 pb.initial_quantity,
+                 pb.remaining_quantity,
+                 pb.ingredient_cost_vnd,
+                 pb.unit_actual_cost_vnd,
+                 pb.funding_source,
+                 pb.purchase_note,
+                 pb.created_at,
+                 pb.updated_at
+          FROM production_batches pb
+          JOIN branches b ON b.id = pb.branch_id
+          JOIN products p ON p.id = pb.product_id
+          WHERE ${whereSql}
+          ORDER BY ${orderCol} ${orderDirection}, pb.id ASC
+          LIMIT $${paramCount - 1} OFFSET $${paramCount}`;
 }
 
 /**
@@ -121,7 +144,7 @@ async function querySummary(pool, whereSql, params) {
     `SELECT
        COALESCE(SUM(CASE WHEN pb.expires_at > NOW() THEN pb.remaining_quantity ELSE 0 END), 0)::int AS available_quantity,
        COALESCE(SUM(CASE WHEN pb.expires_at > NOW()
-         AND ((pb.expires_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) <= p.expiring_soon_days
+         AND ${DAY_DIFF_SQL} <= p.expiring_soon_days
          THEN pb.remaining_quantity ELSE 0 END), 0)::int AS expiring_soon_quantity,
        COALESCE(SUM(CASE WHEN pb.expires_at <= NOW() THEN pb.remaining_quantity ELSE 0 END), 0)::int AS expired_quantity
      FROM production_batches pb
@@ -197,13 +220,7 @@ export function createInventoryRepository(deps = {}) {
       if (statusClause) listConditions.push(statusClause);
 
       const listWhereSql = listConditions.join(" AND ");
-      const countRes = await pool.query(
-        `SELECT COUNT(*)::int AS total
-         FROM production_batches pb
-         JOIN products p ON p.id = pb.product_id
-         WHERE ${listWhereSql}`,
-        base.params,
-      );
+      const countRes = await pool.query(buildCountQuery(listWhereSql), base.params);
       const total = countRes.rows[0]?.total ?? 0;
       if (total === 0) return { data: [], total: 0, summary };
 
@@ -211,33 +228,8 @@ export function createInventoryRepository(deps = {}) {
       const orderDirection = sortDir === "DESC" ? "DESC" : "ASC";
       const offset = (page - 1) * limit;
       const listParams = [...base.params, limit, offset];
-
       const listRes = await pool.query(
-        `SELECT pb.id,
-                pb.branch_id,
-                b.code AS branch_code,
-                b.name AS branch_name,
-                pb.product_id,
-                p.name AS product_name,
-                p.shelf_life_days,
-                p.expiring_soon_days,
-                pb.batch_code,
-                TO_CHAR(pb.cooked_date, 'YYYY-MM-DD') AS cooked_date,
-                pb.expires_at,
-                pb.initial_quantity,
-                pb.remaining_quantity,
-                pb.ingredient_cost_vnd,
-                pb.unit_actual_cost_vnd,
-                pb.funding_source,
-                pb.purchase_note,
-                pb.created_at,
-                pb.updated_at
-         FROM production_batches pb
-         JOIN branches b ON b.id = pb.branch_id
-         JOIN products p ON p.id = pb.product_id
-         WHERE ${listWhereSql}
-         ORDER BY ${orderCol} ${orderDirection}, pb.id ASC
-         LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+        buildListQuery(listWhereSql, orderCol, orderDirection, listParams.length),
         listParams,
       );
 

@@ -14,7 +14,13 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ROLES } from "../config/roles.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { parseSort as parseSortWith } from "../lib/query-helpers.js";
 import { validateBody, validateQuery } from "../middlewares/validate.js";
+import {
+  CASHBOOK_ALLOWED_FIELDS,
+  COD_ALLOWED_FIELDS,
+} from "../services/cashbook.service.js";
 
 const CASHBOOK_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 const COD_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS, ROLES.SHIPPER];
@@ -23,64 +29,8 @@ const COD_WRITE_ROLES = [ROLES.ADMIN, ROLES.SHIPPER];
 const CASHBOOK_SORT_FIELDS = new Set(["occurred_at", "amount_vnd"]);
 const COD_SORT_FIELDS = new Set(["remitted_at", "remitted_amount_vnd"]);
 
-const CASHBOOK_ALLOWED_FIELDS = new Set([
-  "id",
-  "branch_id",
-  "branch_code",
-  "branch_name",
-  "created_by_user_id",
-  "created_by_name",
-  "direction",
-  "payment_channel",
-  "source_type",
-  "source_id",
-  "amount_vnd",
-  "occurred_at",
-  "note",
-  "created_at",
-]);
-
-const COD_ALLOWED_FIELDS = new Set([
-  "id",
-  "branch_id",
-  "branch_code",
-  "branch_name",
-  "shipper_user_id",
-  "shipper_name",
-  "recorded_by_user_id",
-  "recorded_by_name",
-  "payment_channel",
-  "expected_amount_vnd",
-  "remitted_amount_vnd",
-  "variance_vnd",
-  "note",
-  "remitted_at",
-  "created_at",
-]);
-
-function isValidCalendarYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  return new Date(ms).toISOString().slice(0, 10) === value;
-}
-
 function makeSortParser(allowedFields) {
-  return (raw) => {
-    if (!raw) return { sortBy: null, sortDir: "DESC" };
-    const text = String(raw).trim();
-    if (text.startsWith("-")) {
-      const col = text.slice(1);
-      if (!allowedFields.has(col)) return null;
-      return { sortBy: col, sortDir: "DESC" };
-    }
-    const [col, dirRaw] = text.split(":");
-    if (!allowedFields.has(col)) return null;
-    if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-    const dir = dirRaw.toUpperCase();
-    if (dir !== "ASC" && dir !== "DESC") return null;
-    return { sortBy: col, sortDir: dir };
-  };
+  return (raw) => parseSortWith(raw, allowedFields, { sortBy: null, sortDir: "DESC" });
 }
 
 const parseCashbookSort = makeSortParser(CASHBOOK_SORT_FIELDS);

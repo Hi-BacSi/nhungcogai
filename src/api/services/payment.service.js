@@ -36,6 +36,19 @@ import { hasAnyRole, resolveAllowedBranchIds } from "../lib/scope.js";
  *   orderCode: string,
  * }} params
  */
+function buildRedeemPair(orderCode) {
+  return [
+    { eventType: "EARN", deltaStamps: 1, note: `Tích 1 tem đơn ${orderCode}` },
+    { eventType: "REDEEM", deltaStamps: -5, note: `Đổi thưởng 2 hũ đơn thứ 5 ${orderCode}` },
+  ];
+}
+
+function assertAmountPaid(amountPaidVnd) {
+  if (!Number.isInteger(amountPaidVnd) || amountPaidVnd < 0) {
+    throw new AppError("VAL-003", [{ field: "amount_paid_vnd", issue: "TOO_SMALL" }]);
+  }
+}
+
 export function planLoyaltySettlement({ customerId, currentStamps, items, orderCode }) {
   if (customerId == null) {
     return {
@@ -74,10 +87,7 @@ export function planLoyaltySettlement({ customerId, currentStamps, items, orderC
     return {
       eligiblePaidQty,
       orderHasLoyaltyBonus,
-      ledgers: [
-        { eventType: "EARN", deltaStamps: 1, note: `Tích 1 tem đơn ${orderCode}` },
-        { eventType: "REDEEM", deltaStamps: -5, note: `Đổi thưởng 2 hũ đơn thứ 5 ${orderCode}` },
-      ],
+      ledgers: buildRedeemPair(orderCode),
       nextStampCount: 0,
       redeemed: true,
       e8Warning: null,
@@ -88,31 +98,26 @@ export function planLoyaltySettlement({ customerId, currentStamps, items, orderC
     currentStampCount: stamps,
     redeemed: false,
   });
-
-  if (orderHasLoyaltyBonus) {
-    return {
-      eligiblePaidQty,
-      orderHasLoyaltyBonus,
-      ledgers: [
+  const ledgers = orderHasLoyaltyBonus
+    ? [
         {
           eventType: "EARN",
           deltaStamps: 1,
           note: `Tích 1 tem đơn ${orderCode} (bỏ đổi thưởng do thẻ rời mốc 4/5)`,
         },
-      ],
-      nextStampCount,
-      redeemed: false,
-      e8Warning: `Cảnh báo E8: đơn ${orderCode} gắn hộp tặng tích điểm nhưng thẻ khách đang ${stamps}/5 — chỉ cộng EARN (+1), không ghi REDEEM.`,
-    };
-  }
+      ]
+    : [{ eventType: "EARN", deltaStamps: 1, note: `Tích 1 tem đơn ${orderCode}` }];
+  const e8Warning = orderHasLoyaltyBonus
+    ? `Cảnh báo E8: đơn ${orderCode} gắn hộp tặng tích điểm nhưng thẻ khách đang ${stamps}/5 — chỉ cộng EARN (+1), không ghi REDEEM.`
+    : null;
 
   return {
     eligiblePaidQty,
     orderHasLoyaltyBonus,
-    ledgers: [{ eventType: "EARN", deltaStamps: 1, note: `Tích 1 tem đơn ${orderCode}` }],
+    ledgers,
     nextStampCount,
     redeemed: false,
-    e8Warning: null,
+    e8Warning,
   };
 }
 
@@ -234,24 +239,8 @@ export function createPaymentService({
     );
   }
 
-  /** Chốt Thẻ tích điểm cho đơn trong cùng transaction thu tiền. */
-  async function settleOrderLoyalty({ authUser, order, client }) {
-    if (order.customer_id == null) {
-      return { stamp_count: 0, redeemed: false };
-    }
-    const customer = await customerRepository.findByIdForUpdate(order.customer_id, client);
-    if (!customer) {
-      return { stamp_count: 0, redeemed: false };
-    }
-
-    const items = await paymentRepository.findOrderItemsWithLoyaltyFlag(order.id, client);
-    const plan = planLoyaltySettlement({
-      customerId: customer.id,
-      currentStamps: customer.loyalty_stamp_count,
-      items,
-      orderCode: order.order_code,
-    });
-
+  /** Áp dụng sổ tích điểm và cập nhật số tem cho khách hàng trong transaction. */
+  async function applyLoyaltyToCustomer({ authUser, order, customer, plan, client }) {
     if (plan.ledgers.length > 0) {
       const entries = plan.ledgers.map((ledger) => ({
         customerId: customer.id,
@@ -266,40 +255,65 @@ export function createPaymentService({
       await customerRepository.updateLoyaltyStampCount(customer.id, plan.nextStampCount, client);
     }
 
-    if (auditLogRepository?.recordAuditLog) {
-      if (plan.e8Warning) {
-        await logE8Warning({ authUser, order, customer, plan, client });
-      } else if (plan.redeemed) {
-        await auditLogRepository.recordAuditLog(
-          {
-            actorUserId: authUser.id,
-            branchId: order.branch_id,
-            actionType: AUDIT_ACTIONS.LOYALTY_REDEEMED,
-            entityType: "customers",
-            entityId: customer.id,
-            beforeValue: { stamp_count: customer.loyalty_stamp_count },
-            afterValue: { stamp_count: 0, order_code: order.order_code },
-            reason: `Đổi thưởng 2 hũ đơn thứ 5 ${order.order_code}`,
-          },
-          client,
-        );
-      } else if (plan.ledgers.length > 0) {
-        await auditLogRepository.recordAuditLog(
-          {
-            actorUserId: authUser.id,
-            branchId: order.branch_id,
-            actionType: AUDIT_ACTIONS.LOYALTY_EARNED,
-            entityType: "customers",
-            entityId: customer.id,
-            beforeValue: { stamp_count: customer.loyalty_stamp_count },
-            afterValue: { stamp_count: plan.nextStampCount, order_code: order.order_code },
-            reason: `Tích 1 tem đơn ${order.order_code}`,
-          },
-          client,
-        );
-      }
+    if (!auditLogRepository?.recordAuditLog) return;
+    if (plan.e8Warning) {
+      await logE8Warning({ authUser, order, customer, plan, client });
+      return;
+    }
+    if (plan.redeemed) {
+      await auditLogRepository.recordAuditLog(
+        {
+          actorUserId: authUser.id,
+          branchId: order.branch_id,
+          actionType: AUDIT_ACTIONS.LOYALTY_REDEEMED,
+          entityType: "customers",
+          entityId: customer.id,
+          beforeValue: { stamp_count: customer.loyalty_stamp_count },
+          afterValue: { stamp_count: 0, order_code: order.order_code },
+          reason: `Đổi thưởng 2 hũ đơn thứ 5 ${order.order_code}`,
+        },
+        client,
+      );
+      return;
+    }
+    if (plan.ledgers.length > 0) {
+      await auditLogRepository.recordAuditLog(
+        {
+          actorUserId: authUser.id,
+          branchId: order.branch_id,
+          actionType: AUDIT_ACTIONS.LOYALTY_EARNED,
+          entityType: "customers",
+          entityId: customer.id,
+          beforeValue: { stamp_count: customer.loyalty_stamp_count },
+          afterValue: { stamp_count: plan.nextStampCount, order_code: order.order_code },
+          reason: `Tích 1 tem đơn ${order.order_code}`,
+        },
+        client,
+      );
+    }
+  }
+
+  /** Chốt Thẻ tích điểm cho đơn trong cùng transaction thu tiền. */
+  async function settleOrderLoyalty({ authUser, order, client }) {
+    // Khách vãng lai (không gắn customer_id): không tích/đổi tem.
+    if (order.customer_id == null) {
+      return { stamp_count: 0, redeemed: false };
+    }
+    const customer = await customerRepository.findByIdForUpdate(order.customer_id, client);
+    // Dữ liệu khách không tìm thấy (ví dụ bị xóa mềm): bỏ qua chốt tích điểm an toàn.
+    if (!customer) {
+      return { stamp_count: 0, redeemed: false };
     }
 
+    const items = await paymentRepository.findOrderItemsWithLoyaltyFlag(order.id, client);
+    const plan = planLoyaltySettlement({
+      customerId: customer.id,
+      currentStamps: customer.loyalty_stamp_count,
+      items,
+      orderCode: order.order_code,
+    });
+
+    await applyLoyaltyToCustomer({ authUser, order, customer, plan, client });
     return { stamp_count: plan.nextStampCount, redeemed: plan.redeemed };
   }
 
@@ -310,11 +324,8 @@ export function createPaymentService({
      */
     async collectPayment({ authUser, orderId, payload }) {
       const amountPaidVnd = payload?.amount_paid_vnd;
-      if (!Number.isInteger(amountPaidVnd) || amountPaidVnd < 0) {
-        throw new AppError("VAL-003", [{ field: "amount_paid_vnd", issue: "TOO_SMALL" }]);
-      }
-      const trimmedNote =
-        payload?.note != null ? String(payload.note).trim() : "";
+      assertAmountPaid(amountPaidVnd);
+      const trimmedNote = payload?.note != null ? String(payload.note).trim() : "";
       const note = trimmedNote || null;
 
       return paymentRepository.withTransaction(async (client) => {

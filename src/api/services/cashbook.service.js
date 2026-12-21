@@ -12,6 +12,7 @@
 
 import { AUDIT_ACTIONS, ROLES } from "../config/roles.js";
 import { AppError } from "../loi.js";
+import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess, hasAnyRole } from "../lib/scope.js";
 import { addDaysToYmd, formatLocalDateYmd } from "./batch.service.js";
 
@@ -22,7 +23,7 @@ const PAYMENT_CHANNELS = new Set(["CASH", "BANK_TRANSFER"]);
 const MAX_LIST_SPAN_DAYS = 366;
 const DEFAULT_COD_OFFSET_DAYS = 30;
 
-const CASHBOOK_ALLOWED_FIELDS = new Set([
+export const CASHBOOK_ALLOWED_FIELDS = new Set([
   "id",
   "branch_id",
   "branch_code",
@@ -39,7 +40,7 @@ const CASHBOOK_ALLOWED_FIELDS = new Set([
   "created_at",
 ]);
 
-const COD_ALLOWED_FIELDS = new Set([
+export const COD_ALLOWED_FIELDS = new Set([
   "id",
   "branch_id",
   "branch_code",
@@ -56,18 +57,6 @@ const COD_ALLOWED_FIELDS = new Set([
   "remitted_at",
   "created_at",
 ]);
-
-function filterFields(rows, fields, allowedSet) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!allowedSet.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
-}
 
 /**
  * Chuẩn hóa khoảng ngày lọc sổ quỹ / nộp thu hộ.
@@ -249,7 +238,7 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     });
 
     return {
-      data: filterFields(data, fields, CASHBOOK_ALLOWED_FIELDS),
+      data: pickFields(data, fields, CASHBOOK_ALLOWED_FIELDS),
       meta: {
         page,
         limit,
@@ -282,6 +271,20 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     });
   }
 
+  async function resolveCodListShipperFilter({ authUser, hasBroadAccess, shipperUserId, branchId }) {
+    if (hasBroadAccess) return shipperUserId ?? null;
+    if (shipperUserId != null && String(shipperUserId) !== String(authUser.id)) {
+      await recordAuthDenied({
+        authUser,
+        branchId: branchId ?? null,
+        entityType: "cod_remittances",
+        reason: "Shipper cố xem phiếu nộp thu hộ của shipper khác (E8)",
+      });
+      throw new AppError("AUTH-002");
+    }
+    return Number(authUser.id);
+  }
+
   async function listCodRemittances({ authUser, query = {} }) {
     const {
       branchId = null,
@@ -303,20 +306,12 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
       "cod_remittances",
     );
     const hasBroadAccess = hasAnyRole(authUser, COD_BROAD_ROLES);
-    let effectiveShipperUserId = shipperUserId ?? null;
-    if (!hasBroadAccess) {
-      if (shipperUserId != null && String(shipperUserId) !== String(authUser.id)) {
-        await recordAuthDenied({
-          authUser,
-          branchId: branchId ?? null,
-          entityType: "cod_remittances",
-          reason: "Shipper cố xem phiếu nộp thu hộ của shipper khác (E8)",
-        });
-        throw new AppError("AUTH-002");
-      }
-      effectiveShipperUserId = Number(authUser.id);
-    }
-
+    const effectiveShipperUserId = await resolveCodListShipperFilter({
+      authUser,
+      hasBroadAccess,
+      shipperUserId,
+      branchId,
+    });
     const { from, to } = normalizeCashbookDateRange(rawFrom, rawTo, {
       defaultMode: "last_30_days",
     });
@@ -324,30 +319,31 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     const isGlobal = branchId == null && scope.isGlobal;
     const allowedBranchIds = branchId != null ? [String(branchId)] : scope.branchIds;
 
-    const { data, total, summary } = await cashbookRepository.listCodRemittances({
-      branchIds: allowedBranchIds,
-      isGlobal,
-      branchId: branchId ?? null,
-      shipperUserId: effectiveShipperUserId,
-      paymentChannel: paymentChannel ?? null,
-      fromIso,
-      toExclusiveIso,
-      sortBy,
-      sortDir,
-      page,
-      limit,
-    });
-
-    const pending_by_channel = await resolvePendingCodMap({
-      authUser,
-      hasBroadAccess,
-      branchId,
-      scope,
-      effectiveShipperUserId,
-    });
+    const [{ data, total, summary }, pending_by_channel] = await Promise.all([
+      cashbookRepository.listCodRemittances({
+        branchIds: allowedBranchIds,
+        isGlobal,
+        branchId: branchId ?? null,
+        shipperUserId: effectiveShipperUserId,
+        paymentChannel: paymentChannel ?? null,
+        fromIso,
+        toExclusiveIso,
+        sortBy,
+        sortDir,
+        page,
+        limit,
+      }),
+      resolvePendingCodMap({
+        authUser,
+        hasBroadAccess,
+        branchId,
+        scope,
+        effectiveShipperUserId,
+      }),
+    ]);
 
     return {
-      data: filterFields(data, fields, COD_ALLOWED_FIELDS),
+      data: pickFields(data, fields, COD_ALLOWED_FIELDS),
       meta: {
         page,
         limit,
@@ -405,6 +401,28 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     throw new AppError("VAL-001", [{ field: "branch_id", issue: "REQUIRED" }]);
   }
 
+  async function assertNoRecentDuplicateCodRemittance({ branchId, shipperUserId, payload, client }) {
+    if (!cashbookRepository.findRecentDuplicateCodRemittance) return;
+    const duplicate = await cashbookRepository.findRecentDuplicateCodRemittance(
+      {
+        branchId,
+        shipperUserId,
+        paymentChannel: payload.payment_channel,
+        remittedAmountVnd: payload.remitted_amount_vnd,
+      },
+      client,
+    );
+    if (duplicate) {
+      throw new AppError("BIZ-015", [
+        {
+          field: "remitted_amount_vnd",
+          issue: "DUPLICATE_REMITTANCE",
+          duplicate_id: duplicate.id,
+        },
+      ]);
+    }
+  }
+
   async function recordCodRemittance({ authUser, payload }) {
     if (!hasAnyRole(authUser, [ROLES.ADMIN, ROLES.SHIPPER])) {
       await recordAuthDenied({
@@ -423,27 +441,12 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     return cashbookRepository.withTransaction(async (client) => {
       const branch = await cashbookRepository.findBranchById(branchId, client, { forUpdate: true });
       if (!branch) throw new AppError("APP-002");
-
-      if (cashbookRepository.findRecentDuplicateCodRemittance) {
-        const duplicate = await cashbookRepository.findRecentDuplicateCodRemittance(
-          {
-            branchId: branch.id,
-            shipperUserId,
-            paymentChannel: payload.payment_channel,
-            remittedAmountVnd: payload.remitted_amount_vnd,
-          },
-          client,
-        );
-        if (duplicate) {
-          throw new AppError("BIZ-015", [
-            {
-              field: "remitted_amount_vnd",
-              issue: "DUPLICATE_REMITTANCE",
-              duplicate_id: duplicate.id,
-            },
-          ]);
-        }
-      }
+      await assertNoRecentDuplicateCodRemittance({
+        branchId: branch.id,
+        shipperUserId,
+        payload,
+        client,
+      });
 
       const pending = await cashbookRepository.getShipperPendingCodByChannel(
         { branchId: branch.id, shipperUserId },
@@ -451,7 +454,6 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
       );
       const expectedAmountVnd = pending[payload.payment_channel] ?? 0;
       const varianceVnd = payload.remitted_amount_vnd - expectedAmountVnd;
-
       if (varianceVnd !== 0 && trimmedNote.length === 0) {
         throw new AppError("BIZ-010", [
           {
@@ -475,7 +477,6 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
         },
         client,
       );
-
       await auditLogRepository?.recordAuditLog(
         {
           actorUserId: authUser.id,
@@ -494,7 +495,6 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
         },
         client,
       );
-
       return {
         ...created,
         branch_code: branch.code,

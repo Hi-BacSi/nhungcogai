@@ -9,6 +9,8 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { ROLES } from "../config/roles.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { parseSort as parseSortWith, pickFields } from "../lib/query-helpers.js";
 import { validateBody, validateParams, validateQuery } from "../middlewares/validate.js";
 
 const DELIVERY_STATUSES = new Set([
@@ -52,31 +54,9 @@ const ALLOWED_DELIVERY_FIELDS = new Set([
 ]);
 
 function parseSort(raw) {
-  if (!raw) return { sortBy: "delivery_scheduled_at", sortDir: "ASC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!ALLOWED_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
-}
-
-function pickFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (Object.prototype.hasOwnProperty.call(row, key)) {
-        out[key] = row[key];
-      }
-    }
-    return out;
+  return parseSortWith(raw, ALLOWED_SORT_FIELDS, {
+    sortBy: "delivery_scheduled_at",
+    sortDir: "ASC",
   });
 }
 
@@ -85,13 +65,6 @@ const positiveIntIdParamsSchema = z
     id: z.string().trim().regex(/^[1-9]\d*$/).transform(Number),
   })
   .strict();
-
-function isValidCalendarYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  return new Date(ms).toISOString().slice(0, 10) === value;
-}
 
 const listDeliveriesQuerySchema = z
   .object({
@@ -216,17 +189,13 @@ export function createDeliveryRouter({ deliveryService, authn, authz }) {
   return router;
 }
 
-/**
- * Tạo router hành động UC-14 gắn dưới tiền tố `/api/orders`.
- * @param {{ deliveryService: object, authn: import("express").RequestHandler, authz: object }} deps
- */
-export function createDeliveryActionRouter({ deliveryService, authn, authz }) {
-  const router = Router();
+function registerPrepRoutes(router, { deliveryService, authn, authz }) {
+  const prepRoles = authz.requireRoles([ROLES.ADMIN, ROLES.BRANCH_OPS], { entityType: "orders" });
 
   router.post(
     "/:id/claim-prep",
     authn,
-    authz.requireRoles([ROLES.ADMIN, ROLES.BRANCH_OPS], { entityType: "orders" }),
+    prepRoles,
     validateParams(positiveIntIdParamsSchema),
     async (req, res, next) => {
       try {
@@ -244,7 +213,7 @@ export function createDeliveryActionRouter({ deliveryService, authn, authz }) {
   router.post(
     "/:id/allocate-fefo",
     authn,
-    authz.requireRoles([ROLES.ADMIN, ROLES.BRANCH_OPS], { entityType: "orders" }),
+    prepRoles,
     validateParams(positiveIntIdParamsSchema),
     validateBody(allocateFefoBodySchema),
     async (req, res, next) => {
@@ -262,9 +231,33 @@ export function createDeliveryActionRouter({ deliveryService, authn, authz }) {
   );
 
   router.post(
+    "/:id/restock",
+    authn,
+    prepRoles,
+    validateParams(positiveIntIdParamsSchema),
+    validateBody(restockBodySchema),
+    async (req, res, next) => {
+      try {
+        const result = await deliveryService.restock({
+          authUser: req.user,
+          orderId: req.params.id,
+          payload: req.body,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+}
+
+function registerDeliveryRoutes(router, { deliveryService, authn, authz }) {
+  const driverRoles = authz.requireRoles([ROLES.ADMIN, ROLES.SHIPPER], { entityType: "orders" });
+
+  router.post(
     "/:id/start-delivery",
     authn,
-    authz.requireRoles([ROLES.ADMIN, ROLES.SHIPPER], { entityType: "orders" }),
+    driverRoles,
     validateParams(positiveIntIdParamsSchema),
     async (req, res, next) => {
       try {
@@ -282,7 +275,7 @@ export function createDeliveryActionRouter({ deliveryService, authn, authz }) {
   router.post(
     "/:id/fail-delivery",
     authn,
-    authz.requireRoles([ROLES.ADMIN, ROLES.SHIPPER], { entityType: "orders" }),
+    driverRoles,
     validateParams(positiveIntIdParamsSchema),
     validateBody(failDeliveryBodySchema),
     async (req, res, next) => {
@@ -298,27 +291,16 @@ export function createDeliveryActionRouter({ deliveryService, authn, authz }) {
       }
     },
   );
+}
 
-  router.post(
-    "/:id/restock",
-    authn,
-    authz.requireRoles([ROLES.ADMIN, ROLES.BRANCH_OPS], { entityType: "orders" }),
-    validateParams(positiveIntIdParamsSchema),
-    validateBody(restockBodySchema),
-    async (req, res, next) => {
-      try {
-        const result = await deliveryService.restock({
-          authUser: req.user,
-          orderId: req.params.id,
-          payload: req.body,
-        });
-        res.status(200).json(result);
-      } catch (err) {
-        next(err);
-      }
-    },
-  );
-
+/**
+ * Tạo router hành động UC-14 gắn dưới tiền tố `/api/orders`.
+ * @param {{ deliveryService: object, authn: import("express").RequestHandler, authz: object }} deps
+ */
+export function createDeliveryActionRouter({ deliveryService, authn, authz }) {
+  const router = Router();
+  registerPrepRoutes(router, { deliveryService, authn, authz });
+  registerDeliveryRoutes(router, { deliveryService, authn, authz });
   return router;
 }
 

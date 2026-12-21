@@ -14,6 +14,8 @@
 
 import { AUDIT_ACTIONS, ROLES } from "../config/roles.js";
 import { AppError } from "../loi.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess } from "../lib/scope.js";
 import { formatLocalDateYmd } from "./batch.service.js";
 
@@ -31,7 +33,7 @@ const FUNDING_SOURCES = new Set(["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"]);
 const PAYMENT_CHANNELS = new Set(["CASH", "BANK_TRANSFER"]);
 const MAX_LIST_SPAN_DAYS = 366;
 
-const ALLOWED_FIELDS = new Set([
+export const MARKETING_EXPENSE_ALLOWED_FIELDS = new Set([
   "id",
   "created_by_user_id",
   "created_by_name",
@@ -46,12 +48,6 @@ const ALLOWED_FIELDS = new Set([
   "updated_at",
 ]);
 
-function isValidCalendarYmd(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
-}
-
 function getMonthBounds(now = new Date()) {
   const today = formatLocalDateYmd(now);
   const [year, month] = today.slice(0, 7).split("-").map(Number);
@@ -60,18 +56,6 @@ function getMonthBounds(now = new Date()) {
     today,
     currentMonthStart: `${year}-${mm}-01`,
   };
-}
-
-function filterFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!ALLOWED_FIELDS.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
 }
 
 /**
@@ -299,7 +283,7 @@ export function createMarketingExpenseService({
     });
 
     return {
-      data: filterFields(result.data, fields),
+      data: pickFields(result.data, fields, MARKETING_EXPENSE_ALLOWED_FIELDS),
       meta: {
         page,
         limit,
@@ -308,6 +292,78 @@ export function createMarketingExpenseService({
       },
       summary: result.summary,
     };
+  }
+
+  async function assertBranchesFundBalances({ sortedAllocations, validated, client }) {
+    if (validated.fundingSource !== "BRANCH_FUND") return;
+    for (const alloc of sortedAllocations) {
+      const balances = await cashbookRepository.getBranchBalancesForCheck(
+        alloc.branch_id,
+        { lockBranch: true },
+        client,
+      );
+      assertSufficientFundBalance(
+        balances,
+        validated.paymentChannel,
+        alloc.allocated_amount_vnd,
+        alloc.branch_id,
+      );
+    }
+  }
+
+  async function recordMarketingCashbookEntries({ authUser, insertedAllocations, validated, client }) {
+    const cashbookEntryIds = [];
+    if (validated.fundingSource !== "BRANCH_FUND") return cashbookEntryIds;
+    for (const alloc of insertedAllocations) {
+      let entry;
+      try {
+        entry = await cashbookRepository.insertCashbookEntry(
+          {
+            branchId: Number(alloc.branch_id),
+            createdByUserId: Number(authUser.id),
+            direction: "OUT",
+            paymentChannel: validated.paymentChannel,
+            sourceType: "MARKETING_EXPENSE",
+            sourceId: Number(alloc.id),
+            amountVnd: Number(alloc.allocated_amount_vnd),
+            occurredAt: null,
+            note: validated.note,
+          },
+          client,
+        );
+      } catch (err) {
+        if (err?.code === "23505") {
+          throw new AppError("BIZ-015", [
+            { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
+          ]);
+        }
+        throw err;
+      }
+      if (!entry?.id) throw new AppError("APP-000");
+      cashbookEntryIds.push(Number(entry.id));
+    }
+    return cashbookEntryIds;
+  }
+
+  function enrichAllocations(insertedAllocations, existingBranches) {
+    const branchMap = new Map(existingBranches.map((b) => [Number(b.id), b]));
+    return insertedAllocations
+      .map((alloc) => {
+        const b = branchMap.get(Number(alloc.branch_id));
+        return {
+          id: Number(alloc.id),
+          marketing_expense_id: Number(alloc.marketing_expense_id),
+          branch_id: Number(alloc.branch_id),
+          branch_code: b?.code ?? null,
+          branch_name: b?.name ?? null,
+          allocated_amount_vnd: Number(alloc.allocated_amount_vnd),
+          created_at: alloc.created_at,
+        };
+      })
+      .sort((a, b) => {
+        const order = { SG: 1, BL: 2 };
+        return (order[a.branch_code] ?? 3) - (order[b.branch_code] ?? 3) || a.branch_id - b.branch_id;
+      });
   }
 
   async function createMarketingExpense({ authUser, payload }) {
@@ -328,26 +384,10 @@ export function createMarketingExpenseService({
       if (existingBranches.length !== branchIds.length) {
         throw new AppError("APP-002");
       }
-
       const sortedAllocations = [...validated.allocations].sort(
         (a, b) => a.branch_id - b.branch_id,
       );
-
-      if (validated.fundingSource === "BRANCH_FUND") {
-        for (const alloc of sortedAllocations) {
-          const balances = await cashbookRepository.getBranchBalancesForCheck(
-            alloc.branch_id,
-            { lockBranch: true },
-            client,
-          );
-          assertSufficientFundBalance(
-            balances,
-            validated.paymentChannel,
-            alloc.allocated_amount_vnd,
-            alloc.branch_id,
-          );
-        }
-      }
+      await assertBranchesFundBalances({ sortedAllocations, validated, client });
 
       const created = await marketingExpenseRepository.insertMarketingExpense(
         {
@@ -364,64 +404,16 @@ export function createMarketingExpenseService({
       if (!created?.id) throw new AppError("APP-000");
 
       const insertedAllocations = await marketingExpenseRepository.insertAllocations(
-        {
-          marketingExpenseId: created.id,
-          allocations: sortedAllocations,
-        },
+        { marketingExpenseId: created.id, allocations: sortedAllocations },
         client,
       );
-
-      const branchMap = new Map(existingBranches.map((b) => [Number(b.id), b]));
-      const cashbookEntryIds = [];
-
-      if (validated.fundingSource === "BRANCH_FUND") {
-        for (const alloc of insertedAllocations) {
-          let entry;
-          try {
-            entry = await cashbookRepository.insertCashbookEntry(
-              {
-                branchId: Number(alloc.branch_id),
-                createdByUserId: Number(authUser.id),
-                direction: "OUT",
-                paymentChannel: validated.paymentChannel,
-                sourceType: "MARKETING_EXPENSE",
-                sourceId: Number(alloc.id),
-                amountVnd: Number(alloc.allocated_amount_vnd),
-                occurredAt: null,
-                note: validated.note,
-              },
-              client,
-            );
-          } catch (err) {
-            if (err?.code === "23505") {
-              throw new AppError("BIZ-015", [
-                { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
-              ]);
-            }
-            throw err;
-          }
-          if (!entry?.id) throw new AppError("APP-000");
-          cashbookEntryIds.push(Number(entry.id));
-        }
-      }
-
-      const enrichedAllocations = insertedAllocations
-        .map((alloc) => {
-          const b = branchMap.get(Number(alloc.branch_id));
-          return {
-            id: Number(alloc.id),
-            marketing_expense_id: Number(alloc.marketing_expense_id),
-            branch_id: Number(alloc.branch_id),
-            branch_code: b?.code ?? null,
-            branch_name: b?.name ?? null,
-            allocated_amount_vnd: Number(alloc.allocated_amount_vnd),
-            created_at: alloc.created_at,
-          };
-        })
-        .sort((a, b) => {
-          const order = { SG: 1, BL: 2 };
-          return (order[a.branch_code] ?? 3) - (order[b.branch_code] ?? 3) || a.branch_id - b.branch_id;
-        });
+      const cashbookEntryIds = await recordMarketingCashbookEntries({
+        authUser,
+        insertedAllocations,
+        validated,
+        client,
+      });
+      const enrichedAllocations = enrichAllocations(insertedAllocations, existingBranches);
 
       await auditLogRepository?.recordAuditLog(
         {

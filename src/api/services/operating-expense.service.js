@@ -11,6 +11,8 @@
 
 import { AUDIT_ACTIONS, ROLES } from "../config/roles.js";
 import { AppError } from "../loi.js";
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess, hasAnyRole } from "../lib/scope.js";
 import { formatLocalDateYmd } from "./batch.service.js";
 
@@ -28,7 +30,7 @@ const FUNDING_SOURCES = new Set(["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"]);
 const PAYMENT_CHANNELS = new Set(["CASH", "BANK_TRANSFER"]);
 const MAX_LIST_SPAN_DAYS = 366;
 
-const ALLOWED_FIELDS = new Set([
+export const OPERATING_EXPENSE_ALLOWED_FIELDS = new Set([
   "id",
   "branch_id",
   "branch_code",
@@ -50,12 +52,6 @@ const ALLOWED_FIELDS = new Set([
   "updated_at",
 ]);
 
-function isValidCalendarYmd(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
-}
-
 function getMonthBounds(now = new Date()) {
   const today = formatLocalDateYmd(now);
   const [year, month] = today.slice(0, 7).split("-").map(Number);
@@ -66,18 +62,6 @@ function getMonthBounds(now = new Date()) {
     currentMonthStart: `${year}-${mm}-01`,
     currentMonthEnd: `${year}-${mm}-${String(lastDay).padStart(2, "0")}`,
   };
-}
-
-function filterFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!ALLOWED_FIELDS.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
 }
 
 /**
@@ -234,7 +218,7 @@ export function createOperatingExpenseService({
     });
 
     return {
-      data: filterFields(result.data, fields),
+      data: pickFields(result.data, fields, OPERATING_EXPENSE_ALLOWED_FIELDS),
       meta: {
         page,
         limit,
@@ -359,6 +343,36 @@ export function createOperatingExpenseService({
     });
   }
 
+  async function writeApprovedExpenseCashbook({ authUser, expense, client }) {
+    if (expense.funding_source !== "BRANCH_FUND") return null;
+    let entry;
+    try {
+      entry = await cashbookRepository.insertCashbookEntry(
+        {
+          branchId: expense.branch_id,
+          createdByUserId: Number(authUser.id),
+          direction: "OUT",
+          paymentChannel: expense.payment_channel,
+          sourceType: "OPERATING_EXPENSE",
+          sourceId: expense.id,
+          amountVnd: expense.amount_vnd,
+          occurredAt: null,
+          note: expense.note ?? null,
+        },
+        client,
+      );
+    } catch (err) {
+      if (err?.code === "23505") {
+        throw new AppError("BIZ-015", [
+          { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
+        ]);
+      }
+      throw err;
+    }
+    if (!entry?.id) throw new AppError("APP-000");
+    return entry.id;
+  }
+
   async function approveOperatingExpense({ authUser, id }) {
     const expenseId = Number(id);
     await assertAccessWithAudit(
@@ -378,7 +392,6 @@ export function createOperatingExpenseService({
         throw new AppError("BIZ-015", [{ field: "status", issue: "ALREADY_PROCESSED" }]);
       }
 
-      let cashbookEntryId = null;
       if (expense.funding_source === "BRANCH_FUND") {
         const balances = await cashbookRepository.getBranchBalancesForCheck(
           expense.branch_id,
@@ -397,35 +410,7 @@ export function createOperatingExpenseService({
         },
         client,
       );
-
-      if (expense.funding_source === "BRANCH_FUND") {
-        let entry;
-        try {
-          entry = await cashbookRepository.insertCashbookEntry(
-            {
-              branchId: expense.branch_id,
-              createdByUserId: Number(authUser.id),
-              direction: "OUT",
-              paymentChannel: expense.payment_channel,
-              sourceType: "OPERATING_EXPENSE",
-              sourceId: expense.id,
-              amountVnd: expense.amount_vnd,
-              occurredAt: null,
-              note: expense.note ?? null,
-            },
-            client,
-          );
-        } catch (err) {
-          if (err?.code === "23505") {
-            throw new AppError("BIZ-015", [
-              { field: "source_id", issue: "DUPLICATE_CASHBOOK_ENTRY" },
-            ]);
-          }
-          throw err;
-        }
-        if (!entry?.id) throw new AppError("APP-000");
-        cashbookEntryId = entry.id;
-      }
+      const cashbookEntryId = await writeApprovedExpenseCashbook({ authUser, expense, client });
 
       await auditLogRepository?.recordAuditLog(
         {

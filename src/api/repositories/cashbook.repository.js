@@ -9,6 +9,7 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { createRequirePool } from "../lib/query-helpers.js";
 import { AppError } from "../loi.js";
 
 const CASHBOOK_SORT_COLUMN_MAP = Object.freeze({
@@ -56,16 +57,104 @@ const SELECT_COD_COLUMNS = `
   cr.created_at
 `;
 
-function createRequirePool(resolvePool) {
-  return () => {
-    const pool = resolvePool();
-    if (!pool) {
-      const err = new Error("Cơ sở dữ liệu chưa được cấu hình (DATABASE_URL).");
-      err.code = "ECONNREFUSED";
-      throw err;
+function sumByChannel(rows, valueKey) {
+  let CASH = 0;
+  let BANK_TRANSFER = 0;
+  for (const row of rows) {
+    if (row.payment_channel === "CASH") CASH = Number(row[valueKey]) || 0;
+    else if (row.payment_channel === "BANK_TRANSFER") {
+      BANK_TRANSFER = Number(row[valueKey]) || 0;
     }
-    return pool;
+  }
+  return { CASH, BANK_TRANSFER };
+}
+
+function buildSummaryQueries({ branchIds, isGlobal, branchId, fromIso, toExclusiveIso }) {
+  const balanceConditions = ["deleted_at IS NULL", "occurred_at < $1::timestamptz"];
+  const balanceParams = [toExclusiveIso];
+  const emptyBalance = appendBranchScopeCondition(balanceConditions, balanceParams, "branch_id", {
+    branchIds,
+    isGlobal,
+    branchId,
+  });
+  if (emptyBalance) return { emptyBalance: true };
+
+  const balanceSql = `
+    SELECT payment_channel,
+           COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount_vnd ELSE -amount_vnd END), 0)::int AS balance_vnd
+    FROM cashbook_entries
+    WHERE ${balanceConditions.join(" AND ")}
+    GROUP BY payment_channel
+  `;
+
+  const periodConditions = [
+    "deleted_at IS NULL",
+    "occurred_at >= $1::timestamptz",
+    "occurred_at < $2::timestamptz",
+  ];
+  const periodParams = [fromIso, toExclusiveIso];
+  appendBranchScopeCondition(periodConditions, periodParams, "branch_id", {
+    branchIds,
+    isGlobal,
+    branchId,
+  });
+  const periodSql = `
+    SELECT COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount_vnd ELSE 0 END), 0)::int AS inflow_vnd,
+           COALESCE(SUM(CASE WHEN direction = 'OUT' THEN amount_vnd ELSE 0 END), 0)::int AS outflow_vnd
+    FROM cashbook_entries
+    WHERE ${periodConditions.join(" AND ")}
+  `;
+
+  const remitConditions = ["deleted_at IS NULL", "remitted_at < $1::timestamptz"];
+  const remitParams = [toExclusiveIso];
+  appendBranchScopeCondition(remitConditions, remitParams, "branch_id", {
+    branchIds,
+    isGlobal,
+    branchId,
+  });
+  const remitSql = `
+    SELECT variance_vnd
+    FROM cod_remittances
+    WHERE ${remitConditions.join(" AND ")}
+    ORDER BY remitted_at DESC, id DESC
+    LIMIT 1
+  `;
+
+  return {
+    emptyBalance: false,
+    balanceSql,
+    balanceParams,
+    periodSql,
+    periodParams,
+    remitSql,
+    remitParams,
   };
+}
+
+function buildCodListQueries({ base, sortBy, sortDir, limit, offset }) {
+  const whereSql = `WHERE ${base.conditions.join(" AND ")}`;
+  const sortCol = COD_SORT_COLUMN_MAP[sortBy] ?? "cr.remitted_at";
+  const dir = sortDir === "ASC" ? "ASC" : "DESC";
+  const countSql = `
+    SELECT COUNT(*)::int AS total,
+           COALESCE(SUM(cr.remitted_amount_vnd), 0)::int AS total_remitted_vnd,
+           COALESCE(SUM(cr.variance_vnd), 0)::int AS total_variance_vnd
+    FROM cod_remittances cr
+    ${whereSql}
+  `;
+  const listParams = [...base.params, limit, offset];
+  const listSql = `
+    SELECT ${SELECT_COD_COLUMNS}
+    FROM cod_remittances cr
+    JOIN branches b ON b.id = cr.branch_id
+    JOIN users su ON su.id = cr.shipper_user_id
+    JOIN users ru ON ru.id = cr.recorded_by_user_id
+    ${whereSql}
+    ORDER BY ${sortCol} ${dir}, cr.id DESC
+    LIMIT $${base.params.length + 1}
+    OFFSET $${base.params.length + 2}
+  `;
+  return { countSql, listSql, listParams };
 }
 
 function appendBranchScopeCondition(conditions, params, columnName, { branchIds, isGlobal, branchId }) {
@@ -271,12 +360,7 @@ export function createCashbookRepository(deps = {}) {
          GROUP BY payment_channel`,
         [branchId],
       );
-      let CASH = 0;
-      let BANK_TRANSFER = 0;
-      for (const row of rows) {
-        if (row.payment_channel === "CASH") CASH = Number(row.balance_vnd) || 0;
-        else if (row.payment_channel === "BANK_TRANSFER") BANK_TRANSFER = Number(row.balance_vnd) || 0;
-      }
+      const { CASH, BANK_TRANSFER } = sumByChannel(rows, "balance_vnd");
       return { CASH, BANK_TRANSFER, total_vnd: CASH + BANK_TRANSFER };
     },
 
@@ -286,16 +370,14 @@ export function createCashbookRepository(deps = {}) {
      */
     async getCashbookSummary({ branchIds, isGlobal, branchId, fromIso, toExclusiveIso }) {
       const pool = requirePool();
-
-      const balanceConditions = ["deleted_at IS NULL"];
-      const balanceParams = [toExclusiveIso];
-      balanceConditions.push(`occurred_at < $1::timestamptz`);
-      const emptyBalance = appendBranchScopeCondition(balanceConditions, balanceParams, "branch_id", {
+      const queries = buildSummaryQueries({
         branchIds,
         isGlobal,
         branchId,
+        fromIso,
+        toExclusiveIso,
       });
-      if (emptyBalance) {
+      if (queries.emptyBalance) {
         return {
           branch_code: null,
           balances: { CASH: 0, BANK_TRANSFER: 0, total_vnd: 0 },
@@ -303,47 +385,6 @@ export function createCashbookRepository(deps = {}) {
           latest_remittance_variance_vnd: 0,
         };
       }
-
-      const balanceSql = `
-        SELECT payment_channel,
-               COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount_vnd ELSE -amount_vnd END), 0)::int AS balance_vnd
-        FROM cashbook_entries
-        WHERE ${balanceConditions.join(" AND ")}
-        GROUP BY payment_channel
-      `;
-
-      const periodConditions = ["deleted_at IS NULL"];
-      const periodParams = [fromIso, toExclusiveIso];
-      periodConditions.push(`occurred_at >= $1::timestamptz`);
-      periodConditions.push(`occurred_at < $2::timestamptz`);
-      appendBranchScopeCondition(periodConditions, periodParams, "branch_id", {
-        branchIds,
-        isGlobal,
-        branchId,
-      });
-
-      const periodSql = `
-        SELECT COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount_vnd ELSE 0 END), 0)::int AS inflow_vnd,
-               COALESCE(SUM(CASE WHEN direction = 'OUT' THEN amount_vnd ELSE 0 END), 0)::int AS outflow_vnd
-        FROM cashbook_entries
-        WHERE ${periodConditions.join(" AND ")}
-      `;
-
-      const remitConditions = ["deleted_at IS NULL"];
-      const remitParams = [toExclusiveIso];
-      remitConditions.push(`remitted_at < $1::timestamptz`);
-      appendBranchScopeCondition(remitConditions, remitParams, "branch_id", {
-        branchIds,
-        isGlobal,
-        branchId,
-      });
-      const remitSql = `
-        SELECT variance_vnd
-        FROM cod_remittances
-        WHERE ${remitConditions.join(" AND ")}
-        ORDER BY remitted_at DESC, id DESC
-        LIMIT 1
-      `;
 
       let branch_code = "ALL";
       const singleBranchId =
@@ -361,30 +402,19 @@ export function createCashbookRepository(deps = {}) {
           : Promise.resolve({ rows: [] });
 
       const [balanceRes, periodRes, remitRes, branchRes] = await Promise.all([
-        pool.query(balanceSql, balanceParams),
-        pool.query(periodSql, periodParams),
-        pool.query(remitSql, remitParams),
+        pool.query(queries.balanceSql, queries.balanceParams),
+        pool.query(queries.periodSql, queries.periodParams),
+        pool.query(queries.remitSql, queries.remitParams),
         branchCodePromise,
       ]);
 
-      let CASH = 0;
-      let BANK_TRANSFER = 0;
-      for (const row of balanceRes.rows) {
-        if (row.payment_channel === "CASH") CASH = Number(row.balance_vnd) || 0;
-        else if (row.payment_channel === "BANK_TRANSFER") {
-          BANK_TRANSFER = Number(row.balance_vnd) || 0;
-        }
-      }
-
+      const { CASH, BANK_TRANSFER } = sumByChannel(balanceRes.rows, "balance_vnd");
       const periodRow = periodRes.rows[0] ?? { inflow_vnd: 0, outflow_vnd: 0 };
       const latestVariance =
         remitRes.rows.length > 0 && remitRes.rows[0].variance_vnd != null
           ? Number(remitRes.rows[0].variance_vnd)
           : 0;
-
-      if (singleBranchId != null) {
-        branch_code = branchRes.rows[0]?.code ?? "ALL";
-      }
+      if (singleBranchId != null) branch_code = branchRes.rows[0]?.code ?? "ALL";
 
       return {
         branch_code,
@@ -489,30 +519,13 @@ export function createCashbookRepository(deps = {}) {
         };
       }
 
-      const whereSql = `WHERE ${base.conditions.join(" AND ")}`;
-      const sortCol = COD_SORT_COLUMN_MAP[sortBy] ?? "cr.remitted_at";
-      const dir = sortDir === "ASC" ? "ASC" : "DESC";
-      const offset = (page - 1) * limit;
-
-      const countSql = `
-        SELECT COUNT(*)::int AS total,
-               COALESCE(SUM(cr.remitted_amount_vnd), 0)::int AS total_remitted_vnd,
-               COALESCE(SUM(cr.variance_vnd), 0)::int AS total_variance_vnd
-        FROM cod_remittances cr
-        ${whereSql}
-      `;
-      const listParams = [...base.params, limit, offset];
-      const listSql = `
-        SELECT ${SELECT_COD_COLUMNS}
-        FROM cod_remittances cr
-        JOIN branches b ON b.id = cr.branch_id
-        JOIN users su ON su.id = cr.shipper_user_id
-        JOIN users ru ON ru.id = cr.recorded_by_user_id
-        ${whereSql}
-        ORDER BY ${sortCol} ${dir}, cr.id DESC
-        LIMIT $${base.params.length + 1}
-        OFFSET $${base.params.length + 2}
-      `;
+      const { countSql, listSql, listParams } = buildCodListQueries({
+        base,
+        sortBy,
+        sortDir,
+        limit,
+        offset: (page - 1) * limit,
+      });
 
       const [countRes, listRes] = await Promise.all([
         pool.query(countSql, base.params),
@@ -569,22 +582,8 @@ export function createCashbookRepository(deps = {}) {
         [branchId, shipperUserId],
       );
 
-      const collected = { CASH: 0, BANK_TRANSFER: 0 };
-      for (const row of collectedRes.rows) {
-        if (row.payment_channel === "CASH") collected.CASH = Number(row.collected_vnd) || 0;
-        else if (row.payment_channel === "BANK_TRANSFER") {
-          collected.BANK_TRANSFER = Number(row.collected_vnd) || 0;
-        }
-      }
-
-      const remitted = { CASH: 0, BANK_TRANSFER: 0 };
-      for (const row of remittedRes.rows) {
-        if (row.payment_channel === "CASH") remitted.CASH = Number(row.remitted_vnd) || 0;
-        else if (row.payment_channel === "BANK_TRANSFER") {
-          remitted.BANK_TRANSFER = Number(row.remitted_vnd) || 0;
-        }
-      }
-
+      const collected = sumByChannel(collectedRes.rows, "collected_vnd");
+      const remitted = sumByChannel(remittedRes.rows, "remitted_vnd");
       const CASH = Math.max(0, collected.CASH - remitted.CASH);
       const BANK_TRANSFER = Math.max(0, collected.BANK_TRANSFER - remitted.BANK_TRANSFER);
       return { CASH, BANK_TRANSFER, total_vnd: CASH + BANK_TRANSFER };

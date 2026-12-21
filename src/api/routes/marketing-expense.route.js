@@ -10,49 +10,19 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import { isValidCalendarYmd } from "../lib/date-vn.js";
+import { parseSort as parseSortWith } from "../lib/query-helpers.js";
 import { validateBody, validateQuery } from "../middlewares/validate.js";
 import {
   MARKETING_CATEGORIES,
+  MARKETING_EXPENSE_ALLOWED_FIELDS,
   MARKETING_EXPENSE_ROLES,
 } from "../services/marketing-expense.service.js";
 
 const MARKETING_SORT_FIELDS = new Set(["expense_date", "total_amount_vnd"]);
-const MARKETING_ALLOWED_FIELDS = new Set([
-  "id",
-  "created_by_user_id",
-  "created_by_name",
-  "category",
-  "expense_date",
-  "total_amount_vnd",
-  "funding_source",
-  "payment_channel",
-  "note",
-  "allocations",
-  "created_at",
-  "updated_at",
-]);
-
-function isValidCalendarYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  if (!Number.isFinite(ms)) return false;
-  return new Date(ms).toISOString().slice(0, 10) === value;
-}
 
 function parseSort(raw) {
-  if (!raw) return { sortBy: "expense_date", sortDir: "DESC" };
-  const text = String(raw).trim();
-  if (text.startsWith("-")) {
-    const col = text.slice(1);
-    if (!MARKETING_SORT_FIELDS.has(col)) return null;
-    return { sortBy: col, sortDir: "DESC" };
-  }
-  const [col, dirRaw] = text.split(":");
-  if (!MARKETING_SORT_FIELDS.has(col)) return null;
-  if (!dirRaw) return { sortBy: col, sortDir: "ASC" };
-  const dir = dirRaw.toUpperCase();
-  if (dir !== "ASC" && dir !== "DESC") return null;
-  return { sortBy: col, sortDir: dir };
+  return parseSortWith(raw, MARKETING_SORT_FIELDS, { sortBy: "expense_date", sortDir: "DESC" });
 }
 
 const listMarketingQuerySchema = z
@@ -87,7 +57,7 @@ const listMarketingQuerySchema = z
           .filter(Boolean),
       )
       .refine(
-        (list) => list.length > 0 && list.every((item) => MARKETING_ALLOWED_FIELDS.has(item)),
+        (list) => list.length > 0 && list.every((item) => MARKETING_EXPENSE_ALLOWED_FIELDS.has(item)),
         "Danh sách trường trả về không hợp lệ.",
       )
       .optional(),

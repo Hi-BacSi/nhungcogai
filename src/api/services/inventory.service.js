@@ -9,6 +9,7 @@
  */
 
 import { ROLES } from "../config/roles.js";
+import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess, hasRoleOnBranch } from "../lib/scope.js";
 import {
   addDaysToYmd,
@@ -69,18 +70,6 @@ export function classifyExpiryStatus(expiresAt, expiringSoonDays = 2, now = new 
   const daysRemaining = computeDaysRemaining(expiresAt, now);
   if (daysRemaining <= expiringSoonDays) return "SAP_HET_HAN";
   return "CON_HAN";
-}
-
-function filterFields(rows, fields) {
-  if (!fields || fields.length === 0) return rows;
-  return rows.map((row) => {
-    const out = {};
-    for (const key of fields) {
-      if (!ALLOWED_FIELDS.has(key)) continue;
-      if (Object.prototype.hasOwnProperty.call(row, key)) out[key] = row[key];
-    }
-    return out;
-  });
 }
 
 function toBatchView(row, now, canViewCost) {
@@ -145,7 +134,7 @@ export function createInventoryService({ inventoryRepository }) {
     );
 
     return {
-      data: filterFields(views, fields),
+      data: pickFields(views, fields, ALLOWED_FIELDS),
       meta: {
         page,
         limit,
