@@ -626,6 +626,19 @@ export function createOrderRepository(deps = {}) {
       return rows;
     },
 
+    /** Đọc chứng từ thu tiền đang hoạt động của đơn (để ghi bút toán hoàn quỹ khi hủy đơn đã thu tiền). */
+    async findActivePaymentByOrderId(orderId, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT id, order_id, collected_by_user_id, payment_method, amount_paid_vnd, paid_at, note
+         FROM order_payments
+         WHERE order_id = $1 AND deleted_at IS NULL
+         LIMIT 1`,
+        [orderId],
+      );
+      return rows[0] ?? null;
+    },
+
     /** Ghi chứng từ thu tiền (mỗi đơn tối đa 1 dòng theo `uq_order_payments_order_id_active`). */
     async insertOrderPayment(
       { orderId, collectedByUserId, paymentMethod, amountPaidVnd, note = null },

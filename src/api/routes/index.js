@@ -15,6 +15,7 @@ import { createPaymentActionRouter } from "./payment.route.js";
 import { createBatchRouter } from "./batch.route.js";
 import { createInventoryRouter } from "./inventory.route.js";
 import { createLossRouter } from "./loss.route.js";
+import { createCashbookRouter, createCodRemittanceRouter } from "./cashbook.route.js";
 import { createReportRouter } from "./report.route.js";
 
 /**
@@ -172,6 +173,25 @@ export function createApiRouter(deps = {}) {
       "/inventory/losses",
       createLossRouter({
         lossService: deps.lossService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.cashbookService && deps.authn && deps.authz) {
+    router.use(
+      "/cashbook",
+      createCashbookRouter({
+        cashbookService: deps.cashbookService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+    router.use(
+      "/cod-remittances",
+      createCodRemittanceRouter({
+        cashbookService: deps.cashbookService,
         authn: deps.authn,
         authz: deps.authz,
       }),

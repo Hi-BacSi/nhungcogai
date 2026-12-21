@@ -85,6 +85,12 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
   lossWrite:
     "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
+  cashbookRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
+  codRead:
+    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SHIPPER` Của mình · `SALE_CSKH` `403 AUTH-002`.",
+  codWrite:
+    "`ADMIN` Được · `SHIPPER` Của mình (chi nhánh làm việc) · còn lại `403 AUTH-002`.",
 };
 
 /** Sinh khối `description` có dòng "Vai trò được gọi" đầu tiên. */
@@ -150,6 +156,10 @@ export const openApiDocument = {
     {
       name: "Báo cáo",
       description: "Báo cáo lãi lỗ theo chi nhánh và tổng hợp, xuất CSV/PDF (UC-32 SCR-09).",
+    },
+    {
+      name: "Sổ quỹ",
+      description: "Theo dõi thu chi quỹ chi nhánh và phiếu nộp tiền thu hộ (UC-31 SCR-12).",
     },
   ],
   components: {
@@ -1220,6 +1230,135 @@ export const openApiDocument = {
             example: "INTERNAL_CONSUMPTION",
           },
           note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      CashbookSummary: {
+        type: "object",
+        properties: {
+          period: {
+            type: "object",
+            properties: {
+              from: { type: "string", format: "date", example: "2026-12-01" },
+              to: { type: "string", format: "date", example: "2026-12-21" },
+            },
+          },
+          branch_code: { type: "string", nullable: true, example: "SG" },
+          balances: {
+            type: "object",
+            properties: {
+              CASH: { type: "integer", example: 340000 },
+              BANK_TRANSFER: { type: "integer", example: 150000 },
+              total_vnd: { type: "integer", example: 490000 },
+            },
+          },
+          period_totals: {
+            type: "object",
+            properties: {
+              inflow_vnd: { type: "integer", example: 90000 },
+              outflow_vnd: { type: "integer", example: 250000 },
+            },
+          },
+          latest_remittance_variance_vnd: { type: "integer", example: -50000 },
+        },
+      },
+      CashbookEntry: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          created_by_user_id: { type: "integer", example: 1 },
+          created_by_name: { type: "string", nullable: true, example: "Chủ Shop" },
+          direction: { type: "string", enum: ["IN", "OUT"], example: "IN" },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          source_type: {
+            type: "string",
+            enum: [
+              "ORDER_PAYMENT",
+              "ORDER_PAYMENT_REVERSAL",
+              "BATCH_INGREDIENT",
+              "OPERATING_EXPENSE",
+              "MARKETING_EXPENSE",
+              "COD_REMITTANCE",
+              "OPENING_BALANCE",
+            ],
+            example: "ORDER_PAYMENT",
+          },
+          source_id: { type: "integer", nullable: true, example: 12 },
+          amount_vnd: { type: "integer", example: 90000 },
+          occurred_at: { type: "string", format: "date-time" },
+          note: { type: "string", nullable: true, example: "Thu tiền đơn ORD-SG-20261221-001" },
+          created_at: { type: "string", format: "date-time" },
+        },
+      },
+      CashbookEntryListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/CashbookEntry" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      CodRemittance: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          shipper_user_id: { type: "integer", example: 4 },
+          shipper_name: { type: "string", nullable: true, example: "Shipper SG" },
+          recorded_by_user_id: { type: "integer", example: 4 },
+          recorded_by_name: { type: "string", nullable: true, example: "Shipper SG" },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          expected_amount_vnd: { type: "integer", example: 350000 },
+          remitted_amount_vnd: { type: "integer", example: 300000 },
+          variance_vnd: { type: "integer", example: -50000 },
+          note: { type: "string", nullable: true, example: "Thiếu 50.000 đ hẹn nộp bù ca sau" },
+          remitted_at: { type: "string", format: "date-time" },
+          created_at: { type: "string", format: "date-time" },
+        },
+      },
+      CodRemittanceListResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/CodRemittance" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+          summary: {
+            type: "object",
+            properties: {
+              total_remitted_vnd: { type: "integer", example: 300000 },
+              total_variance_vnd: { type: "integer", example: -50000 },
+              pending_by_channel: {
+                type: "object",
+                properties: {
+                  CASH: { type: "integer", example: 350000 },
+                  BANK_TRANSFER: { type: "integer", example: 0 },
+                  total_vnd: { type: "integer", example: 350000 },
+                },
+              },
+            },
+          },
+        },
+      },
+      CreateCodRemittanceRequest: {
+        type: "object",
+        required: ["payment_channel", "remitted_amount_vnd"],
+        properties: {
+          branch_id: { type: "integer", example: 1 },
+          shipper_user_id: {
+            type: "integer",
+            description: "Tùy chọn cho ADMIN (mặc định chính mình); SHIPPER bị khóa theo phiên.",
+            example: 4,
+          },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          remitted_amount_vnd: { type: "integer", example: 300000 },
+          note: {
+            type: "string",
+            maxLength: 500,
+            nullable: true,
+            description: "Bắt buộc khi số tiền nộp lệch tổng đã thu (`BIZ-010`).",
+          },
         },
       },
       AdjustLossRequest: {
@@ -3399,6 +3538,149 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/cashbook/summary": {
+      get: {
+        tags: ["Sổ quỹ"],
+        summary: "Xem số dư quỹ và tổng thu chi theo kỳ (SCR-12)",
+        operationId: "getCashbookSummary",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.cashbookRead,
+          "Trả số dư lũy kế tách `CASH`/`BANK_TRANSFER`, tổng thu/chi trong kỳ và chênh lệch nộp thu hộ gần nhất (mặc định đầu tháng → hôm nay; tối đa 366 ngày).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-01" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
+        ],
+        responses: {
+          "200": {
+            description: "Tóm tắt số dư và tổng thu chi trong kỳ.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CashbookSummary" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/cashbook/entries": {
+      get: {
+        tags: ["Sổ quỹ"],
+        summary: "Danh sách dòng tiền thu/chi sổ quỹ (SCR-12)",
+        operationId: "listCashbookEntries",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.cashbookRead,
+          "Danh sách dòng tiền vào/ra có lọc theo chi nhánh, chiều tiền, kênh thanh toán, nguồn phát sinh và khoảng ngày.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "direction", in: "query", required: false, schema: { type: "string", enum: ["IN", "OUT"] } },
+          { name: "payment_channel", in: "query", required: false, schema: { type: "string", enum: ["CASH", "BANK_TRANSFER"] } },
+          { name: "source_type", in: "query", required: false, schema: { type: "string" } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-01" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
+          { name: "sort", in: "query", required: false, schema: { type: "string", example: "-occurred_at" } },
+          { name: "fields", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách dòng tiền có phân trang.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CashbookEntryListResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/cod-remittances": {
+      get: {
+        tags: ["Sổ quỹ"],
+        summary: "Danh sách phiếu nộp tiền thu hộ (SCR-12)",
+        operationId: "listCodRemittances",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.codRead,
+          "`SHIPPER` chỉ thấy dòng có `shipper_user_id = req.user.id`; trả kèm `summary.pending_by_channel` để hiển thị chênh lệch trước khi nộp.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
+          { name: "shipper_user_id", in: "query", required: false, schema: { type: "integer", example: 4 } },
+          { name: "payment_channel", in: "query", required: false, schema: { type: "string", enum: ["CASH", "BANK_TRANSFER"] } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date" } },
+          { name: "sort", in: "query", required: false, schema: { type: "string", example: "-remitted_at" } },
+          { name: "fields", in: "query", required: false, schema: { type: "string" } },
+          { name: "page", in: "query", required: false, schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", required: false, schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách phiếu nộp tiền thu hộ có phân trang.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CodRemittanceListResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+      post: {
+        tags: ["Sổ quỹ"],
+        summary: "Ghi nhận phiếu nộp tiền thu hộ của Shipper (SCR-12)",
+        operationId: "createCodRemittance",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.codWrite,
+          "Ghi phiếu nộp tiền thu hộ và `audit_logs.COD_REMITTANCE_RECORDED`. Nếu số tiền nộp lệch tổng đơn đã thu thì bắt buộc nhập `note` (`BIZ-010`).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-003` `BIZ-010`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateCodRemittanceRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Phiếu nộp tiền thu hộ đã ghi nhận.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/CodRemittance" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-003", "BIZ-010", "BIZ-015"],
       },
     },
   },

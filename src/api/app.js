@@ -28,6 +28,7 @@ import { createDeliveryRepository } from "./repositories/delivery.repository.js"
 import { createBatchRepository } from "./repositories/batch.repository.js";
 import { createInventoryRepository } from "./repositories/inventory.repository.js";
 import { createLossRepository } from "./repositories/loss.repository.js";
+import { createCashbookRepository } from "./repositories/cashbook.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
@@ -40,6 +41,7 @@ import { createDeliveryService } from "./services/delivery.service.js";
 import { createBatchService } from "./services/batch.service.js";
 import { createInventoryService } from "./services/inventory.service.js";
 import { createLossService } from "./services/loss.service.js";
+import { createCashbookService } from "./services/cashbook.service.js";
 import { createReportService } from "./services/report.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
@@ -102,6 +104,12 @@ export function createApp(deps = {}) {
   const batchRepository = deps.batchRepository ?? createBatchRepository();
   const inventoryRepository = deps.inventoryRepository ?? createInventoryRepository();
   const lossRepository = deps.lossRepository ?? createLossRepository();
+  const cashbookRepository = deps.cashbookRepository ?? createCashbookRepository();
+  const cashbookWriteRepository =
+    deps.cashbookRepository ??
+    (deps.batchRepository || deps.paymentRepository || deps.orderRepository
+      ? null
+      : cashbookRepository);
   const reportRepository = deps.reportRepository ?? createReportRepository();
 
   const healthService = createHealthService({ healthRepository });
@@ -122,16 +130,22 @@ export function createApp(deps = {}) {
     productRepository,
     auditLogRepository,
     deliveryRepository,
+    cashbookRepository: cashbookWriteRepository,
   });
   const paymentService = createPaymentService({
     paymentRepository,
     customerRepository,
     auditLogRepository,
+    cashbookRepository: cashbookWriteRepository,
   });
   const deliveryService = createDeliveryService({ deliveryRepository, auditLogRepository });
-  const batchService = createBatchService({ batchRepository });
+  const batchService = createBatchService({
+    batchRepository,
+    cashbookRepository: cashbookWriteRepository,
+  });
   const inventoryService = createInventoryService({ inventoryRepository });
   const lossService = createLossService({ lossRepository, auditLogRepository });
+  const cashbookService = createCashbookService({ cashbookRepository, auditLogRepository });
   const reportService = createReportService({ reportRepository, auditLogRepository });
 
   const authn = createAuthnMiddleware({ authService });
@@ -193,6 +207,7 @@ export function createApp(deps = {}) {
     batchService,
     inventoryService,
     lossService,
+    cashbookService,
     reportService,
     authn,
     authz,

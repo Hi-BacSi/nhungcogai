@@ -68,6 +68,12 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     href: "/hao-hut",
     roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
   },
+  {
+    id: "SCR-12",
+    label: "Sổ quỹ & Nộp tiền thu hộ",
+    href: "/quy-chi-nhanh",
+    roles: ["ADMIN", "ACCOUNTANT", "BRANCH_OPS", "SHIPPER"],
+  },
 ];
 
 /**

@@ -174,6 +174,7 @@ export function createPaymentService({
   paymentRepository,
   customerRepository,
   auditLogRepository = null,
+  cashbookRepository = null,
 }) {
   /** Ghi nhật ký `AUTH_DENIED` ngoài transaction để không mất dấu khi rollback. */
   async function logAuthDenied({ authUser, branchId = null, entityId = null, reason }) {
@@ -352,6 +353,25 @@ export function createPaymentService({
         } catch (err) {
           if (err?.code === "23505") throw new AppError("BIZ-008");
           throw err;
+        }
+
+        if (
+          cashbookRepository?.insertCashbookEntry &&
+          Number(payment.amount_paid_vnd) > 0
+        ) {
+          await cashbookRepository.insertCashbookEntry(
+            {
+              branchId: order.branch_id,
+              createdByUserId: authUser.id,
+              direction: "IN",
+              paymentChannel: payment.payment_method,
+              sourceType: "ORDER_PAYMENT",
+              sourceId: payment.id,
+              amountVnd: Number(payment.amount_paid_vnd),
+              note: `Thu tiền đơn ${order.order_code}`,
+            },
+            client,
+          );
         }
 
         const updatedOrder = await paymentRepository.updateOrderPaidCompleted(order.id, client);
