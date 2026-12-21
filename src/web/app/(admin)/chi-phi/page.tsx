@@ -10,6 +10,7 @@ import {
   type OperatingExpenseItem,
   type OperatingExpenseStatus,
 } from "@/api/operating-expenses";
+import { ExpenseTabs } from "@/components/features/expenses/ExpenseTabs";
 import { OperatingExpenseFormCard } from "@/components/features/operating-expenses/OperatingExpenseFormCard";
 import { OperatingExpenseTable } from "@/components/features/operating-expenses/OperatingExpenseTable";
 import {
@@ -131,6 +132,8 @@ export default function OperatingExpensesPage() {
           </Button>
         )}
       </div>
+
+      {me && <ExpenseTabs roles={me.roles.map((r) => r.role_code)} />}
 
       {initError && (
         <Alert

@@ -107,6 +107,8 @@ flowchart TD
 | **Chi phí Vận hành** (`SCR-13`) *(v1.1)* | Toàn quyền *(mọi chi nhánh)* | Ẩn | Lập phiếu chi *(1 chi nhánh)* | Ẩn | Duyệt / Từ chối *(mọi chi nhánh)* |
 | **Chi phí Marketing** (`SCR-14`) *(v1.1)* | Toàn quyền | Ẩn | Ẩn | Ẩn | Ghi nhận & phân bổ *(mọi chi nhánh)* |
 
+> **Ghi chú điều hướng Sidebar (v1.1):** Sidebar trái chia **3 nhóm** accordion (`Bán hàng`, `Kho & Sản xuất`, `Tài chính`) gồm 10 mục nhãn 1 dòng, trong đó `SCR-13` (`/chi-phi`) và `SCR-14` (`/chi-phi-marketing`) gộp dưới mục **Chi phí** kèm thanh tab chuyển đổi (tự ẩn khi vai trò không có quyền mở cả 2 tab) và hỗ trợ thu gọn sidebar trên desktop.
+
 ---
 
 ## 3. Kiểm tra chéo (Cross-check)

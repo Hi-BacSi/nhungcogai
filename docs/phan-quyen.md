@@ -258,7 +258,7 @@
 | Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
 | Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..26`, `UC-33`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint |
-| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 11 dòng menu (v1.0 7 dòng + v1.1 4 dòng `SCR-11`..`SCR-14`); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
+| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 10 mục menu chia 3 nhóm (v1.0 7 mục + v1.1 gộp `SCR-11`, `SCR-12` và `SCR-13`+`SCR-14` dưới mục `Chi phí` kèm thanh tab lọc theo quyền); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
 | Khớp bảng mã lỗi v1.3 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006`; lô hết/vượt tồn = `BIZ-014` (`409`); quỹ không đủ = `BIZ-015` (`409`); tổng phân bổ marketing lệch = `BIZ-016` (`422`) |
 
 ---

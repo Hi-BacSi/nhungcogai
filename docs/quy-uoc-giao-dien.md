@@ -106,7 +106,7 @@
 
 ## 3. Bốn thành phần chuẩn của màn hình quản trị
 
-> **Khung ngoài (dùng chung `SCR-02`..`SCR-10`):** Sidebar bên trái trên desktop (`≥ lg`), Drawer / Bottom bar trên mobile; chỉ hiện mục thuộc quyền của tài khoản.
+> **Khung ngoài (dùng chung `SCR-02`..`SCR-14`):** Sidebar bên trái trên desktop (`≥ lg`, phân nhóm accordion và thu gọn thành cột icon được), Menu xổ gọn trên mobile (`< lg`); chỉ hiện mục thuộc quyền của tài khoản.
 
 Mỗi màn quản trị gồm đúng **4 thành phần**:
 
