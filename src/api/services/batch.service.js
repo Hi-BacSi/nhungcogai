@@ -126,7 +126,7 @@ function validateCreateNumbers({ initial_quantity, ingredient_cost_vnd }) {
  * Tạo service mẻ nấu.
  * @param {{ batchRepository: object }} deps
  */
-export function createBatchService({ batchRepository }) {
+export function createBatchService({ batchRepository, cashbookRepository = null }) {
   async function listBatches({ authUser, query = {} }) {
     const {
       branchId = null,
@@ -216,6 +216,27 @@ export function createBatchService({ batchRepository }) {
         },
         client,
       );
+
+      const fundingSource = payload.funding_source ?? "BRANCH_FUND";
+      if (
+        cashbookRepository?.insertCashbookEntry &&
+        fundingSource === "BRANCH_FUND" &&
+        Number(payload.ingredient_cost_vnd) > 0
+      ) {
+        await cashbookRepository.insertCashbookEntry(
+          {
+            branchId: branch.id,
+            createdByUserId: authUser.id,
+            direction: "OUT",
+            paymentChannel: "CASH",
+            sourceType: "BATCH_INGREDIENT",
+            sourceId: created.id,
+            amountVnd: Number(payload.ingredient_cost_vnd),
+            note: `Chi nguyên liệu mẻ ${created.batch_code}`,
+          },
+          client,
+        );
+      }
 
       return {
         ...created,

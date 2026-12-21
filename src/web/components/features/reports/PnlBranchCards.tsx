@@ -48,7 +48,7 @@ function PnlBranchCard({ title, block }: Omit<CardConfig, "key">) {
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt style={{ color: "var(--color-text-muted)" }}>Chi phí Bản sau</dt>
+          <dt style={{ color: "var(--color-text-muted)" }}>Hao hụt · Vận hành · Marketing</dt>
           <dd>
             <MoneyText
               amountVnd={

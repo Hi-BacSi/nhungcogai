@@ -20,9 +20,9 @@ const BREAKDOWN_ROWS: Array<{ key: MoneyKey; label: string; highlight?: boolean 
   { key: "actual_revenue_vnd", label: "Doanh thu thực thu" },
   { key: "subscription_revenue_vnd", label: "Doanh thu gói tháng (Bản sau)" },
   { key: "cogs_vnd", label: "Giá vốn & nguyên liệu (gồm hộp tặng)" },
-  { key: "wastage_cost_vnd", label: "Chi phí hao hụt (Bản sau)" },
-  { key: "operating_cost_vnd", label: "Chi phí vận hành (Bản sau)" },
-  { key: "marketing_cost_vnd", label: "Chi phí marketing (Bản sau)" },
+  { key: "wastage_cost_vnd", label: "Chi phí hao hụt" },
+  { key: "operating_cost_vnd", label: "Chi phí vận hành" },
+  { key: "marketing_cost_vnd", label: "Chi phí marketing" },
   { key: "net_profit_vnd", label: "Lợi nhuận ròng", highlight: true },
 ];
 

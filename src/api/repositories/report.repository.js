@@ -4,15 +4,16 @@
  * Chỉ đọc CSDL; không chứa luật nghiệp vụ, không ném `AppError`.
  *
  * Nguyên tắc chống nhân đôi dòng khi JOIN 1–nhiều:
- *  - Gom `rev` (doanh thu từ `order_payments`) và `cogs` (giá vốn từ `batch_allocations`)
- *    trong 2 CTE độc lập `GROUP BY o.branch_id`, rồi mới `LEFT JOIN` vào `branches`.
+ *  - Gom từng nguồn (`rev`, `cogs`, `losses`, `opex`, `mkt`) trong các CTE độc lập
+ *    `GROUP BY branch_id`, rồi mới `LEFT JOIN` vào `branches`.
  *  - Mỗi chi nhánh tối đa 1 dòng ở mỗi CTE ⇒ đơn có nhiều `order_items` / `batch_allocations`
  *    không bao giờ nhân đôi doanh thu; chi nhánh chưa khai trương (`BL`) vẫn giữ 1 dòng 0 đ.
  *
- * Phạm vi doanh thu & giá vốn (Phương án B — Chủ dự án chốt 2026-12-19):
- *  - Doanh thu: `order_payments` có `paid_at` trong `[fromTs, toTs)`, đơn không hủy.
- *  - Giá vốn: `batch_allocations` (`OUTBOUND` trừ `RETURN_RESTOCK`) của các đơn KHÔNG
- *    hủy và CÓ `order_payments` trong cùng kỳ `[fromTs, toTs)` (khớp kỳ doanh thu).
+ * Ranh giới ngày đồng nhất theo giờ Việt Nam (UTC+7):
+ *  - Cột `TIMESTAMPTZ` (`order_payments.paid_at`, `inventory_losses.recorded_at`):
+ *    khoảng nửa mở `[fromTs, toTs)` = `[from 00:00+07, (to+1) 00:00+07)`.
+ *  - Cột `DATE` (`operating_expenses.expense_date`, `marketing_expenses.expense_date`):
+ *    khoảng đóng `[fromYmd, toYmd]`.
  */
 
 import { getPool } from "../db/pool.js";
@@ -72,6 +73,42 @@ const BRANCH_PNL_QUERY = `
           AND op.paid_at < $2::timestamptz
       )
     GROUP BY o.branch_id
+  ),
+  losses AS (
+    SELECT
+      il.branch_id,
+      COALESCE(SUM(il.total_loss_value_vnd), 0)::bigint AS wastage_cost_vnd,
+      COUNT(il.id)::int AS loss_count
+    FROM inventory_losses il
+    WHERE il.deleted_at IS NULL
+      AND il.recorded_at >= $1::timestamptz
+      AND il.recorded_at < $2::timestamptz
+    GROUP BY il.branch_id
+  ),
+  opex AS (
+    SELECT
+      oe.branch_id,
+      COALESCE(SUM(oe.amount_vnd), 0)::bigint AS operating_cost_vnd,
+      COUNT(oe.id)::int AS operating_expense_count
+    FROM operating_expenses oe
+    WHERE oe.deleted_at IS NULL
+      AND oe.status = 'APPROVED'
+      AND oe.expense_date >= $3::date
+      AND oe.expense_date <= $4::date
+    GROUP BY oe.branch_id
+  ),
+  mkt AS (
+    SELECT
+      mea.branch_id,
+      COALESCE(SUM(mea.allocated_amount_vnd), 0)::bigint AS marketing_cost_vnd,
+      COUNT(mea.id)::int AS marketing_allocation_count
+    FROM marketing_expense_allocations mea
+    INNER JOIN marketing_expenses me ON me.id = mea.marketing_expense_id
+    WHERE mea.deleted_at IS NULL
+      AND me.deleted_at IS NULL
+      AND me.expense_date >= $3::date
+      AND me.expense_date <= $4::date
+    GROUP BY mea.branch_id
   )
   SELECT
     b.id AS branch_id,
@@ -81,10 +118,19 @@ const BRANCH_PNL_QUERY = `
     COALESCE(rev.actual_revenue_vnd, 0)::bigint AS actual_revenue_vnd,
     COALESCE(rev.payment_count, 0)::int AS payment_count,
     COALESCE(cogs.cogs_vnd, 0)::bigint AS cogs_vnd,
-    COALESCE(cogs.allocation_count, 0)::int AS allocation_count
+    COALESCE(cogs.allocation_count, 0)::int AS allocation_count,
+    COALESCE(losses.wastage_cost_vnd, 0)::bigint AS wastage_cost_vnd,
+    COALESCE(losses.loss_count, 0)::int AS loss_count,
+    COALESCE(opex.operating_cost_vnd, 0)::bigint AS operating_cost_vnd,
+    COALESCE(opex.operating_expense_count, 0)::int AS operating_expense_count,
+    COALESCE(mkt.marketing_cost_vnd, 0)::bigint AS marketing_cost_vnd,
+    COALESCE(mkt.marketing_allocation_count, 0)::int AS marketing_allocation_count
   FROM branches b
   LEFT JOIN rev ON rev.branch_id = b.id
   LEFT JOIN cogs ON cogs.branch_id = b.id
+  LEFT JOIN losses ON losses.branch_id = b.id
+  LEFT JOIN opex ON opex.branch_id = b.id
+  LEFT JOIN mkt ON mkt.branch_id = b.id
   WHERE b.deleted_at IS NULL
   ORDER BY ${BRANCH_ORDER_SQL}, b.id ASC
 `;
@@ -98,13 +144,13 @@ export function createReportRepository(deps = {}) {
 
   return {
     /**
-     * Trả mỗi chi nhánh 1 dòng gồm doanh thu thực thu và giá vốn thực xuất trong kỳ
-     * `[fromTs, toTs)` (khoảng nửa mở theo giờ Việt Nam UTC+7).
-     * @param {{ fromTs: string, toTs: string }} params
+     * Trả mỗi chi nhánh 1 dòng gồm doanh thu thực thu, giá vốn, hao hụt, vận hành đã duyệt
+     * và marketing phân bổ trong kỳ `[fromYmd, toYmd]` theo giờ Việt Nam UTC+7.
+     * @param {{ fromTs: string, toTs: string, fromYmd: string, toYmd: string }} params
      */
-    async findBranchPnlRows({ fromTs, toTs }) {
+    async findBranchPnlRows({ fromTs, toTs, fromYmd, toYmd }) {
       const pool = requirePool();
-      const { rows } = await pool.query(BRANCH_PNL_QUERY, [fromTs, toTs]);
+      const { rows } = await pool.query(BRANCH_PNL_QUERY, [fromTs, toTs, fromYmd, toYmd]);
       return rows.map((row) => ({
         branch_id: Number(row.branch_id),
         branch_code: row.branch_code,
@@ -114,6 +160,12 @@ export function createReportRepository(deps = {}) {
         payment_count: Number(row.payment_count ?? 0),
         cogs_vnd: Number(row.cogs_vnd ?? 0),
         allocation_count: Number(row.allocation_count ?? 0),
+        wastage_cost_vnd: Number(row.wastage_cost_vnd ?? 0),
+        loss_count: Number(row.loss_count ?? 0),
+        operating_cost_vnd: Number(row.operating_cost_vnd ?? 0),
+        operating_expense_count: Number(row.operating_expense_count ?? 0),
+        marketing_cost_vnd: Number(row.marketing_cost_vnd ?? 0),
+        marketing_allocation_count: Number(row.marketing_allocation_count ?? 0),
       }));
     },
 
@@ -130,6 +182,45 @@ export function createReportRepository(deps = {}) {
             AND cooked_date >= $1::date
             AND cooked_date <= $2::date
             AND (ingredient_cost_vnd IS NULL OR ingredient_cost_vnd <= 0)`,
+        [fromYmd, toYmd],
+      );
+      return Number(rows[0]?.count ?? 0);
+    },
+
+    /**
+     * Đếm số chi nhánh đang hoạt động (`ACTIVE`) chưa ghi phiếu chi vận hành đã duyệt
+     * cho xăng ship HOẶC điện tủ lạnh trong kỳ `[fromYmd, toYmd]` (phục vụ cảnh báo E4).
+     * @param {{ fromYmd: string, toYmd: string }} params
+     */
+    async countActiveBranchesMissingCoreOpex({ fromYmd, toYmd }) {
+      const pool = requirePool();
+      const { rows } = await pool.query(
+        `SELECT COUNT(*)::int AS count
+           FROM branches b
+          WHERE b.deleted_at IS NULL
+            AND b.status = 'ACTIVE'
+            AND (
+              NOT EXISTS (
+                SELECT 1
+                  FROM operating_expenses oe
+                 WHERE oe.branch_id = b.id
+                   AND oe.deleted_at IS NULL
+                   AND oe.status = 'APPROVED'
+                   AND oe.category = 'DELIVERY_FUEL'
+                   AND oe.expense_date >= $1::date
+                   AND oe.expense_date <= $2::date
+              )
+              OR NOT EXISTS (
+                SELECT 1
+                  FROM operating_expenses oe
+                 WHERE oe.branch_id = b.id
+                   AND oe.deleted_at IS NULL
+                   AND oe.status = 'APPROVED'
+                   AND oe.category = 'FRIDGE_ELECTRICITY'
+                   AND oe.expense_date >= $1::date
+                   AND oe.expense_date <= $2::date
+              )
+            )`,
         [fromYmd, toYmd],
       );
       return Number(rows[0]?.count ?? 0);

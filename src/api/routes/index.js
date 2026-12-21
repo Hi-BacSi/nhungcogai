@@ -14,6 +14,10 @@ import {
 import { createPaymentActionRouter } from "./payment.route.js";
 import { createBatchRouter } from "./batch.route.js";
 import { createInventoryRouter } from "./inventory.route.js";
+import { createLossRouter } from "./loss.route.js";
+import { createCashbookRouter, createCodRemittanceRouter } from "./cashbook.route.js";
+import { createOperatingExpenseRouter } from "./operating-expense.route.js";
+import { createMarketingExpenseRouter } from "./marketing-expense.route.js";
 import { createReportRouter } from "./report.route.js";
 
 /**
@@ -160,6 +164,58 @@ export function createApiRouter(deps = {}) {
       "/inventory",
       createInventoryRouter({
         inventoryService: deps.inventoryService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.lossService && deps.authn && deps.authz) {
+    router.use(
+      "/inventory/losses",
+      createLossRouter({
+        lossService: deps.lossService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.cashbookService && deps.authn && deps.authz) {
+    router.use(
+      "/cashbook",
+      createCashbookRouter({
+        cashbookService: deps.cashbookService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+    router.use(
+      "/cod-remittances",
+      createCodRemittanceRouter({
+        cashbookService: deps.cashbookService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.operatingExpenseService && deps.authn && deps.authz) {
+    router.use(
+      "/operating-expenses",
+      createOperatingExpenseRouter({
+        operatingExpenseService: deps.operatingExpenseService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.marketingExpenseService && deps.authn && deps.authz) {
+    router.use(
+      "/marketing-expenses",
+      createMarketingExpenseRouter({
+        marketingExpenseService: deps.marketingExpenseService,
         authn: deps.authn,
         authz: deps.authz,
       }),

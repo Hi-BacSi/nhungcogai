@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { AUDIT_ACTIONS, ROLES, SCOPE_TYPES } from "../../src/api/config/roles.js";
+import { createReportRepository } from "../../src/api/repositories/report.repository.js";
 import {
   MAX_REPORT_RANGE_DAYS,
   PNL_READ_ROLES,
@@ -80,6 +81,7 @@ function makeServiceHarness(overrides = {}) {
   const state = { audits: [] };
   const rows = overrides.rows ?? SEED_DEC_ROWS;
   const uncosted = overrides.uncostedCount ?? 0;
+  const missingCoreOpex = overrides.missingCoreOpexCount ?? 0;
 
   const reportRepository = {
     async findBranchPnlRows() {
@@ -87,6 +89,9 @@ function makeServiceHarness(overrides = {}) {
     },
     async countUncostedBatches() {
       return uncosted;
+    },
+    async countActiveBranchesMissingCoreOpex() {
+      return missingCoreOpex;
     },
   };
 
@@ -142,7 +147,7 @@ describe("Checklist UC-32 — Nghiệp vụ Báo cáo Lãi lỗ & Xuất CSV/PDF
     expect(buildBranchPnlBlock(null).net_profit_vnd).toBe(0);
   });
 
-  it("getPnlReport: ADMIN xem kỳ tháng 12 trả 3 khối + total + cảnh báo E4, has_transactions = true", async () => {
+  it("getPnlReport: ADMIN xem kỳ tháng 12 trả 3 khối + total, has_transactions = true, không cảnh báo khi đủ chi phí", async () => {
     const { service, state } = makeServiceHarness();
     const result = await service.getPnlReport(ADMIN, {});
 
@@ -153,8 +158,7 @@ describe("Checklist UC-32 — Nghiệp vụ Báo cáo Lãi lỗ & Xuất CSV/PDF
     expect(result.total.actual_revenue_vnd).toBe(105000);
     expect(result.total.cogs_vnd).toBe(44693);
     expect(result.has_transactions).toBe(true);
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0].code).toBe("E4");
+    expect(result.warnings).toEqual([]);
     expect(state.audits).toHaveLength(0);
   });
 
@@ -178,11 +182,138 @@ describe("Checklist UC-32 — Nghiệp vụ Báo cáo Lãi lỗ & Xuất CSV/PDF
     expect(result.total.net_profit_vnd).toBe(0);
   });
 
-  it("getPnlReport: cảnh báo E4 phản ánh mẻ nấu thiếu chi phí trong kỳ", async () => {
-    const { service } = makeServiceHarness({ uncostedCount: 2 });
-    const result = await service.getPnlReport(ADMIN, {});
-    expect(result.warnings[0].code).toBe("E4");
-    expect(result.warnings[0].message).toMatch(/mẻ nấu thiếu chi phí/);
+  it("getPnlReport: cảnh báo E4 phản ánh mẻ nấu thiếu chi phí hoặc thiếu chi phí xăng/điện; đủ chi phí thì không cảnh báo", async () => {
+    const uncostedRes = await makeServiceHarness({ uncostedCount: 2 }).service.getPnlReport(
+      ADMIN,
+      {},
+    );
+    expect(uncostedRes.warnings[0].code).toBe("E4");
+    expect(uncostedRes.warnings[0].message).toMatch(/mẻ nấu thiếu chi phí/);
+
+    const missingOpexRes = await makeServiceHarness({
+      missingCoreOpexCount: 1,
+    }).service.getPnlReport(ADMIN, {});
+    expect(missingOpexRes.warnings).toHaveLength(1);
+    expect(missingOpexRes.warnings[0].code).toBe("E4");
+    expect(missingOpexRes.warnings[0].message).toMatch(/xăng\/điện/);
+
+    const bothRes = await makeServiceHarness({
+      uncostedCount: 1,
+      missingCoreOpexCount: 1,
+    }).service.getPnlReport(ADMIN, {});
+    expect(bothRes.warnings).toHaveLength(1);
+    expect(bothRes.warnings[0].message).toMatch(/mẻ nấu thiếu chi phí/);
+    expect(bothRes.warnings[0].message).toMatch(/xăng\/điện/);
+
+    const completeRes = await makeServiceHarness({
+      uncostedCount: 0,
+      missingCoreOpexCount: 0,
+    }).service.getPnlReport(ADMIN, {});
+    expect(completeRes.warnings).toEqual([]);
+  });
+
+  it("countActiveBranchesMissingCoreOpex: SQL kiểm thiếu xăng HOẶC điện (DELIVERY_FUEL OR FRIDGE_ELECTRICITY) và bật E4 khi thiếu 1 trong 2", async () => {
+    const queries = [];
+    const fakePool = {
+      async query(sql, params) {
+        queries.push({ sql, params });
+        return { rows: [{ count: 1 }] };
+      },
+    };
+    const repo = createReportRepository({ pool: fakePool });
+    const count = await repo.countActiveBranchesMissingCoreOpex({
+      fromYmd: "2026-12-01",
+      toYmd: "2026-12-31",
+    });
+
+    expect(count).toBe(1);
+    expect(queries).toHaveLength(1);
+    expect(queries[0].sql).toMatch(/NOT EXISTS[\s\S]*DELIVERY_FUEL/);
+    expect(queries[0].sql).toMatch(/OR NOT EXISTS[\s\S]*FRIDGE_ELECTRICITY/);
+
+    const { service } = makeServiceHarness({
+      uncostedCount: 0,
+      missingCoreOpexCount: count,
+    });
+    const report = await service.getPnlReport(ADMIN, { from: "2026-12-01", to: "2026-12-31" });
+    expect(report.warnings).toHaveLength(1);
+    expect(report.warnings[0].code).toBe("E4");
+    expect(report.warnings[0].message).toMatch(/xăng\/điện/);
+  });
+
+  it("TC-129 (đóng TD-002): đầy đủ Doanh thu, Giá vốn, Hao hụt, Vận hành đã duyệt, Marketing tách SG/BL/Tổng", async () => {
+    // Đáp án tính tay chốt trước:
+    // SG: 1.000.000 − (350.000 + 45.000 + 120.000 + 200.000) = 285.000 đ
+    // BL:   400.000 − (150.000 +   9.000 +  50.000 + 100.000) =  91.000 đ
+    // Tổng: 1.400.000 − (500.000 + 54.000 + 170.000 + 300.000) = 376.000 đ
+    const rows = [
+      {
+        branch_id: 1,
+        branch_code: "SG",
+        branch_name: "Sài Gòn",
+        branch_status: "ACTIVE",
+        actual_revenue_vnd: 1000000,
+        payment_count: 3,
+        cogs_vnd: 350000,
+        allocation_count: 2,
+        wastage_cost_vnd: 45000,
+        loss_count: 1,
+        operating_cost_vnd: 120000,
+        operating_expense_count: 2,
+        marketing_cost_vnd: 200000,
+        marketing_allocation_count: 1,
+      },
+      {
+        branch_id: 2,
+        branch_code: "BL",
+        branch_name: "Bảo Lộc",
+        branch_status: "ACTIVE",
+        actual_revenue_vnd: 400000,
+        payment_count: 1,
+        cogs_vnd: 150000,
+        allocation_count: 1,
+        wastage_cost_vnd: 9000,
+        loss_count: 1,
+        operating_cost_vnd: 50000,
+        operating_expense_count: 1,
+        marketing_cost_vnd: 100000,
+        marketing_allocation_count: 1,
+      },
+    ];
+    const { service } = makeServiceHarness({ rows, uncostedCount: 0, missingCoreOpexCount: 0 });
+    const result = await service.getPnlReport(ADMIN, { from: "2026-12-01", to: "2026-12-31" });
+
+    expect(result.branches.SG).toMatchObject({
+      actual_revenue_vnd: 1000000,
+      cogs_vnd: 350000,
+      wastage_cost_vnd: 45000,
+      operating_cost_vnd: 120000,
+      marketing_cost_vnd: 200000,
+      net_profit_vnd: 285000,
+    });
+    expect(result.branches.BL).toMatchObject({
+      actual_revenue_vnd: 400000,
+      cogs_vnd: 150000,
+      wastage_cost_vnd: 9000,
+      operating_cost_vnd: 50000,
+      marketing_cost_vnd: 100000,
+      net_profit_vnd: 91000,
+    });
+    expect(result.total).toMatchObject({
+      actual_revenue_vnd: 1400000,
+      cogs_vnd: 500000,
+      wastage_cost_vnd: 54000,
+      operating_cost_vnd: 170000,
+      marketing_cost_vnd: 300000,
+      net_profit_vnd: 376000,
+    });
+    expect(result.warnings).toEqual([]);
+
+    const csv = buildPnlCsv(result);
+    expect(csv).toContain("45000");
+    expect(csv).toContain("200000");
+    expect(csv).toContain("285000");
+    expect(csv).toContain("376000");
   });
 
   it("getPnlReport: ACCOUNTANT xem được; SALE_CSKH/BRANCH_OPS/SHIPPER → AUTH-002 + audit_logs.AUTH_DENIED", async () => {

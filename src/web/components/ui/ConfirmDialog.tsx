@@ -13,6 +13,7 @@ export interface ConfirmDialogProps {
   confirmLabel?: string;
   confirmVariant?: "primary" | "danger";
   requireReason?: boolean;
+  showReasonInput?: boolean;
   reasonLabel?: string;
   reasonPlaceholder?: string;
   loading?: boolean;
@@ -32,6 +33,7 @@ export function ConfirmDialog({
   confirmLabel = "Xác nhận",
   confirmVariant = "primary",
   requireReason = false,
+  showReasonInput = true,
   reasonLabel = "Lý do thực hiện",
   reasonPlaceholder = "Nhập lý do ngắn gọn để lưu nhật ký đối chiếu",
   loading = false,
@@ -47,7 +49,7 @@ export function ConfirmDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = reason.trim();
-    if (requireReason && trimmed.length === 0) {
+    if (showReasonInput && requireReason && trimmed.length === 0) {
       setReasonError("Vui lòng nhập lý do để lưu vào nhật ký đối chiếu.");
       return;
     }
@@ -98,16 +100,18 @@ export function ConfirmDialog({
           className="flex flex-col"
           style={{ gap: "var(--space-lg)", marginTop: "var(--space-xl)" }}
         >
-          <Input
-            id="confirm-dialog-reason"
-            label={reasonLabel}
-            requiredMark={requireReason}
-            placeholder={reasonPlaceholder}
-            value={reason}
-            disabled={loading}
-            error={reasonError}
-            onChange={(e) => setReason(e.target.value)}
-          />
+          {showReasonInput && (
+            <Input
+              id="confirm-dialog-reason"
+              label={reasonLabel}
+              requiredMark={requireReason}
+              placeholder={reasonPlaceholder}
+              value={reason}
+              disabled={loading}
+              error={reasonError}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
 
           {error && (
             <Alert

@@ -62,6 +62,30 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     href: "/bao-cao",
     roles: ["ADMIN", "ACCOUNTANT"],
   },
+  {
+    id: "SCR-11",
+    label: "Hao hụt & Xuất không thu tiền",
+    href: "/hao-hut",
+    roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+  },
+  {
+    id: "SCR-12",
+    label: "Sổ quỹ & Nộp tiền thu hộ",
+    href: "/quy-chi-nhanh",
+    roles: ["ADMIN", "ACCOUNTANT", "BRANCH_OPS", "SHIPPER"],
+  },
+  {
+    id: "SCR-13",
+    label: "Chi phí Vận hành chi nhánh",
+    href: "/chi-phi",
+    roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+  },
+  {
+    id: "SCR-14",
+    label: "Chi phí Marketing",
+    href: "/chi-phi-marketing",
+    roles: ["ADMIN", "ACCOUNTANT"],
+  },
 ];
 
 /**

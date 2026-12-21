@@ -203,6 +203,10 @@
   `allocation_type = 'RETURN_RESTOCK'` + `audit_logs.INVENTORY_RETURNED`. `SHIPPER` chỉ được báo
   `Giao thất bại`, **không** tự cộng lại tồn.
 
+- **`UC-07` (v1.1):** được xem & ghi nhận hao hụt/điều chỉnh cho lô thuộc đúng chi nhánh mình (`branch_id` lấy từ phiên; truyền `branch_id` chi nhánh khác hoặc lô chi nhánh khác → `AUTH-002`, ghi `audit_logs.AUTH_DENIED`).
+- **`UC-31` (v1.1):** chỉ xem số dư quỹ & dòng tiền của đúng chi nhánh mình; **không** được ghi nhận nộp tiền thu hộ (`POST /api/cod-remittances` → `AUTH-002`).
+- **`UC-29` (v1.1):** được lập phiếu chi vận hành trong đúng 1 chi nhánh mình; bị chặn duyệt/từ chối phiếu chi (`POST .../approve`, `POST .../reject` → `AUTH-002`).
+- **`UC-30` (v1.1):** bị chặn hoàn toàn (`AUTH-002`, ẩn menu).
 - **Bán tại quầy (`SCR-10`)** — `Vận hành chi nhánh` chỉ gọi được `POST /api/orders/counter-sales` khi tài khoản **kiêm thêm** `Sale & CSKH`; chỉ có `Vận hành` đơn lẻ → `AUTH-002` (vì bán tại quầy vừa tạo đơn vừa xuất kho vừa thu tiền).
 
 ### 3.4 Giao hàng (Shipper nội bộ)
@@ -214,11 +218,20 @@
   (`GET /api/deliveries`).
 - Được **báo giao thất bại** (`POST /api/orders/:id/fail-delivery`) nhưng **không** được cộng
   hoàn tủ — chuyển về Bếp/Admin xác nhận (`3.3`).
+- **`UC-31` (v1.1 — Sổ quỹ):** chỉ được xem danh sách `cod_remittances` của **chính mình**
+  (`shipper_user_id = req.user.id`) trong đúng chi nhánh làm việc và tạo phiếu nộp tiền thu hộ
+  cho chi nhánh mình. Gọi `GET /api/cashbook/summary`, `GET /api/cashbook/entries` hoặc xem/nộp
+  thu hộ cho chi nhánh/shipper khác → `AUTH-002` (không lộ số dư quỹ, chi phí chi nhánh hoặc
+  khoản thu hộ người khác).
+- **`UC-07`, `UC-29`, `UC-30` (v1.1):** bị chặn hoàn toàn (`AUTH-002`).
 
 ### 3.5 Kế toán
 
-- Phạm vi `GLOBAL`, **chỉ đọc**: mọi thao tác ghi/sửa/xóa (kể cả `Sửa số liệu báo cáo`, `UC-32` E5)
-  trả `AUTH-002` và số liệu không đổi.
+- Phạm vi `GLOBAL`, **chỉ đọc** trên các phân hệ v1.0 và `UC-32`: mọi thao tác ghi/sửa/xóa trên
+  đơn, tồn kho, sản phẩm, báo cáo lãi lỗ (`UC-32` E5) và ghi hao hụt (`UC-07`) trả `AUTH-002`
+  và số liệu không đổi. **Riêng v1.1:** `Kế toán` được **duyệt / từ chối** phiếu chi vận hành
+  (`UC-29`) và **ghi nhận / phân bổ** chi phí marketing (`UC-30`) theo đúng chức năng kế toán;
+  được xem/đối soát `UC-07`, `UC-31` (sổ quỹ, nộp thu hộ), `UC-29`, `UC-30` trên toàn hệ thống.
 - Được xem **đầy đủ giá vốn** (`products.unit_ref_cost_vnd`, `production_batches.ingredient_cost_vnd`,
   `production_batches.unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`) để đối soát.
 - `GET /api/orders/:id` (**chi tiết đơn**) — **đã chốt ngày 2026-12-14: `Được`**. Kế toán được xem
@@ -244,9 +257,9 @@
 |---|---|
 | Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
-| Không rò rỉ UC Bản sau (`UC-07`, `UC-12`, `UC-18`, `UC-19..26`, `UC-29..31`, `UC-33`, `UC-34` màn hình) | Không có hàng nào |
-| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 7 dòng menu (thêm `SCR-10` Bán tại quầy POS); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
-| Khớp bảng mã lỗi v1.2 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006` |
+| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..26`, `UC-33`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint |
+| Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 11 dòng menu (v1.0 7 dòng + v1.1 4 dòng `SCR-11`..`SCR-14`); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
+| Khớp bảng mã lỗi v1.3 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006`; lô hết/vượt tồn = `BIZ-014` (`409`); quỹ không đủ = `BIZ-015` (`409`); tổng phân bổ marketing lệch = `BIZ-016` (`422`) |
 
 ---
 
@@ -259,3 +272,4 @@
 | 2026-12-14 | Bổ sung **Thẻ tích điểm**: thêm 1 hàng endpoint `GET /api/customers` (30 → 31 hàng) chỉ cho `Admin` & `Sale & CSKH`; cập nhật Mục 3.6 lên 16 bảng | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-14 | Bổ sung **Bán tại quầy — POS gọn `SCR-10`**: thêm endpoint `POST /api/orders/counter-sales` (31 → **32 endpoint**), quy định tài khoản phải kiêm đồng thời `Sale & CSKH` + `Vận hành chi nhánh`, cho phép khách vãng lai `customer_id = NULL` (không tích điểm, không ảnh hưởng `Freeship đơn đầu`) |
 | 2026-12-15 | **Chuẩn hóa 4 đường dẫn theo [api.md](api.md) Mục 1.2 (5 nguyên tắc REST)** — giữ nguyên **100%** cột phân quyền, chỉ đổi hình dạng path: `GET /api/customers/lookup` → `GET /api/customers`; `POST /api/orders/counter-sale` → `POST /api/orders/counter-sales`; `POST /api/orders/:id/delivery-failed` → `POST /api/orders/:id/fail-delivery`; `GET /api/reports/pnl/export` → `GET /api/reports/pnl/exports` | |
+| 2026-12-21 | **Nâng lên v1.1 (Phạm vi v1.1):** bổ sung 4 UC (`UC-07`, `UC-31`, `UC-29`, `UC-30`) với **13 endpoint mới** (32 → **45 hàng quyền**); chốt `OQ-002` quyền nhập `UC-30` chỉ cho `Admin` & `Kế toán`; xác định quyền ghi duyệt phiếu chi (`UC-29`) & nhập marketing (`UC-30`) của `Kế toán` | [ADR 001](adr/001-chon-cong-nghe.md) |

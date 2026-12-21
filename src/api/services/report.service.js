@@ -10,6 +10,9 @@
  *  - Bản đầu: chi phí Bản sau (`UC-07`, `UC-29`, `UC-30`) & doanh thu gói tháng
  *    (`UC-19`) mặc định `0 đ`, kèm cảnh báo `E4`.
  *  - Mọi lần xuất báo cáo (CSV/PDF) đều ghi `audit_logs.REPORT_EXPORTED`.
+ *  - v1.1 (đóng TD-002): tổng hợp đủ Hao hụt (`UC-07`), Chi phí vận hành đã duyệt (`UC-29`),
+ *    Chi phí marketing phân bổ (`UC-30`) theo từng chi nhánh và Tổng hợp; cảnh báo `E4` chỉ
+ *    phát khi còn mẻ nấu thiếu chi phí hoặc chi nhánh đang hoạt động chưa ghi xăng/điện trong kỳ.
  */
 
 import { fileURLToPath } from "node:url";
@@ -24,10 +27,25 @@ export const PNL_READ_ROLES = Object.freeze([ROLES.ADMIN, ROLES.ACCOUNTANT]);
 export const MAX_REPORT_RANGE_DAYS = 366;
 export const EXPORT_FORMATS = Object.freeze(["csv", "pdf"]);
 
-const E4_DEFAULT_MESSAGE =
-  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (Hao hụt UC-07, Vận hành UC-29, Marketing UC-30 hiện mặc định 0 đ).";
+const E4_BOTH_MESSAGE =
+  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (còn mẻ nấu thiếu chi phí và chi nhánh đang hoạt động chưa ghi chi phí xăng/điện).";
 const E4_UNCOSTED_MESSAGE =
-  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (còn mẻ nấu thiếu chi phí và chi phí Bản sau hiện mặc định 0 đ).";
+  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (còn mẻ nấu thiếu chi phí).";
+const E4_MISSING_OPEX_MESSAGE =
+  "Có dữ liệu chi phí có thể chưa đủ trong kỳ (chi nhánh đang hoạt động chưa ghi chi phí xăng/điện trong kỳ).";
+
+function buildE4Warnings(uncostedCount, missingCoreOpexCount) {
+  if (uncostedCount > 0 && missingCoreOpexCount > 0) {
+    return [{ code: "E4", message: E4_BOTH_MESSAGE }];
+  }
+  if (uncostedCount > 0) {
+    return [{ code: "E4", message: E4_UNCOSTED_MESSAGE }];
+  }
+  if (missingCoreOpexCount > 0) {
+    return [{ code: "E4", message: E4_MISSING_OPEX_MESSAGE }];
+  }
+  return [];
+}
 
 const CSV_METRIC_ROWS = Object.freeze([
   ["Doanh thu thực thu", "actual_revenue_vnd"],
@@ -71,14 +89,14 @@ export function resolvePnlPeriod(query = {}, now = new Date()) {
   };
 }
 
-/** Dựng 1 khối chi nhánh đủ 7 cấu phần lãi lỗ (Bản sau mặc định 0 đ). */
+/** Dựng 1 khối chi nhánh đủ 7 cấu phần lãi lỗ (v1.1: đọc thật hao hụt, vận hành, marketing). */
 export function buildBranchPnlBlock(row = null) {
   const actualRevenueVnd = Number(row?.actual_revenue_vnd ?? 0);
   const subscriptionRevenueVnd = 0;
   const cogsVnd = Number(row?.cogs_vnd ?? 0);
-  const wastageCostVnd = 0;
-  const operatingCostVnd = 0;
-  const marketingCostVnd = 0;
+  const wastageCostVnd = Number(row?.wastage_cost_vnd ?? 0);
+  const operatingCostVnd = Number(row?.operating_cost_vnd ?? 0);
+  const marketingCostVnd = Number(row?.marketing_cost_vnd ?? 0);
   const netProfitVnd =
     actualRevenueVnd +
     subscriptionRevenueVnd -
@@ -98,6 +116,9 @@ export function buildBranchPnlBlock(row = null) {
     net_profit_vnd: netProfitVnd,
     payment_count: Number(row?.payment_count ?? 0),
     allocation_count: Number(row?.allocation_count ?? 0),
+    loss_count: Number(row?.loss_count ?? 0),
+    operating_expense_count: Number(row?.operating_expense_count ?? 0),
+    marketing_allocation_count: Number(row?.marketing_allocation_count ?? 0),
   };
 }
 
@@ -121,6 +142,9 @@ function buildTotalBlock(blocks) {
     net_profit_vnd: 0,
     payment_count: 0,
     allocation_count: 0,
+    loss_count: 0,
+    operating_expense_count: 0,
+    marketing_allocation_count: 0,
   };
   for (const block of blocks) {
     for (const key of Object.keys(total)) {
@@ -220,7 +244,14 @@ function drawPdfSummaryCards(doc, report) {
       .text(`Giá vốn (+tặng): ${formatVnd(block.cogs_vnd)}`, x + 10, y + 43, {
         width: cardWidth - 20,
       })
-      .text("CP Bản sau: 0 đ", x + 10, y + 58, { width: cardWidth - 20 });
+      .text(
+        `CP hao hụt/vận hành/MKT: ${formatVnd(
+          block.wastage_cost_vnd + block.operating_cost_vnd + block.marketing_cost_vnd,
+        )}`,
+        x + 10,
+        y + 58,
+        { width: cardWidth - 20 },
+      );
     doc
       .font("bold")
       .fontSize(10)
@@ -305,13 +336,15 @@ export function buildPnlPdf(report, actor = null, now = new Date()) {
     const warningText = (report.warnings ?? [])
       .map((item) => `${item.code}: ${item.message}`)
       .join(" | ");
-    doc
-      .font("bold")
-      .fontSize(9)
-      .fillColor("#b45309")
-      .text(`Cảnh báo: ${warningText || E4_DEFAULT_MESSAGE}`, 40, nextY, {
-        width: 515,
-      });
+    if (warningText) {
+      doc
+        .font("bold")
+        .fontSize(9)
+        .fillColor("#b45309")
+        .text(`Cảnh báo: ${warningText}`, 40, nextY, {
+          width: 515,
+        });
+    }
 
     const actorName = actor?.full_name || actor?.username || "Không xác định";
     doc
@@ -367,13 +400,23 @@ export function createReportService({
     const rows = await reportRepository.findBranchPnlRows({
       fromTs: period.fromTs,
       toTs: period.toTs,
+      fromYmd: period.from,
+      toYmd: period.to,
     });
-    const uncostedCount = reportRepository.countUncostedBatches
-      ? await reportRepository.countUncostedBatches({
-          fromYmd: period.from,
-          toYmd: period.to,
-        })
-      : 0;
+    const [uncostedCount, missingCoreOpexCount] = await Promise.all([
+      reportRepository.countUncostedBatches
+        ? reportRepository.countUncostedBatches({
+            fromYmd: period.from,
+            toYmd: period.to,
+          })
+        : 0,
+      reportRepository.countActiveBranchesMissingCoreOpex
+        ? reportRepository.countActiveBranchesMissingCoreOpex({
+            fromYmd: period.from,
+            toYmd: period.to,
+          })
+        : 0,
+    ]);
 
     const allBlocks = rows.map((row) => buildBranchPnlBlock(row));
     const sgBlock =
@@ -384,7 +427,12 @@ export function createReportService({
       zeroBranchBlock("BL", "Bảo Lộc");
     const total = buildTotalBlock(allBlocks);
     const hasTransactions = allBlocks.some(
-      (b) => b.payment_count > 0 || b.allocation_count > 0,
+      (b) =>
+        b.payment_count > 0 ||
+        b.allocation_count > 0 ||
+        b.loss_count > 0 ||
+        b.operating_expense_count > 0 ||
+        b.marketing_allocation_count > 0,
     );
 
     return {
@@ -392,12 +440,7 @@ export function createReportService({
       has_transactions: hasTransactions,
       branches: { SG: sgBlock, BL: blBlock },
       total,
-      warnings: [
-        {
-          code: "E4",
-          message: uncostedCount > 0 ? E4_UNCOSTED_MESSAGE : E4_DEFAULT_MESSAGE,
-        },
-      ],
+      warnings: buildE4Warnings(uncostedCount, missingCoreOpexCount),
     };
   }
 

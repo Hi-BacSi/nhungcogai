@@ -169,6 +169,7 @@ export function createOrderService({
   productRepository,
   auditLogRepository = null,
   deliveryRepository = null,
+  cashbookRepository = null,
 }) {
   /** Kiểm tra tổng hợp lỗi tồn khả dụng khi tạo/sửa đơn thường (chưa trừ kho thật). */
   async function checkStockOrDecideStatus({ branchId, calculatedItems, allowWaitNextBatch, client }) {
@@ -721,6 +722,25 @@ export function createOrderService({
           client,
         );
 
+        if (
+          cashbookRepository?.insertCashbookEntry &&
+          Number(payment.amount_paid_vnd) > 0
+        ) {
+          await cashbookRepository.insertCashbookEntry(
+            {
+              branchId: branch.id,
+              createdByUserId: authUser.id,
+              direction: "IN",
+              paymentChannel: payment.payment_method,
+              sourceType: "ORDER_PAYMENT",
+              sourceId: payment.id,
+              amountVnd: Number(payment.amount_paid_vnd),
+              note: `Thu tiền tại quầy ${order.order_code}`,
+            },
+            client,
+          );
+        }
+
         let newStampCount = 0;
         if (customer) {
           await orderRepository.insertLoyaltyLedger(
@@ -1189,6 +1209,28 @@ export function createOrderService({
           },
           client,
         );
+
+        if (isPaid && cashbookRepository?.insertCashbookEntry) {
+          const originalPayment = await orderRepository.findActivePaymentByOrderId?.(
+            order.id,
+            client,
+          );
+          if (originalPayment && Number(originalPayment.amount_paid_vnd) > 0) {
+            await cashbookRepository.insertCashbookEntry(
+              {
+                branchId: order.branch_id,
+                createdByUserId: authUser.id,
+                direction: "OUT",
+                paymentChannel: originalPayment.payment_method,
+                sourceType: "ORDER_PAYMENT_REVERSAL",
+                sourceId: originalPayment.id,
+                amountVnd: Number(originalPayment.amount_paid_vnd),
+                note: `Hoàn tiền hủy đơn ${order.order_code}: ${trimmedReason}`,
+              },
+              client,
+            );
+          }
+        }
 
         if (isPaid && auditLogRepository?.recordAuditLog) {
           await auditLogRepository.recordAuditLog(
