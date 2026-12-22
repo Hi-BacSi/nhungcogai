@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `main` = `052a863` (gồm `v1.3.0` `683163e` gắn tag `v1.3.0` + `PR #38` auto-migrate Staging `2bbf7c3`/`052a863`); Staging chạy `052a863` đủ 6 migration (`001`–`006`, 25 bảng, `npm test` 422/422 xanh); Production vẫn chạy `v1.1` (`f7ddd44`).
-- **Việc tiếp theo:** duyệt `git push` commit nhật ký đóng phiên Phiên 3 (kèm `docs/uat-v1.2-v1.3.md`), sau đó chạy full UAT `v1.2`/`v1.3` theo `docs/uat-v1.2-v1.3.md` (30 TC) và lên kế hoạch deploy `v1.3.0` lên Production (nhớ sao lưu DB → đồng bộ `003` → `migrate.js up` `004`–`006`).
+- **Đang dừng ở đâu:** `main` = `3fc1128` (`PR #39`); Staging và Production (`https://app.nhungcogai.com`) đã đồng bộ bản `v1.3.0` (`052a863`, đủ 6 migration `001`–`006`, 25 bảng, role `app` 4 quyền DML, `npm test` 422/422 xanh); Production giữ đường lùi `f7ddd44`.
+- **Việc tiếp theo:** duyệt commit & `git push` tài liệu đóng Phiên 4 (`docs/nhat-ky/2026-12-22.md`, `AGENTS.md`, tùy chọn ký duyệt `docs/uat-v1.2-v1.3.md`), kiểm tra nhanh giao diện Production sau đăng nhập, hoàn tất dữ liệu thật Production (`SG`/`BL`, sản phẩm, nhân sự, xoay PAT GHCR `B1`), hoặc lập kế hoạch xử lý 9 nợ kỹ thuật đang mở / bản tiếp theo.
 - **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); `git push` luôn phải chờ Chủ dự án xác nhận; SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git`/Playwright chạy ngoài sandbox; **không chạy `npm run build` khi `next dev` đang bật**; tránh ghi 40-char SHA trần trong nhật ký; còn 9 nợ `Mở` (`TD-001`, `TD-003`, `TD-017`, `TD-019`, `TD-026`, `TD-027`, `TD-028`, `TD-029`, `TD-030`).
