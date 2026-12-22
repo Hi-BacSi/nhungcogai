@@ -1,9 +1,9 @@
-# Hợp đồng API REST — Những Cô Gái (v1.3)
+# Hợp đồng API REST — Những Cô Gái (v1.4)
 
 > **Nguồn sự thật về "endpoint nào tồn tại, vào ra cái gì, ai được gọi"** cho **8 Use Case
 > BẢN ĐẦU (Must)** theo [pham-vi.md](usecase/pham-vi.md) — kèm log nền `UC-34` — **4 Use Case
-> Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **2 Use Case Phạm vi v1.2** (`UC-25`, `UC-26`)
-> và **2 Use Case Phạm vi v1.3** (`UC-35`, `UC-36`).
+> Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **2 Use Case Phạm vi v1.2** (`UC-25`, `UC-26`),
+> **2 Use Case Phạm vi v1.3** (`UC-35`, `UC-36`) và **1 Use Case Phạm vi v1.4** (`UC-37`).
 >
 > Tài liệu này **không** định nghĩa lại luật nghiệp vụ. Luật nằm ở
 > [usecase/use-case.md](usecase/use-case.md) + [usecase/nghiep-vu.md](usecase/nghiep-vu.md); quyền
@@ -12,10 +12,10 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 1.3 (Bản đầu + Phạm vi v1.1 + Phạm vi v1.2 + Phạm vi v1.3) |
+| **Phiên bản** | 1.4 (Bản đầu + Phạm vi v1.1 + Phạm vi v1.2 + Phạm vi v1.3 + Phạm vi v1.4) |
 | **Cập nhật lần cuối** | 2026-12-22 |
-| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + 4 UC v1.1 (`UC-07`, `UC-31`, `UC-29`, `UC-30`) + 2 UC v1.2 (`UC-25`, `UC-26`) + 2 UC v1.3 (`UC-35`, `UC-36`) + log nền `UC-34` |
-| **Số endpoint** | **58 dòng quyền ↔ 57 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1; thêm 6 endpoint Phạm vi v1.2; thêm 7 endpoint Phạm vi v1.3) |
+| **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + 4 UC v1.1 (`UC-07`, `UC-31`, `UC-29`, `UC-30`) + 2 UC v1.2 (`UC-25`, `UC-26`) + 2 UC v1.3 (`UC-35`, `UC-36`) + 1 UC v1.4 (`UC-37`) + log nền `UC-34` |
+| **Số endpoint** | **60 dòng quyền ↔ 59 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1; thêm 6 endpoint Phạm vi v1.2; thêm 7 endpoint Phạm vi v1.3; thêm 1 endpoint Phạm vi v1.4 — `POST /api/orders/historical`) |
 | **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---
@@ -237,7 +237,7 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 | `UC-09` | `PATCH` | `/api/orders/:id` | `{ customer_name?, delivery_address?, delivery_scheduled_at?, delivery_method?, allow_wait_next_batch?, force_loyalty_redeem?, note?, items? }` (sửa một phần) | `Order` sau sửa + **`items` + `totals` + `loyalty` chỉ trả khi request có truyền `items`** | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-004` `BIZ-007` `BIZ-012`, `422 VAL-003` `VAL-004` `BIZ-013` | `ADMIN` Được · `SALE_CSKH` CN (chỉ đơn chưa khóa) · còn lại `403` |
 | `UC-09` | `POST` | `/api/orders/:id/override-freeship` | `{ reason }` (**bắt buộc**) | `{ id, shipping_fee_customer_vnd: 0, total_payable_vnd, is_freeship_overridden: true }` + `audit_logs` `FREESHIP_OVERRIDDEN` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007`, `422 BIZ-010` | `ADMIN` Được · còn lại `403` |
 | `UC-09` | `POST` | `/api/orders/:id/cancel` — **khi `payment_status = UNPAID`** | `{ reason? }` | `{ id, status: "CANCELLED", payment_status, restocked_quantity, loyalty_reverted }` + hoàn kho FEFO nếu đã xuất tủ | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
-| `UC-09` | `POST` | `/api/orders/:id/cancel` — **khi `payment_status = PAID`** | `{ reason }` (**bắt buộc**) | `{ id, status: "CANCELLED", payment_status, restocked_quantity, loyalty_reverted: true }` + `audit_logs` `ORDER_PAID_CANCELLED` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007`, `422 BIZ-010` | **Chỉ** `ADMIN` · còn lại `403` |
+| `UC-09` | `POST` | `/api/orders/:id/cancel` — **khi `payment_status = PAID`** | `{ reason }` (**bắt buộc**) | `{ id, status: "CANCELLED", payment_status, restocked_quantity, loyalty_reverted: true }` + `audit_logs` `ORDER_PAID_CANCELLED` *(nếu `is_historical = true`: không hoàn kho FEFO, `restocked_quantity = 0`, không ghi bút toán đảo `cashbook_entries`, tự hoàn điểm `EARN_REVERT`/`REDEEM_REVERT` nếu có)* | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-007`, `422 BIZ-010` | **Chỉ** `ADMIN` · còn lại `403` |
 
 ### 2.6 `UC-14` — Soạn hàng, giao hàng, hoàn tủ
 
@@ -260,7 +260,7 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 
 | Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
 |---|---|---|---|---|---|---|---|
-| `UC-32` | `GET` | `/api/reports/pnl` | `?from, to` (mặc định: đầu tháng → hôm nay; tối đa 366 ngày) | `{ period: { from, to }, branches: { SG: {...}, BL: {...} }, total: {...}, warnings: [{ code: "E4", message }] }` — 6 cấu phần: doanh thu thực thu, giá vốn & nguyên liệu (gồm hộp tặng), chi phí Bản sau = `0`, lãi gộp | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403` |
+| `UC-32` | `GET` | `/api/reports/pnl` | `?from, to` (mặc định: đầu tháng → hôm nay; tối đa 366 ngày) | `{ period: { from, to }, branches: { SG: {...}, BL: {...} }, total: {...}, warnings: [{ code: "E4", message }] }` — 6 cấu phần: doanh thu thực thu (gồm đơn hàng lịch sử `UC-37` theo `order_payments.paid_at`), giá vốn & nguyên liệu (gồm hộp tặng và `orders.historical_cogs_vnd` của đơn lịch sử), chi phí vận hành/marketing, hao hụt, lãi gộp | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403` |
 | `UC-32` | `GET` | `/api/reports/pnl/exports` | `?from, to, format=csv\|pdf` (**`format` bắt buộc**) | **Tệp nhị phân** `text/csv` hoặc `application/pdf` + `Content-Disposition: attachment` + `audit_logs` `REPORT_EXPORTED` (ghi người xuất + thời điểm) | `200` | `400 VAL-001` (thiếu/sai `format`), `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005` | `ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403` |
 
 > **Vì sao `POST /api/orders/:id/cancel` có 2 dòng:** cùng một cặp `METHOD + PATH` nhưng **2 nhánh quyền** khác nhau (đơn chưa thu tiền → `SALE_CSKH` được; đơn đã thu tiền → chỉ `ADMIN` + bắt buộc `reason`). Đây là lý do **32 dòng quyền ↔ 31 cặp `METHOD + PATH`**.
@@ -328,6 +328,14 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 | `UC-36` | `GET` | `/api/customers/import-template` | *(không tham số)* | Tệp CSV UTF-8 BOM (`text/csv; charset=utf-8`) kèm tiêu đề cột chuẩn và 1 dòng ví dụ | `200` | `401 AUTH-001`, `403 AUTH-002` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
 | `UC-36` | `POST` | `/api/customers/imports` | `{ mode: "PREVIEW" \| "COMMIT", duplicate_strategy?: "SKIP" \| "FILL_EMPTY", rows: [...] }` (tối đa 500 dòng; cột `opening_loyalty_stamps` chỉ `ADMIN`) | `{ mode, summary: { total, valid, created, updated, skipped, failed }, results: [{ row_number, status, phone, issues? }] }` + `audit_logs` `CUSTOMER_IMPORTED` (khi `COMMIT`) | `200` (`PREVIEW`) / `201` (`COMMIT`) | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 BIZ-019` | `ADMIN` Được · `SALE_CSKH` CN · còn lại `403` |
 
+### 2.16 `UC-37` — Nhập tay đơn hàng lịch sử *(v1.4)*
+
+> **Lưu ý thứ tự route Express:** khai báo route tĩnh `POST /api/orders/historical` **trước** các route động `/api/orders/:id/*` để Express không hiểu `historical` là `:id`.
+
+| Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
+|---|---|---|---|---|---|---|---|
+| `UC-37` | `POST` | `/api/orders/historical` | `{ branch_id, paid_date (YYYY-MM-DD quá khứ), payment_method: "CASH" \| "BANK_TRANSFER", delivery_method?: "INTERNAL_BIKE" \| "SELF_PICKUP" (mặc định `SELF_PICKUP`), is_walk_in?: boolean (mặc định `false`, chỉ `SELF_PICKUP`), customer_phone?, customer_name?, delivery_address?, care_owner_user_id?, apply_loyalty? (mặc định `true` khi có SĐT), force_loyalty_redeem?, historical_cogs_vnd? (>= 0, bỏ trống = tự tính theo `unit_ref_cost_vnd`), create_care_reminder? (mặc định `false`), note?, items: [{ product_id, product_combo_id?, paid_quantity }] }` | `{ ...Order, is_historical: true, historical_cogs_vnd, branch_code, items, payment, totals: { total_quantity, bonus_quantity, subtotal_vnd, total_amount_vnd }, customer: { id, full_name, phone, created }, loyalty: { applied, stamp_count, redeemed } }` + `audit_logs` `HISTORICAL_ORDER_CREATED` — 1 giao dịch nguyên khối: tạo đơn `COMPLETED`/`PAID`, `order_items`, `order_status_histories`, `order_payments` (`paid_at` = `paid_date` theo giờ `UTC+7`), tự tạo khách nếu mới, ghi tích điểm có kiểm soát `OPENING_BALANCE`; **không** trừ FEFO/`batch_allocations`, **không** ghi `cashbook_entries`/`cod_remittances`, **không** tự tạo `care_reminders` quá hạn | `201` | `400 VAL-001` `VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-003` `BIZ-012` `BIZ-018` `BIZ-020`, `422 VAL-003` `VAL-004` `BIZ-013` | **Chỉ** `ADMIN` · còn lại `403` |
+
 ---
 
 ## 3. Tự soát đường dẫn theo 5 nguyên tắc REST
@@ -356,8 +364,8 @@ Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn
 
 ### 3.3 Kết luận tự soát
 
-- **58/58 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (32 dòng v1.0 + 13 dòng Phạm vi v1.1 + 6 dòng Phạm vi v1.2 + 7 dòng Phạm vi v1.3 — `UC-35`, `UC-36`). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
-- **57 cặp `METHOD + PATH` duy nhất** (đúng bằng số dòng quyền trừ 1 do `cancel` tách 2 nhánh).
+- **60/60 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (32 dòng v1.0 + 13 dòng Phạm vi v1.1 + 6 dòng Phạm vi v1.2 + 7 dòng Phạm vi v1.3 — `UC-35`, `UC-36` + 1 dòng Phạm vi v1.4 — `UC-37`). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
+- **59 cặp `METHOD + PATH` duy nhất** (đúng bằng số dòng quyền trừ 1 do `cancel` tách 2 nhánh).
 - **Quyền không đổi 1 ô nào**: mọi dòng giữ nguyên chức vụ + phạm vi chi nhánh như [phan-quyen.md](phan-quyen.md). Chỉ **hình dạng đường dẫn** được chuẩn hóa, không thêm/bớt quyền, không lộ Use Case Bản sau (`UC-03`, `UC-05`, `UC-07`, `UC-08`, `UC-10`…`UC-33` trừ `UC-32` đều **không** xuất hiện).
 
 ### 3.4 Trạng thái đồng bộ với các tài liệu khác (đã xử lý ngày 2026-12-15)

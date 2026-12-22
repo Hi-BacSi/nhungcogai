@@ -15,7 +15,8 @@
 > | **ĐỢT NÂNG CẤP v1.1 (Should)** | Chuyển từ Bản sau vào đợt v1.1 để hoàn thiện hạch toán hao hụt, sổ quỹ và chi phí vận hành/marketing | **4** |
 > | **ĐỢT NÂNG CẤP v1.2 (Should)** | Chuyển `UC-25` và `UC-26` vào đợt v1.2 để hoàn thiện chăm sóc khách hàng và nhắc mua lại | **2** |
 > | **ĐỢT NÂNG CẤP v1.3 (Should)** | Bổ sung `UC-35` và `UC-36` vào đợt v1.3 để hoàn thiện phân hệ Quản lý khách hàng (hồ sơ mở rộng, nhập danh sách sẵn có, ẩn danh Cách A) | **2** |
-> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.3, xếp theo thứ tự ưu tiên | **10** |
+> | **ĐỢT NÂNG CẤP v1.4 (Should)** | Bổ sung `UC-37` vào đợt v1.4 để nhập tay đơn hàng lịch sử Notion (~2 tuần gần đây) vào lưu vết tra cứu khách, báo cáo lãi lỗ `UC-32` đúng ngày quá khứ và thẻ tích điểm | **1** |
+> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.4, xếp theo thứ tự ưu tiên | **10** |
 > | **KHÔNG LÀM (Won't)** | Không làm trong phạm vi hiện tại, có điều kiện xem lại | **1** |
 >
 > Toàn bộ use case ở **BẢN SAU còn lại** và **KHÔNG LÀM** được theo dõi chi tiết, kèm thứ tự
@@ -130,6 +131,24 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 ---
 
+## 1E. Phạm vi v1.4 — Nhập tay đơn hàng lịch sử (`UC-37`)
+
+> **Chốt phạm vi:** 2026-12-22 — Chủ dự án phê duyệt **Mức 3 (mở rộng xuyên phân hệ)** cho luồng chuyển đổi ~2 tuần đơn cũ trên Notion vào hệ thống (Production đang trống); chốt **chỉ nhập tay (`1A`)**, giá vốn mặc định theo tham chiếu kèm sửa tay (`2B`), không đụng tồn kho FEFO và không ghi sổ quỹ `UC-31` (`3`), cho phép cộng điểm từ đơn lịch sử có kiểm soát chống trùng `OPENING_BALANCE` (`4B`), chỉ `Admin` (`5`).
+
+| Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.4 |
+|---|---|---|---|---|
+| 1 | `UC-37` | Nhập tay đơn hàng lịch sử | `SCR-17` (`/don-hang/lich-su/tao`) + nút lối vào trên `SCR-05`/`SCR-16` | Đưa đơn hàng ~2 tuần đã bán trên Notion vào lưu vết tra cứu cho từng khách, tính đúng doanh thu & giá vốn vào báo cáo `UC-32` theo ngày quá khứ và theo dõi thẻ tích điểm mà không làm lệch tồn kho FEFO hay sổ quỹ hiện tại. |
+
+- **Bảng phụ thuộc cụm v1.4:**
+
+| Mã | Phải xong trước (phụ thuộc cứng) | Ghi chú |
+|---|---|---|
+| `UC-37` | `UC-01`, `UC-02`, `UC-09`, `UC-16`, `UC-32`, `UC-35` (đã có) | Dùng `orders` bổ sung 2 cột `is_historical`, `historical_cogs_vnd` (Migration `007`), ghi `order_payments` theo ngày quá khứ để `UC-32` tự cộng doanh thu kỳ quá khứ và cộng `historical_cogs_vnd` vào CTE `cogs`; không tạo `batch_allocations`/`cashbook_entries`; tự tạo khách hoặc liên kết khách hiện có; chặn cộng điểm nếu khách đã có `OPENING_BALANCE`. |
+
+- **Ràng buộc cắt gọn v1.4:** chỉ nhập tay từng đơn (chưa làm nhập CSV/Excel từ Notion); chỉ `ADMIN` được nhập và hủy đơn lịch sử; không đụng tồn kho FEFO, không ghi `cashbook_entries`/`cod_remittances`, không tự sinh nhắc `care_reminders` quá hạn (mặc định `create_care_reminder = false`).
+
+---
+
 ## 2. Ngoài phạm vi BẢN ĐẦU — BẢN SAU còn lại (Should / Could)
 
 Toàn bộ 10 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
@@ -234,7 +253,7 @@ flowchart LR
 | 2 — Nghiệp vụ | Hiểu rõ bài toán | Phỏng vấn, use case, phạm vi | Use case và phạm vi 3 nhóm được duyệt |
 | 3 — Thiết kế | Có bản thiết kế để code | Kiến trúc, DB, UI cho 8 use case Bản đầu | Thiết kế được duyệt |
 | 4 — Triển khai Bản đầu | Có phần mềm chạy trọn vòng nghiệp vụ | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` | **Đạt (v1.0.0 — 2026-12-21):** test xanh, chạy ổn định trên Production `https://app.nhungcogai.com` |
-| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đang triển khai); **Bản sau còn lại:** 10 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
+| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đã phát hành Production); **Đợt v1.4:** `UC-37` (chuẩn bị triển khai); **Bản sau còn lại:** 10 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
 | 6 — Vận hành | Chạy ổn định | Deploy, giám sát, sao lưu | _..._ |
 
 ---

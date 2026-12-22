@@ -73,6 +73,7 @@ export interface CustomerOrderSummary {
   total_payable_vnd: number;
   branch_name?: string | null;
   total_quantity: number;
+  is_historical?: boolean;
 }
 
 export interface CustomerLoyaltyLedger {

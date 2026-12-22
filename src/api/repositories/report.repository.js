@@ -74,6 +74,24 @@ const BRANCH_PNL_QUERY = `
       )
     GROUP BY o.branch_id
   ),
+  hist_cogs AS (
+    SELECT
+      o.branch_id,
+      COALESCE(SUM(o.historical_cogs_vnd), 0)::bigint AS historical_cogs_vnd
+    FROM orders o
+    WHERE o.deleted_at IS NULL
+      AND o.status <> 'CANCELLED'
+      AND o.is_historical = true
+      AND EXISTS (
+        SELECT 1
+        FROM order_payments op
+        WHERE op.order_id = o.id
+          AND op.deleted_at IS NULL
+          AND op.paid_at >= $1::timestamptz
+          AND op.paid_at < $2::timestamptz
+      )
+    GROUP BY o.branch_id
+  ),
   losses AS (
     SELECT
       il.branch_id,
@@ -117,7 +135,7 @@ const BRANCH_PNL_QUERY = `
     b.status AS branch_status,
     COALESCE(rev.actual_revenue_vnd, 0)::bigint AS actual_revenue_vnd,
     COALESCE(rev.payment_count, 0)::int AS payment_count,
-    COALESCE(cogs.cogs_vnd, 0)::bigint AS cogs_vnd,
+    (COALESCE(cogs.cogs_vnd, 0) + COALESCE(hist_cogs.historical_cogs_vnd, 0))::bigint AS cogs_vnd,
     COALESCE(cogs.allocation_count, 0)::int AS allocation_count,
     COALESCE(losses.wastage_cost_vnd, 0)::bigint AS wastage_cost_vnd,
     COALESCE(losses.loss_count, 0)::int AS loss_count,
@@ -128,6 +146,7 @@ const BRANCH_PNL_QUERY = `
   FROM branches b
   LEFT JOIN rev ON rev.branch_id = b.id
   LEFT JOIN cogs ON cogs.branch_id = b.id
+  LEFT JOIN hist_cogs ON hist_cogs.branch_id = b.id
   LEFT JOIN losses ON losses.branch_id = b.id
   LEFT JOIN opex ON opex.branch_id = b.id
   LEFT JOIN mkt ON mkt.branch_id = b.id

@@ -106,6 +106,7 @@ export default function OrderDetailPage() {
                   />
                 )}
                 {hasLoyaltyBonus && <Badge label="Đổi thẻ: +2 hũ" tone="primary" />}
+                {data.is_historical && <Badge label="Đơn lịch sử" tone="neutral" />}
               </>
             )}
           </div>

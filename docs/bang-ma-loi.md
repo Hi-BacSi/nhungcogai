@@ -1,4 +1,4 @@
-# Bảng mã lỗi chuẩn — Những Cô Gái (v1.5)
+# Bảng mã lỗi chuẩn — Những Cô Gái (v1.6)
 
 > **Tài liệu nguồn duy nhất về lỗi:** mã lỗi, mã HTTP và câu tiếng Việt hiển thị cho người dùng đều phải tra ở tệp này. Không nơi nào khác được tự định nghĩa lại.
 
@@ -93,6 +93,7 @@
 | `BIZ-017` | `409` | Nhắc việc đã đóng hoặc khách đang tạm dừng nhắc, không thể cập nhật kết quả hay tạo nhắc mới (`UC-26` E4/E5) | Nhắc việc đã đóng hoặc khách đang tạm dừng nhắc, không thể cập nhật kết quả hay tạo nhắc mới. |
 | `BIZ-018` | `409` | Số điện thoại khách hàng đã tồn tại hoặc hồ sơ khách đã bị ẩn danh, không thể chỉnh sửa (`UC-35`, `UC-36`) | Số điện thoại này đã thuộc về một hồ sơ khách hàng khác hoặc hồ sơ khách đã được ẩn danh nên không thể chỉnh sửa. |
 | `BIZ-019` | `422` | Dữ liệu hoặc tệp nhập danh sách khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu (`UC-36`) | Dữ liệu nhập khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu. Vui lòng kiểm tra lại tệp và thử lại. |
+| `BIZ-020` | `409` | Khách hàng đã có bút toán `OPENING_BALANCE` nhưng vẫn bật `apply_loyalty = true` khi nhập đơn hàng lịch sử (`UC-37` E3) | Khách hàng này đã được chốt số dư thẻ tích điểm ban đầu nên không thể tự cộng điểm từ đơn lịch sử. Vui lòng tắt tùy chọn cộng điểm tích lũy. |
 
 > **Quy ước bổ sung mã mới ở Giai đoạn 5:** đặt mã theo nhóm `<NHÓM>-<SỐ>` (`AUTH` · `VAL` · `BIZ` · `APP` · `DB`) và tăng số tiếp theo trong nhóm; ghi rõ mã HTTP (`400` khi thiếu/sai dữ liệu, `404` khi không tìm thấy bản ghi, `409` khi xung đột trạng thái/nghiệp vụ, `422` khi dữ liệu đúng kiểu nhưng vi phạm quy tắc); câu tiếng Việt phải ngắn, nói được người dùng cần làm gì tiếp.
 
@@ -111,3 +112,4 @@
 | 2026-12-21 | Nâng lên v1.3 cho Phạm vi v1.1: bổ sung **`BIZ-014`** (`409` lô hết/vượt tồn `UC-07`), **`BIZ-015`** (`409` quỹ không đủ/phiếu chi đã xử lý `UC-29`), **`BIZ-016`** (`422` tổng phân bổ marketing lệch `UC-30`) — tổng **33 mã** |
 | 2026-12-21 | Nâng lên v1.4 cho Phạm vi v1.2 (`UC-26`): bổ sung **`BIZ-017`** (`409` nhắc việc đã đóng/khách tạm dừng nhắc `E4`/`E5`) — tổng **34 mã** |
 | 2026-12-22 | Nâng lên v1.5 cho Phạm vi v1.3 (`UC-35`, `UC-36`): bổ sung **`BIZ-018`** (`409` trùng SĐT hoặc hồ sơ đã ẩn danh) và **`BIZ-019`** (`422` dữ liệu/tệp nhập khách không hợp lệ, vượt 500 dòng hoặc không có dòng hợp lệ) — tổng **36 mã** |
+| 2026-12-22 | Nâng lên v1.6 cho Phạm vi v1.4 (`UC-37`): bổ sung **`BIZ-020`** (`409` khách đã có `OPENING_BALANCE` khi bật `apply_loyalty` trên đơn lịch sử) — tổng **37 mã** |

@@ -163,6 +163,12 @@
 | `UC-36` | Tải file CSV mẫu nhập khách hàng (`GET /api/customers/import-template`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-36` | Xem trước & lưu nạp danh sách khách sẵn có (`POST /api/customers/imports`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 
+### 2.15 `UC-37` — Nhập tay đơn hàng lịch sử *(v1.4)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-37` | Nhập tay đơn hàng lịch sử (`POST /api/orders/historical` — `SCR-17`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
 ---
 
 ## 3. Chi tiết kiểm phạm vi dữ liệu (row-level) & lọc trường nhạy cảm (field-level)
@@ -176,6 +182,7 @@
   đọc/ghi đều `Được`, gộp cả hai chi nhánh hoặc lọc tách theo `branch_id` (`SCR-04`, `SCR-09`).
 - Duy nhất được **hủy đơn đã thu tiền** (`UC-09` E9) và **duyệt ghi đè freeship** (`UC-09` E10) —
   cả hai bắt buộc nhập lý do (`BIZ-010` khi thiếu) và ghi `audit_logs`.
+- Duy nhất được **nhập tay đơn hàng lịch sử** (`UC-37`, `POST /api/orders/historical`) và **hủy đơn hàng lịch sử** (`POST /api/orders/:id/cancel` kèm lý do bắt buộc `BIZ-010`, không hoàn kho FEFO, không ghi bút toán đảo sổ quỹ), ghi `audit_logs.HISTORICAL_ORDER_CREATED` / `ORDER_PAID_CANCELLED`.
 - Trên `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`: luôn lọc `user_sessions.user_id = req.user.id`.
 
 ### 3.2 Sale & CSKH
@@ -311,3 +318,4 @@
 | 2026-12-21 | **Nâng lên v1.2 (`UC-25`):** bổ sung 2 hàng quyền (`GET /api/care-reminders`, `GET /api/care-reminders/:id` — 45 → **47 hàng quyền**) và quy tắc lọc theo người phụ trách chính cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-21 | **Bổ sung `UC-26` (v1.2):** thêm 4 hàng quyền (`POST /api/care-reminders/:id/outcomes`, `GET /api/customers/:id/care-history`, `POST /api/customers/:id/care-notes`, `POST /api/customers/:id/resume-care` — 47 → **51 hàng quyền**) và quy tắc kiểm tra đồng thời `care_owner_user_id` + phạm vi chi nhánh cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36` — Quản lý khách hàng):** thêm 7 hàng quyền (`GET /api/customers/directory`, `POST /api/customers`, `GET /api/customers/:id`, `PATCH /api/customers/:id`, `POST /api/customers/:id/anonymize`, `GET /api/customers/import-template`, `POST /api/customers/imports` — 51 → **58 hàng quyền**); chốt `Sale & CSKH` xem theo chi nhánh & chỉ sửa khách mình phụ trách, chỉ `ADMIN` đổi người phụ trách / khởi tạo tích điểm / ẩn danh Cách A | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** thêm 1 hàng quyền (`POST /api/orders/historical` — 58 → **59 hàng quyền**); chỉ `ADMIN` được nhập và hủy đơn hàng lịch sử, 4 vai trò còn lại trả `403 AUTH-002` + `AUDIT_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |

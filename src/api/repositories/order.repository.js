@@ -164,7 +164,8 @@ export function createOrderRepository(deps = {}) {
                 o.customer_id, o.customer_name_snapshot, o.customer_phone_snapshot,
                 o.delivery_address_snapshot, o.delivery_method, o.status, o.payment_status,
                 o.delivery_scheduled_at, o.subtotal_vnd, o.shipping_fee_customer_vnd,
-                o.total_payable_vnd, o.is_first_order_freeship, o.note,
+                o.total_payable_vnd, o.is_first_order_freeship, o.is_historical,
+                o.historical_cogs_vnd, o.note,
                 o.assigned_picker_user_id, o.assigned_shipper_user_id,
                 picker.full_name AS picker_name,
                 item_agg.items_summary,
@@ -227,6 +228,7 @@ export function createOrderRepository(deps = {}) {
                 o.customer_name_snapshot, o.customer_phone_snapshot, o.delivery_address_snapshot,
                 o.delivery_scheduled_at, o.delivery_method, o.status, o.payment_status,
                 o.is_first_order_freeship, o.is_freeship_overridden, o.freeship_override_reason,
+                o.is_historical, o.historical_cogs_vnd,
                 o.shipping_fee_customer_vnd, o.shipping_fee_shop_vnd, o.subtotal_vnd,
                 o.total_payable_vnd, o.note, o.cancel_reason, o.created_at, o.updated_at,
                 b.code AS branch_code, picker.full_name AS picker_name,
@@ -460,9 +462,9 @@ export function createOrderRepository(deps = {}) {
            delivery_scheduled_at, delivery_method, status, payment_status,
            is_first_order_freeship, is_freeship_overridden, freeship_override_reason,
            shipping_fee_customer_vnd, shipping_fee_shop_vnd, subtotal_vnd, total_payable_vnd,
-           note, cancel_reason
+           note, cancel_reason, is_historical, historical_cogs_vnd
          ) VALUES (
-           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22
+           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24
          )
          RETURNING *`,
         [
@@ -488,6 +490,8 @@ export function createOrderRepository(deps = {}) {
           payload.totalPayableVnd,
           payload.note ?? null,
           payload.cancelReason ?? null,
+          payload.isHistorical ?? false,
+          payload.historicalCogsVnd ?? null,
         ],
       );
       return rows[0];
@@ -641,17 +645,32 @@ export function createOrderRepository(deps = {}) {
 
     /** Ghi chứng từ thu tiền (mỗi đơn tối đa 1 dòng theo `uq_order_payments_order_id_active`). */
     async insertOrderPayment(
-      { orderId, collectedByUserId, paymentMethod, amountPaidVnd, note = null },
+      { orderId, collectedByUserId, paymentMethod, amountPaidVnd, paidAt = null, note = null },
       client,
     ) {
       const runner = client ?? requirePool();
       const { rows } = await runner.query(
-        `INSERT INTO order_payments (order_id, collected_by_user_id, payment_method, amount_paid_vnd, note)
-         VALUES ($1,$2,$3,$4,$5)
+        `INSERT INTO order_payments (order_id, collected_by_user_id, payment_method, amount_paid_vnd, paid_at, note)
+         VALUES ($1,$2,$3,$4,COALESCE($5::timestamptz, NOW()),$6)
          RETURNING *`,
-        [orderId, collectedByUserId, paymentMethod, amountPaidVnd, note],
+        [orderId, collectedByUserId, paymentMethod, amountPaidVnd, paidAt, note],
       );
       return rows[0];
+    },
+
+    /** Kiểm tra khách đã có bút toán số dư tích điểm đầu kỳ OPENING_BALANCE chưa. */
+    async hasOpeningBalanceLedger(customerId, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT 1
+         FROM customer_loyalty_ledgers
+         WHERE deleted_at IS NULL
+           AND customer_id = $1
+           AND event_type = 'OPENING_BALANCE'
+         LIMIT 1`,
+        [customerId],
+      );
+      return rows.length > 0;
     },
 
     /** Ghi sổ cái tích điểm (EARN / REDEEM / EARN_REVERT / REDEEM_REVERT). */

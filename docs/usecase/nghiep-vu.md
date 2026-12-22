@@ -403,3 +403,18 @@ tháng gần nhất.
    - **Thẻ tích điểm (`UC-09`/`UC-16`):** khách nhập sẵn mặc định `0/5`; riêng `ADMIN` được khởi tạo `0..4` lần tích kèm lý do bắt buộc → ghi sổ cái `customer_loyalty_ledgers` với bút toán `OPENING_BALANCE` đồng bộ `customers.loyalty_stamp_count` trong cùng transaction.
    - **Chăm sóc khách (`UC-25`/`UC-26`):** khách nhập sẵn chưa tự tạo nhắc mua lại (chờ đơn hoàn tất đầu tiên), nhưng khi tạo hồ sơ có thể tùy chọn đặt **ngày hẹn gọi đầu tiên** để đẩy thẳng vào danh sách `SCR-15` (`care_reminders` với `source_order_id = NULL`).
    - **Ẩn danh Cách A (`UC-36`):** chỉ `ADMIN`, bắt buộc nhập lý do + ghi `audit_logs.CUSTOMER_ANONYMIZED`; xóa/ẩn danh tên, SĐT, địa chỉ, ghi chú, nhãn thành `"Khách đã ẩn danh"` (`phone = NULL`, `is_anonymized = true`), đóng mọi nhắc `PENDING`, giữ nguyên đơn hàng & số tiền để không lệch báo cáo `UC-32`.
+
+---
+
+## Bổ sung nghiệp vụ Nhập tay đơn hàng lịch sử (v1.4 — 2026-12-22)
+
+> Chốt từ yêu cầu bổ sung luồng chuyển đổi ~2 tuần đơn hàng cũ đã bán trên Notion vào hệ thống (Production đang trống), phân loại **Mức 3 (mở rộng xuyên phân hệ)** trên nền `v1.3` (`UC-35`, `UC-36`).
+
+1. **Phạm vi & hình thức (`1A`):** chỉ nhập tay từng đơn trên màn hình `SCR-17` (`/don-hang/lich-su/tao`, lối vào từ `SCR-05`/`SCR-16`); **chưa làm** nhập hàng loạt CSV từ Notion. Chỉ `Chủ shop (Admin)` được nhập và hủy đơn lịch sử (`Sale & CSKH`, `Vận hành`, `Giao hàng`, `Kế toán` bị chặn `403 AUTH-002` + `audit_logs.AUTH_DENIED`).
+2. **Tách bạch tồn kho FEFO & sổ quỹ (`3`):** đơn hàng lịch sử **tuyệt đối không** kiểm tra tồn khả dụng, **không** trừ `production_batches`, **không** tạo `batch_allocations`, **không** ghi `cashbook_entries`/`cod_remittances`; khi hủy đơn cũng **không** hoàn kho FEFO và **không** ghi bút toán đảo quỹ `ORDER_PAYMENT_REVERSAL`.
+3. **Doanh thu & giá vốn `UC-32` (`2B`):** đơn nhập lưu trạng thái `COMPLETED`/`PAID` với `orders.is_historical = true`; `order_payments.paid_at` ghi đúng ngày bán quá khứ (giờ Việt Nam `UTC+7`) để doanh thu cộng đúng kỳ quá khứ. Giá vốn lưu tại `orders.historical_cogs_vnd`: mặc định tự tính theo giá vốn tham chiếu (`SUM(total_quantity * unit_ref_cost_vnd)` gồm cả hộp tặng combo & hộp tặng tích điểm), cho phép `Admin` sửa tay (`>= 0`) và `UC-32` cộng trực tiếp vào CTE `cogs` mà không cần lô thật.
+4. **Thẻ tích điểm (`4B`), Khách hàng & Chăm sóc (`6`):**
+   - Nếu SĐT chưa có trong `customers`, hệ thống tự tạo nhanh hồ sơ khách mới (`primary_branch_id = branch_id`, `care_owner_user_id = input.care_owner_user_id ?? req.user.id`, `has_prior_delivery_history = (delivery_method === 'INTERNAL_BIKE')`); nếu SĐT đã có thì liên kết khách hiện có.
+   - Hỗ trợ cờ `apply_loyalty` (mặc định `true` khi có SĐT): áp dụng đúng chu kỳ đơn thứ 5 (`EARN +1` hoặc cặp `EARN +1` + `REDEEM -5` tặng 2 hũ khi khách `4/5` và đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền); **chặn `409 BIZ-020`** nếu khách đã có bút toán `OPENING_BALANCE` để chống cộng trùng điểm.
+   - Mặc định **không** tự tạo nhắc chăm sóc `care_reminders`; nếu bật `create_care_reminder = true`, chỉ tạo khi khách đủ điều kiện `UC-25` và `due_date >= hôm nay (UTC+7)` (không sinh nhắc quá hạn cho đơn cũ).
+5. **Xử lý nhập nhầm (`7`):** chỉ `Admin` hủy đơn lịch sử qua `POST /api/orders/:id/cancel` kèm lý do bắt buộc (`422 BIZ-010`), ghi `audit_logs.ORDER_PAID_CANCELLED`, tự hoàn điểm (`EARN_REVERT`/`REDEEM_REVERT`) nếu đơn từng ghi sổ tích điểm, loại khỏi `UC-32` và chỉ số khách.

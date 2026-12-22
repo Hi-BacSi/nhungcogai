@@ -51,6 +51,12 @@ export function OrderInfoSection({ data }: OrderInfoSectionProps) {
               <span className="font-medium">{data.shipper_name}</span>
             </p>
           )}
+          {data.is_historical && (
+            <p>
+              <span style={{ color: "var(--color-text-muted)" }}>Giá vốn lịch sử: </span>
+              <MoneyText amountVnd={data.historical_cogs_vnd ?? 0} />
+            </p>
+          )}
           {data.note && (
             <p>
               <span style={{ color: "var(--color-text-muted)" }}>Ghi chú: </span>

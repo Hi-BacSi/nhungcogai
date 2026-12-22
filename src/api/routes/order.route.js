@@ -52,6 +52,8 @@ const ALLOWED_LIST_FIELDS = new Set([
   "shipping_fee_customer_vnd",
   "total_payable_vnd",
   "is_first_order_freeship",
+  "is_historical",
+  "historical_cogs_vnd",
   "note",
   "assigned_picker_user_id",
   "assigned_shipper_user_id",
@@ -183,9 +185,29 @@ const overrideFreeshipBodySchema = z
   })
   .strict();
 
+const createHistoricalOrderBodySchema = z
+  .object({
+    branch_id: z.coerce.number().int().positive(),
+    paid_date: z.string().trim().min(1),
+    payment_method: z.enum(["CASH", "BANK_TRANSFER"]),
+    delivery_method: z.enum(["INTERNAL_BIKE", "SELF_PICKUP"]).optional().default("SELF_PICKUP"),
+    is_walk_in: z.boolean().optional().default(false),
+    customer_phone: z.string().trim().nullable().optional(),
+    customer_name: z.string().trim().max(120).nullable().optional(),
+    delivery_address: z.string().trim().max(300).nullable().optional(),
+    care_owner_user_id: z.coerce.number().int().positive().nullable().optional(),
+    apply_loyalty: z.boolean().optional(),
+    force_loyalty_redeem: z.boolean().optional().default(false),
+    historical_cogs_vnd: z.number().int().min(0).nullable().optional(),
+    create_care_reminder: z.boolean().optional().default(false),
+    note: z.string().trim().max(500).nullable().optional(),
+    items: z.array(orderItemInputSchema).min(1),
+  })
+  .strict();
+
 const cancelOrderBodySchema = z
   .object({
-    reason: z.string().nullable().optional(),
+    reason: z.string().max(500).nullable().optional(),
   })
   .strict();
 
@@ -249,6 +271,25 @@ export function createOrderRouter({ orderService, authn, authz }) {
         const created = await orderService.createCounterSale({
           authUser: req.user,
           payload: req.body,
+        });
+        res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Nhập tay đơn hàng lịch sử (UC-37, SCR-17) — chỉ ADMIN; BẮT BUỘC đặt trước các route `/:id`.
+  router.post(
+    "/historical",
+    authn,
+    authz.requireRoles([ROLES.ADMIN], { entityType: "orders" }),
+    validateBody(createHistoricalOrderBodySchema),
+    async (req, res, next) => {
+      try {
+        const created = await orderService.createHistoricalOrder({
+          authUser: req.user,
+          input: req.body,
         });
         res.status(201).json(created);
       } catch (err) {
