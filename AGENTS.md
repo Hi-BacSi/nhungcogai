@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** nhánh `feat/v1.3-quan-ly-khach-hang` = `955b27d` đã đóng `UC-36` (3 endpoint + OpenAPI 49 path, `SCR-16` Nhập CSV/TSV Preview→Commit & Ẩn danh Cách A NĐ 13/2023, sửa 3 điểm review `#1`/`#2`/`#3`, ghi nợ `TD-030`; `npm test` 422/422, E2E 2/2, build 18/18 xanh; **chưa push**); nền `UC-35` `21b8eaa`, `main` = `d36ff9f`, Production chạy `v1.1` (`f7ddd44`).
-- **Việc tiếp theo:** chờ Chủ dự án duyệt commit nhật ký đóng phiên rồi `git push` nhánh `feat/v1.3-quan-ly-khach-hang`, mở PR `v1.3` vào `main` và gắn tag `v1.3.0` (kèm deploy khi có xác nhận).
+- **Đang dừng ở đâu:** `main` = `052a863` (gồm `v1.3.0` `683163e` gắn tag `v1.3.0` + `PR #38` auto-migrate Staging `2bbf7c3`/`052a863`); Staging chạy `052a863` đủ 6 migration (`001`–`006`, 25 bảng, `npm test` 422/422 xanh); Production vẫn chạy `v1.1` (`f7ddd44`).
+- **Việc tiếp theo:** duyệt `git push` commit nhật ký đóng phiên Phiên 3 (kèm `docs/uat-v1.2-v1.3.md`), sau đó chạy full UAT `v1.2`/`v1.3` theo `docs/uat-v1.2-v1.3.md` (30 TC) và lên kế hoạch deploy `v1.3.0` lên Production (nhớ sao lưu DB → đồng bộ `003` → `migrate.js up` `004`–`006`).
 - **Lưu ý nóng:** Không `git add .` (giữ untracked `docs/ket-qua-*`, `docs/ke-hoach-*`, `docs/review-*`, `docs/vps-*`); `git push` luôn phải chờ Chủ dự án xác nhận; SSH VPS dùng `ssh vps-hibacsi`; `npm test`/Docker/ghi `.git`/Playwright chạy ngoài sandbox; **không chạy `npm run build` khi `next dev` đang bật**; tránh ghi 40-char SHA trần trong nhật ký; còn 9 nợ `Mở` (`TD-001`, `TD-003`, `TD-017`, `TD-019`, `TD-026`, `TD-027`, `TD-028`, `TD-029`, `TD-030`).
