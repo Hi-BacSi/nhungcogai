@@ -29,6 +29,12 @@ import {
   resolveAllowedBranchIds,
 } from "../lib/scope.js";
 import { planFefoAllocations } from "./delivery.service.js";
+import {
+  buildHistoricalOrderResponse,
+  resolveHistoricalCogsVnd,
+  sumLoyaltyEligiblePaidQuantity,
+  validateHistoricalOrderInput,
+} from "./historical-order.helper.js";
 
 const ORDER_VIEW_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.SALE_CSKH, ROLES.BRANCH_OPS];
 const ORDER_WRITE_ROLES = [ROLES.ADMIN, ROLES.SALE_CSKH];
@@ -178,6 +184,323 @@ export function createOrderService({
   cashbookRepository = null,
   careReminderService = null,
 }) {
+  /** Tìm hoặc tạo khách hàng cho đơn lịch sử (UC-37) — chạy tuần tự trên `client` của transaction. */
+  async function resolveHistoricalCustomer({
+    input,
+    isWalkIn,
+    normalizedPhone,
+    deliveryMethod,
+    branch,
+    authUser,
+    client,
+  }) {
+    if (isWalkIn) {
+      return {
+        customer: null,
+        customerCreated: false,
+        customerNameSnapshot: "Khách vãng lai",
+      };
+    }
+    const trimmedName = input.customer_name ? String(input.customer_name).trim() : "";
+    const trimmedAddress = input.delivery_address ? String(input.delivery_address).trim() : null;
+    const existing = await customerRepository.findByPhone(normalizedPhone, client);
+    if (existing) {
+      const locked = await customerRepository.findByIdForUpdate(existing.id, client);
+      if (locked?.is_anonymized) {
+        throw new AppError("BIZ-018");
+      }
+      const resolved = locked ?? existing;
+      return {
+        customer: resolved,
+        customerCreated: false,
+        customerNameSnapshot: resolved.full_name,
+      };
+    }
+    if (!trimmedName) {
+      throw new AppError("VAL-001", [{ field: "customer_name", issue: "REQUIRED" }]);
+    }
+    if (
+      input.care_owner_user_id != null &&
+      typeof customerRepository.findActiveUserById === "function"
+    ) {
+      const owner = await customerRepository.findActiveUserById(input.care_owner_user_id, client);
+      if (!owner) {
+        throw new AppError("VAL-001", [{ field: "care_owner_user_id", issue: "USER_NOT_FOUND" }]);
+      }
+    }
+    let created;
+    try {
+      created = await customerRepository.createCustomer(
+        {
+          phone: normalizedPhone,
+          fullName: trimmedName,
+          defaultAddress: trimmedAddress,
+          careOwnerUserId: input.care_owner_user_id ?? authUser.id,
+          primaryBranchId: branch.id,
+          hasPriorDeliveryHistory: deliveryMethod === DELIVERY_METHODS.INTERNAL_BIKE,
+        },
+        client,
+      );
+    } catch (err) {
+      if (err?.code === "23505") {
+        throw new AppError("BIZ-018");
+      }
+      throw err;
+    }
+    return {
+      customer: created,
+      customerCreated: true,
+      customerNameSnapshot: created.full_name,
+    };
+  }
+
+  /** Tính trước giá vốn, tích điểm và tổng tiền cho đơn lịch sử (UC-37). */
+  function computeHistoricalTotals({ input, productsById, combosById, customer, applyLoyalty }) {
+    const forceLoyaltyRedeem = applyLoyalty ? Boolean(input.force_loyalty_redeem) : false;
+    assertLoyaltyMinimumCupsIfForced({
+      items: input.items,
+      productsById,
+      combosById,
+      forceLoyaltyRedeem,
+    });
+
+    const calculated = calculateOrderItemsAndTotals({
+      items: input.items,
+      productsById,
+      combosById,
+      deliveryMethod: DELIVERY_METHODS.SELF_PICKUP,
+      isFirstOrderFreeship: false,
+      customerLoyaltyStampCount: applyLoyalty ? (customer?.loyalty_stamp_count ?? 0) : 0,
+      hasOpenLoyaltyOrder: false,
+      forceLoyaltyRedeem,
+    });
+
+    const eligiblePaidQty = sumLoyaltyEligiblePaidQuantity(calculated.items, productsById);
+    const shouldEarnLoyalty =
+      applyLoyalty && Boolean(customer) && eligiblePaidQty >= LOYALTY_MIN_PAID_CUPS;
+    const historicalCogsVnd = resolveHistoricalCogsVnd(input.historical_cogs_vnd, calculated.items);
+    return { calculated, shouldEarnLoyalty, historicalCogsVnd };
+  }
+
+  /** Ghi sổ tích điểm cho đơn lịch sử (EARN +1 và REDEEM -5 nếu đổi thưởng) và trả số tem mới. */
+  async function applyHistoricalLoyalty({
+    order,
+    branchId,
+    customer,
+    calculated,
+    shouldEarnLoyalty,
+    authUser,
+    client,
+  }) {
+    if (!shouldEarnLoyalty || !customer) {
+      return customer?.loyalty_stamp_count ?? 0;
+    }
+    await orderRepository.insertLoyaltyLedger(
+      {
+        customerId: customer.id,
+        orderId: order.id,
+        branchId,
+        createdByUserId: authUser.id,
+        eventType: "EARN",
+        deltaStamps: 1,
+        note: `Tích tem đơn lịch sử ${order.order_code}`,
+      },
+      client,
+    );
+    if (calculated.loyalty.redeemed) {
+      await orderRepository.insertLoyaltyLedger(
+        {
+          customerId: customer.id,
+          orderId: order.id,
+          branchId,
+          createdByUserId: authUser.id,
+          eventType: "REDEEM",
+          deltaStamps: -5,
+          note: `Đổi 2 hũ tặng đơn lịch sử ${order.order_code}`,
+        },
+        client,
+      );
+    }
+    const nextStampCount = nextStampCountAfterPayment({
+      currentStampCount: customer.loyalty_stamp_count,
+      redeemed: calculated.loyalty.redeemed,
+    });
+    await customerRepository.updateLoyaltyStampCount(customer.id, nextStampCount, client);
+    return nextStampCount;
+  }
+
+  /** Chuẩn bị dữ liệu đơn lịch sử trong transaction (chi nhánh → sản phẩm → khách → tích điểm). */
+  async function prepareHistoricalDraft({ authUser, input, validated, client }) {
+    const branch = await orderRepository.findBranchById(input.branch_id, client);
+    if (!branch) throw new AppError("APP-002");
+    if (branch.status !== "ACTIVE") throw new AppError("BIZ-003");
+
+    const { productsById, combosById } = await loadAndVerifyProductsAndCombos({
+      items: input.items,
+      productRepository,
+      client,
+    });
+
+    const customerCtx = await resolveHistoricalCustomer({
+      input,
+      isWalkIn: validated.isWalkIn,
+      normalizedPhone: validated.normalizedPhone,
+      deliveryMethod: validated.deliveryMethod,
+      branch,
+      authUser,
+      client,
+    });
+    const applyLoyalty = validated.applyLoyaltyRequested && Boolean(customerCtx.customer);
+    if (applyLoyalty && customerCtx.customer) {
+      const hasOpening =
+        typeof orderRepository.hasOpeningBalanceLedger === "function"
+          ? await orderRepository.hasOpeningBalanceLedger(customerCtx.customer.id, client)
+          : false;
+      if (hasOpening) throw new AppError("BIZ-020");
+    }
+
+    const computed = computeHistoricalTotals({
+      input,
+      productsById,
+      combosById,
+      customer: customerCtx.customer,
+      applyLoyalty,
+    });
+    const orderCode = await orderRepository.generateOrderCode(branch.code, new Date(), client);
+    return { branch, customerCtx, ...computed, orderCode };
+  }
+
+  /** Chèn đơn, dòng hàng, lịch sử trạng thái, thanh toán và tích điểm cho đơn lịch sử. */
+  async function insertHistoricalOrderRecords({ authUser, input, validated, draft, client }) {
+    const { branch, customerCtx, calculated, historicalCogsVnd, orderCode } = draft;
+    const { customer, customerNameSnapshot } = customerCtx;
+    const trimmedNote = input.note ? String(input.note).trim() : null;
+    const trimmedAddress = input.delivery_address ? String(input.delivery_address).trim() : null;
+    const order = await orderRepository.insertOrder(
+      {
+        orderCode,
+        branchId: branch.id,
+        customerId: customer?.id ?? null,
+        createdByUserId: authUser.id,
+        customerNameSnapshot,
+        customerPhoneSnapshot: validated.isWalkIn ? null : validated.normalizedPhone,
+        deliveryAddressSnapshot: trimmedAddress || null,
+        deliveryScheduledAt: validated.paidAtIso,
+        deliveryMethod: validated.deliveryMethod,
+        status: "COMPLETED",
+        paymentStatus: "PAID",
+        shippingFeeCustomerVnd: 0,
+        shippingFeeShopVnd: 0,
+        subtotalVnd: calculated.totals.subtotal_vnd,
+        totalPayableVnd: calculated.totals.subtotal_vnd,
+        note: trimmedNote,
+        isHistorical: true,
+        historicalCogsVnd,
+      },
+      client,
+    );
+    const insertedItems = await orderRepository.insertOrderItems(order.id, calculated.items, client);
+    await orderRepository.insertOrderStatusHistory(
+      {
+        orderId: order.id,
+        changedByUserId: authUser.id,
+        fromStatus: null,
+        toStatus: "COMPLETED",
+        reason: "Nhập tay đơn hàng lịch sử",
+      },
+      client,
+    );
+    const payment = await orderRepository.insertOrderPayment(
+      {
+        orderId: order.id,
+        collectedByUserId: authUser.id,
+        paymentMethod: input.payment_method,
+        amountPaidVnd: Number(order.total_payable_vnd),
+        paidAt: validated.paidAtIso,
+        note: trimmedNote,
+      },
+      client,
+    );
+    return { order, insertedItems, payment };
+  }
+
+  /** Ghi nhắc chăm sóc (nếu bật) và audit_HISTORICAL_ORDER_CREATED trong transaction. */
+  async function recordHistoricalSideEffects({
+    authUser,
+    input,
+    validated,
+    draft,
+    order,
+    client,
+  }) {
+    const { branch, customerCtx, historicalCogsVnd } = draft;
+    if (
+      validated.createCareReminder &&
+      customerCtx.customer &&
+      careReminderService?.syncReminderForCompletedOrder
+    ) {
+      await careReminderService.syncReminderForCompletedOrder({
+        order,
+        completedAt: validated.paidAtIso,
+        skipIfOverdue: true,
+        client,
+      });
+    }
+    if (auditLogRepository?.recordAuditLog) {
+      await auditLogRepository.recordAuditLog(
+        {
+          actorUserId: authUser.id,
+          branchId: branch.id,
+          actionType: AUDIT_ACTIONS.HISTORICAL_ORDER_CREATED,
+          entityType: "orders",
+          entityId: order.id,
+          afterValue: {
+            order_code: order.order_code,
+            paid_date: input.paid_date,
+            historical_cogs_vnd: historicalCogsVnd,
+            is_historical: true,
+          },
+          reason: input.note ? String(input.note).trim() : "Nhập tay đơn hàng lịch sử",
+        },
+        client,
+      );
+    }
+  }
+
+  /** Ghi nhận toàn bộ bản ghi đơn lịch sử trong transaction và dựng phản hồi chuẩn. */
+  async function persistHistoricalOrder({ authUser, input, validated, draft, client }) {
+    const { branch, customerCtx, calculated, shouldEarnLoyalty, historicalCogsVnd } = draft;
+    const { order, insertedItems, payment } = await insertHistoricalOrderRecords({
+      authUser,
+      input,
+      validated,
+      draft,
+      client,
+    });
+    const finalStampCount = await applyHistoricalLoyalty({
+      order,
+      branchId: branch.id,
+      customer: customerCtx.customer,
+      calculated,
+      shouldEarnLoyalty,
+      authUser,
+      client,
+    });
+    await recordHistoricalSideEffects({ authUser, input, validated, draft, order, client });
+    return buildHistoricalOrderResponse({
+      order,
+      branchCode: branch.code,
+      insertedItems,
+      payment,
+      calculated,
+      historicalCogsVnd,
+      customer: customerCtx.customer,
+      customerCreated: customerCtx.customerCreated,
+      shouldEarnLoyalty,
+      finalStampCount,
+    });
+  }
+
   /** Kiểm tra tổng hợp lỗi tồn khả dụng khi tạo/sửa đơn thường (chưa trừ kho thật). */
   async function checkStockOrDecideStatus({ branchId, calculatedItems, allowWaitNextBatch, client }) {
     const requiredMap = aggregateRequiredQuantityByProduct(calculatedItems);
@@ -846,6 +1169,31 @@ export function createOrderService({
       });
     },
 
+    /**
+     * Nhập tay đơn hàng lịch sử (UC-37, SCR-17) — chỉ `ADMIN`.
+     * Chạy trọn 1 transaction tuần tự: tạo khách nếu mới → tạo đơn COMPLETED/PAID
+     * (`is_historical = true`, `historical_cogs_vnd`, `order_payments.paid_at` theo ngày quá khứ)
+     * → ghi tích điểm có kiểm soát `OPENING_BALANCE` (BIZ-020) → tùy chọn nhắc chăm sóc (chỉ nếu chưa quá hạn).
+     * Không trừ kho FEFO/`batch_allocations`, không ghi `cashbook_entries`/`cod_remittances`.
+     */
+    async createHistoricalOrder({ authUser, input = {} }) {
+      if (!hasAnyRole(authUser, [ROLES.ADMIN])) {
+        await logServiceAuthDenied({
+          authUser,
+          branchId: input?.branch_id ?? null,
+          entityId: null,
+          reason: "Nhập đơn hàng lịch sử (yêu cầu quyền ADMIN)",
+        });
+        throw new AppError("AUTH-002");
+      }
+
+      const validated = validateHistoricalOrderInput(input, new Date());
+      return orderRepository.withTransaction(async (client) => {
+        const draft = await prepareHistoricalDraft({ authUser, input, validated, client });
+        return persistHistoricalOrder({ authUser, input, validated, draft, client });
+      });
+    },
+
     /** Sửa đơn khi chưa khóa (`WAITING_PREP` / `WAITING_NEXT_BATCH` / `PREPARING` / `READY_FOR_DELIVERY` / `DELIVERY_FAILED`). */
     async updateOrder({ authUser, orderId, payload }) {
       return orderRepository.withTransaction(async (client) => {
@@ -1111,10 +1459,12 @@ export function createOrderService({
           throw new AppError("BIZ-007");
         }
 
-        // Hoàn kho FEFO đúng từng lô đã xuất (nếu đơn từng qua bước xuất kho).
-        const outbounds = await orderRepository.listOutboundAllocationsByOrderId(order.id, client);
+        // Hoàn kho FEFO đúng từng lô đã xuất (chỉ đơn thường; đơn lịch sử không trừ kho nên không hoàn).
+        const outbounds = order.is_historical
+          ? []
+          : await orderRepository.listOutboundAllocationsByOrderId(order.id, client);
         let restockedQuantity = 0;
-        if (outbounds.length > 0) {
+        if (!order.is_historical && outbounds.length > 0) {
           for (const alloc of outbounds) {
             await orderRepository.restockBatchQuantity(
               alloc.production_batch_id,
@@ -1240,7 +1590,7 @@ export function createOrderService({
           client,
         );
 
-        if (isPaid && cashbookRepository?.insertCashbookEntry) {
+        if (isPaid && !order.is_historical && cashbookRepository?.insertCashbookEntry) {
           const originalPayment = await orderRepository.findActivePaymentByOrderId?.(
             order.id,
             client,

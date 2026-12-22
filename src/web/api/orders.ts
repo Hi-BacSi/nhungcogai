@@ -22,6 +22,8 @@ export interface OrderSummary {
   shipping_fee_customer_vnd: number;
   total_payable_vnd: number;
   is_first_order_freeship: boolean;
+  is_historical?: boolean;
+  historical_cogs_vnd?: number | null;
   note: string | null;
   assigned_picker_user_id: number | string | null;
   assigned_shipper_user_id: number | string | null;
@@ -155,6 +157,59 @@ export interface CreateCounterSalePayload {
   items: OrderItemInput[];
 }
 
+export interface CreateHistoricalOrderPayload {
+  branch_id: number;
+  paid_date: string;
+  payment_method: "CASH" | "BANK_TRANSFER";
+  delivery_method?: "INTERNAL_BIKE" | "SELF_PICKUP";
+  is_walk_in?: boolean;
+  customer_phone?: string | null;
+  customer_name?: string | null;
+  delivery_address?: string | null;
+  care_owner_user_id?: number | null;
+  apply_loyalty?: boolean;
+  force_loyalty_redeem?: boolean;
+  historical_cogs_vnd?: number | null;
+  create_care_reminder?: boolean;
+  note?: string | null;
+  items: OrderItemInput[];
+}
+
+export interface CreateHistoricalOrderResponse {
+  id: number | string;
+  order_code: string;
+  branch_code: string;
+  status: "COMPLETED";
+  payment_status: "PAID";
+  is_historical: true;
+  historical_cogs_vnd: number;
+  items: OrderItemDetail[];
+  payment: {
+    id: number | string;
+    payment_method: "CASH" | "BANK_TRANSFER";
+    amount_paid_vnd: number;
+    paid_at: string;
+    note: string | null;
+  } | null;
+  totals: {
+    total_quantity: number;
+    bonus_quantity: number;
+    subtotal_vnd: number;
+    total_amount_vnd: number;
+  };
+  customer: {
+    id: number | string;
+    full_name: string;
+    phone: string | null;
+    created: boolean;
+  } | null;
+  loyalty: {
+    applied: boolean;
+    stamp_count: number;
+    redeemed: boolean;
+  };
+}
+
 export interface UpdateOrderPayload {
   customer_name?: string;
   delivery_address?: string | null;
@@ -246,5 +301,14 @@ export function cancelOrder(
   return apiRequest(`/orders/${id}/cancel`, {
     method: "POST",
     body: JSON.stringify({ reason: reason ?? null }),
+  });
+}
+
+export function createHistoricalOrder(
+  payload: CreateHistoricalOrderPayload,
+): Promise<CreateHistoricalOrderResponse> {
+  return apiRequest<CreateHistoricalOrderResponse>("/orders/historical", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

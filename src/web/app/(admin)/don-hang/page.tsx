@@ -140,6 +140,7 @@ export default function OrdersListPage() {
   const canCreateOrder = Boolean(
     me?.roles.some((r) => r.role_code === "ADMIN" || r.role_code === "SALE_CSKH"),
   );
+  const isAdmin = Boolean(me?.roles.some((r) => r.role_code === "ADMIN"));
   const canRouteNextBatch = Boolean(
     me?.roles.some((r) => r.role_code === "ADMIN" || r.role_code === "BRANCH_OPS"),
   );
@@ -167,14 +168,24 @@ export default function OrdersListPage() {
           </p>
         </div>
 
-        {canCreateOrder && (
-          <Button
-            variant="primary"
-            onClick={() => router.push("/don-hang/tao")}
-          >
-            + Tạo đơn mới
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Button
+              variant="secondary"
+              onClick={() => router.push("/don-hang/lich-su/tao")}
+            >
+              + Nhập đơn lịch sử
+            </Button>
+          )}
+          {canCreateOrder && (
+            <Button
+              variant="primary"
+              onClick={() => router.push("/don-hang/tao")}
+            >
+              + Tạo đơn mới
+            </Button>
+          )}
+        </div>
       </div>
 
       <section
@@ -351,6 +362,11 @@ export default function OrdersListPage() {
                         {order.is_first_order_freeship && (
                           <div className="mt-1">
                             <Badge label="Freeship đơn đầu" tone="success" />
+                          </div>
+                        )}
+                        {order.is_historical && (
+                          <div className="mt-1">
+                            <Badge label="Đơn lịch sử" tone="neutral" />
                           </div>
                         )}
                       </td>

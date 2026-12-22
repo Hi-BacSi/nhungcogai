@@ -50,6 +50,7 @@ function OrdersTab({ detail }: CustomerProfileTabsProps) {
           <div className="flex flex-wrap gap-1">
             <OrderStatusBadge status={ord.status} />
             <PaymentStatusBadge status={ord.payment_status} />
+            {ord.is_historical && <Badge label="Đơn lịch sử" tone="neutral" />}
           </div>
         </li>
       ))}

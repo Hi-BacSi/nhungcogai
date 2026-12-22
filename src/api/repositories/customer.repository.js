@@ -240,19 +240,34 @@ export function createCustomerRepository(deps = {}) {
       return rows[0] ?? null;
     },
 
-    /** Tạo khách mới tối giản (dùng nội bộ UC-09/UC-16 khi lên đơn). */
+    /** Tạo khách mới tối giản (dùng nội bộ UC-09/UC-16/UC-37 khi lên đơn). */
     async createCustomer(
-      { phone, fullName, defaultAddress = null, careOwnerUserId, primaryBranchId = null },
+      {
+        phone,
+        fullName,
+        defaultAddress = null,
+        careOwnerUserId,
+        primaryBranchId = null,
+        hasPriorDeliveryHistory = false,
+      },
       client = null,
     ) {
       const runner = client ?? requirePool();
       const { rows } = await runner.query(
         `INSERT INTO customers AS c (
-           phone, full_name, default_address, care_owner_user_id, primary_branch_id
+           phone, full_name, default_address, care_owner_user_id, primary_branch_id,
+           has_prior_delivery_history
          )
-         VALUES ($1, $2, $3, $4, $5)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING ${CUSTOMER_BASE_COLUMNS}`,
-        [phone, fullName, defaultAddress, careOwnerUserId, primaryBranchId],
+        [
+          phone,
+          fullName,
+          defaultAddress,
+          careOwnerUserId,
+          primaryBranchId,
+          Boolean(hasPriorDeliveryHistory),
+        ],
       );
       return rows[0];
     },
@@ -459,7 +474,7 @@ export function createCustomerRepository(deps = {}) {
       const pool = requirePool();
       const { rows } = await pool.query(
         `SELECT o.id, o.order_code, o.created_at, o.status, o.payment_status,
-                o.delivery_method, o.total_payable_vnd, b.name AS branch_name,
+                o.delivery_method, o.total_payable_vnd, o.is_historical, b.name AS branch_name,
                 COALESCE((SELECT SUM(oi.total_quantity) FROM order_items oi WHERE oi.order_id = o.id AND oi.deleted_at IS NULL), 0)::int AS total_quantity
          FROM orders o
          LEFT JOIN branches b ON b.id = o.branch_id

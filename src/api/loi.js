@@ -195,6 +195,11 @@ export const ERROR_CATALOG = Object.freeze({
     message:
       "Dữ liệu nhập khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu. Vui lòng kiểm tra lại tệp và thử lại.",
   },
+  "BIZ-020": {
+    httpStatus: 409,
+    message:
+      "Khách hàng này đã được chốt số dư thẻ tích điểm ban đầu nên không thể tự cộng điểm từ đơn lịch sử. Vui lòng tắt tùy chọn cộng điểm tích lũy.",
+  },
 });
 
 /** Kiểm tra mã lỗi có trong bảng chuẩn hay không. */

@@ -271,7 +271,12 @@ export function createCareReminderService({
     }
   }
 
-  async function syncReminderForCompletedOrder({ order, completedAt, client }) {
+  async function syncReminderForCompletedOrder({
+    order,
+    completedAt,
+    skipIfOverdue = false,
+    client,
+  }) {
     if (!order?.customer_id || !order?.id) return null;
 
     const customer = await careReminderRepository.lockCustomerCareState(
@@ -279,7 +284,7 @@ export function createCareReminderService({
       client,
     );
     if (!customer) return null;
-    if (customer.care_status === "PAUSED" || customer.has_active_monthly_plan === true) {
+    if (customer.care_status !== "ACTIVE" || customer.has_active_monthly_plan === true) {
       return null;
     }
 
@@ -294,6 +299,9 @@ export function createCareReminderService({
     const parsedDate = completedAt ? new Date(completedAt) : new Date();
     const baseDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
     const dueDate = addDaysToYmd(formatLocalDateYmd(baseDate), reminderDays);
+    if (skipIfOverdue && dueDate < formatLocalDateYmd(new Date())) {
+      return null;
+    }
 
     const supersededIds = await careReminderRepository.closePendingRemindersForCustomer(
       customer.id,

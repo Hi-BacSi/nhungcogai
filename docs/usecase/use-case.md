@@ -40,7 +40,7 @@
 | UC-12 | Áp dụng và duyệt giảm giá ngoại lệ cho người quen | Đơn hàng & Giao hàng | Chủ shop (Admin) duyệt; Sale & CSKH đề xuất; Kế toán chỉ xem | Đã duyệt |
 | UC-14 | Soạn và giao đơn hàng | Đơn hàng & Giao hàng | Vận hành chi nhánh (Bếp & Kho) bước 1–4; Giao hàng (Shipper nội bộ) bước 5 | Đã kiểm thử |
 | UC-16 | Thu tiền đơn hàng | Đơn hàng & Giao hàng | Giao hàng (Shipper nội bộ); Vận hành chi nhánh khi khách ghé lấy | Đã kiểm thử |
-| UC-37 | Nhập tay đơn hàng lịch sử | Đơn hàng & Giao hàng | Chủ shop (Admin) | Đã duyệt |
+| UC-37 | Nhập tay đơn hàng lịch sử | Đơn hàng & Giao hàng | Chủ shop (Admin) | Đã đóng |
 | UC-18 | Điều phối giao qua đơn vị vận chuyển ngoài | Đơn hàng & Giao hàng | Sale & CSKH tạo vận đơn; Vận hành chi nhánh bàn giao; Đơn vị vận chuyển ngoài | Đã duyệt |
 | UC-19 | Đăng ký gói tháng cho khách | Gói tháng định kỳ | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã duyệt |
 | UC-21 | Tra cứu tiến độ và thêm hộp lẻ cho gói tháng | Gói tháng định kỳ | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã duyệt |

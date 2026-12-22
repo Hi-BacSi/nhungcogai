@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import type {
   CreateCustomerPayload,
@@ -19,6 +20,7 @@ import { useCustomers } from "@/hooks/use-customers";
 import type { MappedApiError } from "@/lib/api-error";
 
 export default function CustomersPage() {
+  const router = useRouter();
   const {
     me,
     meLoaded,
@@ -93,6 +95,11 @@ export default function CustomersPage() {
         </div>
         {canView && (
           <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Button variant="secondary" onClick={() => router.push("/don-hang/lich-su/tao")}>
+                + Nhập đơn lịch sử
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setImportOpen(true)}>
               Nhập từ CSV/Excel
             </Button>
