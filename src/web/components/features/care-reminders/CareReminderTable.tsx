@@ -37,6 +37,16 @@ function CustomerCell({ item }: { item: CareReminderItem }) {
 }
 
 function OrderCell({ item }: { item: CareReminderItem }) {
+  if (!item.order_code || item.source_order_id == null) {
+    return (
+      <span
+        className="block"
+        style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}
+      >
+        Nhắc chăm sóc ban đầu
+      </span>
+    );
+  }
   return (
     <>
       <Link

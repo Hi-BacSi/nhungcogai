@@ -48,7 +48,7 @@
 | UC-24 | Nhắc lịch giao và gia hạn gói tháng | Gói tháng định kỳ | Hệ thống Thời gian → Sale & CSKH + Vận hành chi nhánh + Chủ shop (Admin) | Đã duyệt |
 | UC-25 | Nhắc gọi khách hàng mua lại | Chăm sóc khách hàng | Hệ thống Thời gian → Sale & CSKH phụ trách khách | Đã duyệt |
 | UC-26 | Cập nhật kết quả chăm sóc khách hàng | Chăm sóc khách hàng | Sale & CSKH phụ trách khách; Chủ shop (Admin) | Đã duyệt |
-| UC-35 | Quản lý hồ sơ và danh sách khách hàng | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền; Sale & CSKH xem trong chi nhánh & sửa khách mình phụ trách | Đã duyệt |
+| UC-35 | Quản lý hồ sơ và danh sách khách hàng | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền; Sale & CSKH xem trong chi nhánh & sửa khách mình phụ trách | Đã đóng |
 | UC-36 | Nhập danh sách khách hàng sẵn có và ẩn danh khách hàng (Cách A) | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền (ẩn danh chỉ Admin); Sale & CSKH nhập danh sách trong chi nhánh | Đã duyệt |
 | UC-29 | Ghi nhận chi phí vận hành chi nhánh | Tài chính & Báo cáo | Vận hành chi nhánh lập phiếu chi; Kế toán duyệt & phân bổ | Đã duyệt |
 | UC-30 | Ghi nhận chi phí marketing theo chi nhánh | Tài chính & Báo cáo | Kế toán; Chủ shop (Admin) toàn quyền | Đã duyệt |

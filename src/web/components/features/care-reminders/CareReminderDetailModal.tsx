@@ -207,6 +207,19 @@ function ModalBody({
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Link
+          href={`/khach-hang/${detail.customer_id}`}
+          className="inline-flex items-center justify-center rounded-md font-medium"
+          style={{
+            paddingInline: "var(--space-lg)",
+            paddingBlock: "var(--space-md)",
+            minHeight: "44px",
+            border: "1px solid var(--color-primary)",
+            color: "var(--color-primary)",
+          }}
+        >
+          Hồ sơ 360°
+        </Link>
+        <Link
           href={`/cham-soc-khach-hang/khach-hang/${detail.customer_id}`}
           className="inline-flex items-center justify-center rounded-md font-medium"
           style={{

@@ -281,14 +281,15 @@ export async function runFullMvpSeed(pool, { password = DEFAULT_DEV_PASSWORD } =
 
     // 4. Khách hàng tên & địa chỉ rất dài
     await client.query(
-      `INSERT INTO customers (phone, full_name, default_address, care_owner_user_id, loyalty_stamp_count)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (phone) WHERE deleted_at IS NULL DO NOTHING`,
+      `INSERT INTO customers (phone, full_name, default_address, care_owner_user_id, primary_branch_id, loyalty_stamp_count)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (phone) WHERE phone IS NOT NULL AND deleted_at IS NULL DO NOTHING`,
       [
         LONG_CUSTOMER.phone,
         LONG_CUSTOMER.fullName,
         LONG_CUSTOMER.defaultAddress,
         saleUserId,
+        sgBranchId,
         LONG_CUSTOMER.loyaltyStampCount,
       ],
     );

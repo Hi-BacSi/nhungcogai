@@ -1,9 +1,9 @@
 /**
- * routes/customer.route.js — Tra cứu khách hàng (UC-09, SCR-06) & hồ sơ lịch sử chăm sóc khách (UC-26, SCR-15).
+ * routes/customer.route.js — Tra cứu khách hàng (UC-09, SCR-06), quản lý hồ sơ & danh bạ
+ * khách hàng (UC-35, SCR-16) & hồ sơ lịch sử chăm sóc khách (UC-26, SCR-15).
  *
  * Thứ tự middleware: AuthN → AuthZ (`requireRoles`) → RateLimit (chỉ route tra cứu) → Validate DTO → Service.
- * Lưu ý: `q` cho phép rỗng/ngắn qua Zod để tầng service ném đúng mã `400 VAL-006`
- * ("Vui lòng nhập ít nhất 3 ký tự...").
+ * Lưu ý: route tĩnh `/directory` phải khai báo TRƯỚC `/:id`.
  */
 
 import { Router } from "express";
@@ -22,6 +22,51 @@ const searchCustomerQuerySchema = z
 const idParamSchema = z
   .object({
     id: z.string().trim().regex(/^[1-9]\d*$/, "ID không hợp lệ.").transform(Number),
+  })
+  .strict();
+
+const directoryQuerySchema = z
+  .object({
+    branch_id: z.coerce.number().int().positive().optional(),
+    care_owner_user_id: z.coerce.number().int().positive().optional(),
+    source_channel: z.string().trim().optional(),
+    tag: z.string().trim().optional(),
+    care_status: z.string().trim().optional(),
+    inactive_days: z.coerce.number().int().min(1).optional(),
+    q: z.string().optional(),
+    sort: z.string().trim().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
+const createCustomerBodySchema = z
+  .object({
+    phone: z.string().optional(),
+    full_name: z.string().optional(),
+    default_address: z.string().nullable().optional(),
+    primary_branch_id: z.union([z.number().int().positive(), z.string().trim()]).optional().nullable(),
+    care_owner_user_id: z.union([z.number().int().positive(), z.string().trim()]).optional().nullable(),
+    source_channel: z.string().nullable().optional(),
+    tags: z.array(z.string()).optional(),
+    note: z.string().nullable().optional(),
+    has_prior_delivery_history: z.boolean().optional(),
+    opening_loyalty_stamps: z.union([z.number(), z.string()]).optional().nullable(),
+    opening_loyalty_reason: z.string().nullable().optional(),
+    initial_care_due_date: z.string().nullable().optional(),
+  })
+  .strict();
+
+const updateCustomerBodySchema = z
+  .object({
+    full_name: z.string().optional(),
+    default_address: z.string().nullable().optional(),
+    primary_branch_id: z.union([z.number().int().positive(), z.string().trim()]).optional().nullable(),
+    care_owner_user_id: z.union([z.number().int().positive(), z.string().trim()]).optional().nullable(),
+    source_channel: z.string().nullable().optional(),
+    tags: z.array(z.string()).optional(),
+    note: z.string().nullable().optional(),
+    has_prior_delivery_history: z.boolean().optional(),
   })
   .strict();
 
@@ -69,16 +114,94 @@ export function createCustomerRouter({
   customerSearchRateLimiter,
 }) {
   const router = Router();
+  const requireCustomerRoles = authz.requireRoles([ROLES.ADMIN, ROLES.SALE_CSKH], {
+    entityType: "customers",
+  });
 
   router.get(
     "/",
     authn,
-    authz.requireRoles([ROLES.ADMIN, ROLES.SALE_CSKH], { entityType: "customers" }),
+    requireCustomerRoles,
     customerSearchRateLimiter,
     validateQuery(searchCustomerQuerySchema),
     async (req, res, next) => {
       try {
         const result = await customerService.searchCustomers({ q: req.query.q });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/",
+    authn,
+    requireCustomerRoles,
+    validateBody(createCustomerBodySchema),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.createCustomer({
+          authUser: req.user,
+          payload: req.body,
+        });
+        res.status(201).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // Route tĩnh khai báo TRƯỚC `/:id` để Express không hiểu `directory` là tham số `:id`.
+  router.get(
+    "/directory",
+    authn,
+    requireCustomerRoles,
+    validateQuery(directoryQuerySchema),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.listCustomerDirectory({
+          authUser: req.user,
+          query: req.query,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/:id",
+    authn,
+    requireCustomerRoles,
+    validateParams(idParamSchema),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.getCustomerDetail({
+          authUser: req.user,
+          customerId: req.params.id,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.patch(
+    "/:id",
+    authn,
+    requireCustomerRoles,
+    validateParams(idParamSchema),
+    validateBody(updateCustomerBodySchema),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.updateCustomer({
+          authUser: req.user,
+          customerId: req.params.id,
+          payload: req.body,
+        });
         res.status(200).json(result);
       } catch (err) {
         next(err);

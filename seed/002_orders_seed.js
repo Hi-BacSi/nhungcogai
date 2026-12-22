@@ -308,14 +308,15 @@ export async function runOrdersSeed(pool) {
     for (const customer of SEED_CUSTOMERS) {
       await client.query(
         `INSERT INTO customers (
-           phone, full_name, default_address, care_owner_user_id, loyalty_stamp_count
-         ) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (phone) WHERE deleted_at IS NULL DO NOTHING`,
+           phone, full_name, default_address, care_owner_user_id, primary_branch_id, loyalty_stamp_count
+         ) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (phone) WHERE phone IS NOT NULL AND deleted_at IS NULL DO NOTHING`,
         [
           customer.phone,
           customer.fullName,
           customer.defaultAddress,
           saleUserId,
+          branchId,
           customer.loyaltyStampCount,
         ],
       );

@@ -77,6 +77,7 @@ export function OrderForm({
     initialOrder?.customer_name_snapshot ?? "",
   );
   const [selectedStampCount, setSelectedStampCount] = useState<number>(0);
+  const [selectedCustomerNote, setSelectedCustomerNote] = useState<string | null>(null);
   const [deliveryMethod, setDeliveryMethod] = useState<"INTERNAL_BIKE" | "SELF_PICKUP">(
     initialOrder?.delivery_method ?? "INTERNAL_BIKE",
   );
@@ -230,6 +231,7 @@ export function OrderForm({
       setDeliveryAddress(customer.default_address);
     }
     setSelectedStampCount(customer.loyalty_stamp_count);
+    setSelectedCustomerNote(customer.note ?? null);
     clearSuggestions();
   }
 
@@ -250,6 +252,7 @@ export function OrderForm({
         prefilledRef.current = true;
         setCustomerName(match.full_name);
         setSelectedStampCount(match.loyalty_stamp_count);
+        setSelectedCustomerNote(match.note ?? null);
         if (match.default_address) {
           setDeliveryAddress((prev) => prev || match.default_address || "");
         }
@@ -581,6 +584,17 @@ export function OrderForm({
                     />
                   }
                 />
+                {selectedCustomerNote && (
+                  <p
+                    data-testid="customer-profile-note"
+                    style={{
+                      color: "var(--color-text-muted)",
+                      fontSize: "var(--text-caption)",
+                    }}
+                  >
+                    Ghi chú hồ sơ khách: {selectedCustomerNote}
+                  </p>
+                )}
               </div>
             </div>
           )}
