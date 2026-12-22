@@ -5,7 +5,7 @@ import { createApp } from "../../src/api/app.js";
 import { AUDIT_ACTIONS, ROLES, SCOPE_TYPES } from "../../src/api/config/roles.js";
 import { hashPassword } from "../../src/api/lib/password.js";
 
-const TEST_JWT_SECRET = "test-key-historical-uc37-".padEnd(36, "0");
+const TEST_JWT_SECRET = "test-key-orders-".padEnd(36, "0");
 
 /**
  * Dựng harness in-memory cho UC-37, tuần tự hóa transaction (`withTransaction` xếp hàng)
