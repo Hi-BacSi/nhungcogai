@@ -8,7 +8,7 @@
  *
  * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
  *
- * Nguồn sự thật: docs/bang-ma-loi.md v1.4 — 34 mã (AUTH 6 · VAL 6 · BIZ 17 ·
+ * Nguồn sự thật: docs/bang-ma-loi.md v1.5 — 36 mã (AUTH 6 · VAL 6 · BIZ 19 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
@@ -184,6 +184,16 @@ export const ERROR_CATALOG = Object.freeze({
     httpStatus: 409,
     message:
       "Nhắc việc đã đóng hoặc khách đang tạm dừng nhắc, không thể cập nhật kết quả hay tạo nhắc mới.",
+  },
+  "BIZ-018": {
+    httpStatus: 409,
+    message:
+      "Số điện thoại này đã thuộc về một hồ sơ khách hàng khác hoặc hồ sơ khách đã được ẩn danh nên không thể chỉnh sửa.",
+  },
+  "BIZ-019": {
+    httpStatus: 422,
+    message:
+      "Dữ liệu nhập khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu. Vui lòng kiểm tra lại tệp và thử lại.",
   },
 });
 

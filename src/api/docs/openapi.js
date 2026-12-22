@@ -542,6 +542,12 @@ export const openApiDocument = {
             type: "string",
             example: "12 Nguyễn Trãi, Phường 5, Quận 1, TP.HCM",
           },
+          note: {
+            type: "string",
+            nullable: true,
+            description: "Ghi chú cố định trên hồ sơ khách (UC-35, hiển thị trên SCR-06).",
+            example: "Gọi trước 15 phút",
+          },
           loyalty_stamp_count: { type: "integer", example: 4 },
           care_owner_user_id: { type: "integer", nullable: true, example: 2 },
           last_order_at: {
@@ -562,6 +568,146 @@ export const openApiDocument = {
             type: "array",
             items: { $ref: "#/components/schemas/CustomerSuggestion" },
           },
+        },
+      },
+      CustomerDirectoryItem: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 1 },
+          phone: { type: "string", nullable: true, example: "0908111222" },
+          full_name: { type: "string", example: "Chị Lan" },
+          default_address: { type: "string", nullable: true, example: "12 Nguyễn Trãi, Q1" },
+          primary_branch_id: { type: "integer", nullable: true, example: 1 },
+          primary_branch_name: { type: "string", nullable: true, example: "Sài Gòn" },
+          care_owner_user_id: { type: "integer", example: 2 },
+          care_owner_name: { type: "string", nullable: true, example: "Sale Sài Gòn" },
+          source_channel: { type: "string", nullable: true, example: "ZALO" },
+          tags: { type: "array", items: { type: "string" }, example: ["Khách VIP"] },
+          note: { type: "string", nullable: true, example: "Gọi trước 15 phút" },
+          has_prior_delivery_history: { type: "boolean", example: false },
+          care_status: { type: "string", enum: ["ACTIVE", "PAUSED"], example: "ACTIVE" },
+          loyalty_stamp_count: { type: "integer", example: 2 },
+          is_anonymized: { type: "boolean", example: false },
+          total_completed_orders: { type: "integer", example: 2 },
+          total_boxes_purchased: { type: "integer", example: 15 },
+          total_spent_vnd: { type: "integer", example: 135000 },
+          last_order_at: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      CustomerDirectoryResponse: {
+        type: "object",
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/CustomerDirectoryItem" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      CreateCustomerRequest: {
+        type: "object",
+        required: ["phone", "full_name"],
+        properties: {
+          phone: { type: "string", example: "0908111222" },
+          full_name: { type: "string", example: "Chị Lan" },
+          default_address: { type: "string", nullable: true },
+          primary_branch_id: { type: "integer", nullable: true },
+          care_owner_user_id: { type: "integer", nullable: true },
+          source_channel: {
+            type: "string",
+            enum: ["ZALO", "FACEBOOK", "TIKTOK", "REFERRAL", "WALK_IN", "OTHER"],
+            nullable: true,
+          },
+          tags: { type: "array", maxItems: 5, items: { type: "string" } },
+          note: { type: "string", maxLength: 500, nullable: true },
+          has_prior_delivery_history: { type: "boolean" },
+          opening_loyalty_stamps: { type: "integer", minimum: 0, maximum: 4, nullable: true },
+          opening_loyalty_reason: { type: "string", nullable: true },
+          initial_care_due_date: { type: "string", nullable: true, example: "2026-12-25" },
+        },
+      },
+      UpdateCustomerRequest: {
+        type: "object",
+        properties: {
+          full_name: { type: "string" },
+          default_address: { type: "string", nullable: true },
+          primary_branch_id: { type: "integer", nullable: true },
+          care_owner_user_id: { type: "integer", nullable: true },
+          source_channel: {
+            type: "string",
+            enum: ["ZALO", "FACEBOOK", "TIKTOK", "REFERRAL", "WALK_IN", "OTHER"],
+            nullable: true,
+          },
+          tags: { type: "array", maxItems: 5, items: { type: "string" } },
+          note: { type: "string", maxLength: 500, nullable: true },
+          has_prior_delivery_history: { type: "boolean" },
+        },
+      },
+      CustomerDetailResponse: {
+        type: "object",
+        properties: {
+          customer: { $ref: "#/components/schemas/CustomerDirectoryItem" },
+          stats: { type: "object" },
+          active_reminder: { type: "object", nullable: true },
+          recent_orders: { type: "array", items: { type: "object" } },
+          loyalty_ledgers: { type: "array", items: { type: "object" } },
+          recent_care_logs: { type: "array", items: { type: "object" } },
+        },
+      },
+      ImportCustomerRow: {
+        type: "object",
+        properties: {
+          phone: { type: "string", example: "0909123456" },
+          full_name: { type: "string", example: "Khách Ví Dụ" },
+          default_address: { type: "string", nullable: true },
+          primary_branch_id: { type: "integer", nullable: true },
+          care_owner_username: { type: "string", nullable: true },
+          source_channel: {
+            type: "string",
+            enum: ["ZALO", "FACEBOOK", "TIKTOK", "REFERRAL", "WALK_IN", "OTHER"],
+            nullable: true,
+          },
+          tags: { type: "array", maxItems: 5, items: { type: "string" } },
+          note: { type: "string", maxLength: 500, nullable: true },
+          has_prior_delivery_history: { type: "boolean" },
+          opening_loyalty_stamps: { type: "integer", minimum: 0, maximum: 4, nullable: true },
+          opening_loyalty_reason: { type: "string", nullable: true },
+        },
+      },
+      ImportCustomersRequest: {
+        type: "object",
+        required: ["mode", "rows"],
+        properties: {
+          mode: { type: "string", enum: ["PREVIEW", "COMMIT"] },
+          duplicate_strategy: { type: "string", enum: ["SKIP", "FILL_EMPTY"], default: "SKIP" },
+          rows: { type: "array", maxItems: 500, items: { $ref: "#/components/schemas/ImportCustomerRow" } },
+        },
+      },
+      ImportCustomersResponse: {
+        type: "object",
+        properties: {
+          mode: { type: "string", enum: ["PREVIEW", "COMMIT"] },
+          summary: { type: "object" },
+          results: { type: "array", items: { type: "object" } },
+        },
+      },
+      AnonymizeCustomerRequest: {
+        type: "object",
+        required: ["reason"],
+        properties: {
+          reason: { type: "string", maxLength: 500, example: "Khách yêu cầu xóa dữ liệu theo NĐ 13/2023" },
+        },
+      },
+      AnonymizeCustomerResponse: {
+        type: "object",
+        properties: {
+          customer: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              full_name: { type: "string", example: "Khách đã ẩn danh" },
+              is_anonymized: { type: "boolean", example: true },
+              anonymized_at: { type: "string", format: "date-time" },
+            },
+          },
+          cancelled_reminders_count: { type: "integer" },
         },
       },
       OrderItemInput: {
@@ -2705,6 +2851,279 @@ export const openApiDocument = {
           "429": { $ref: "#/components/responses/Error429" },
         },
         "x-error-codes": ["VAL-001", "VAL-006", "AUTH-001", "AUTH-002", "APP-003"],
+      },
+      post: {
+        tags: ["Khách hàng"],
+        summary: "Tạo hồ sơ khách hàng mới (SCR-16, UC-35)",
+        operationId: "createCustomer",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "Tạo hồ sơ khách mới; tùy chọn khởi tạo thẻ tích điểm (`ADMIN`) hoặc ngày hẹn gọi đầu tiên.",
+          "",
+          "**Mã lỗi:** `400 VAL-001 VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-017 BIZ-018`, `422 VAL-004 BIZ-010`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateCustomerRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Đã tạo hồ sơ khách hàng.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CustomerDetailResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "VAL-002",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-017",
+          "BIZ-018",
+          "VAL-004",
+          "BIZ-010",
+        ],
+      },
+    },
+    "/api/customers/directory": {
+      get: {
+        tags: ["Khách hàng"],
+        summary: "Danh sách khách hàng phân trang kèm 4 chỉ số động (SCR-16, UC-35)",
+        operationId: "listCustomerDirectory",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "Danh bạ quản trị phân trang; `SALE_CSKH` chỉ thấy khách thuộc phạm vi chi nhánh được gán.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`.",
+        ),
+        parameters: [
+          { name: "branch_id", in: "query", schema: { type: "integer" } },
+          { name: "care_owner_user_id", in: "query", schema: { type: "integer" } },
+          { name: "source_channel", in: "query", schema: { type: "string" } },
+          { name: "tag", in: "query", schema: { type: "string" } },
+          { name: "care_status", in: "query", schema: { type: "string" } },
+          { name: "inactive_days", in: "query", schema: { type: "integer" } },
+          { name: "q", in: "query", schema: { type: "string" } },
+          { name: "sort", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 20 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách khách hàng phân trang.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CustomerDirectoryResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
+      },
+    },
+    "/api/customers/import-template": {
+      get: {
+        tags: ["Khách hàng"],
+        summary: "Tải tệp CSV mẫu nhập khách hàng (SCR-16, UC-36)",
+        operationId: "getCustomerImportTemplate",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "Trả tệp CSV UTF-8 BOM gồm 11 cột chuẩn và 1 dòng ví dụ.",
+          "",
+          "**Mã lỗi:** `401 AUTH-001`, `403 AUTH-002`.",
+        ),
+        responses: {
+          "200": {
+            description: "Tệp CSV mẫu nhập khách hàng.",
+            content: {
+              "text/csv": {
+                schema: { type: "string" },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["AUTH-001", "AUTH-002"],
+      },
+    },
+    "/api/customers/imports": {
+      post: {
+        tags: ["Khách hàng"],
+        summary: "Xem trước & lưu nạp danh sách khách hàng CSV/Excel (SCR-16, UC-36)",
+        operationId: "importCustomers",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "`PREVIEW` trả kết quả xem trước (200); `COMMIT` ghi trong 1 transaction và ghi `audit_logs.CUSTOMER_IMPORTED` (201).",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 BIZ-019`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/ImportCustomersRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Kết quả xem trước danh sách nhập khách hàng.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ImportCustomersResponse" },
+              },
+            },
+          },
+          "201": {
+            description: "Đã lưu danh sách khách hàng nhập khẩu.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ImportCustomersResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "BIZ-019"],
+      },
+    },
+    "/api/customers/{id}": {
+      get: {
+        tags: ["Khách hàng"],
+        summary: "Xem Hồ sơ khách hàng 360° (SCR-16, UC-35)",
+        operationId: "getCustomerDetail",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "Hồ sơ khách 360°: thông tin, 4 chỉ số động, món/kênh mua quen, trạng thái Freeship và lịch sử đơn/thẻ/chăm sóc.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": {
+            description: "Hồ sơ khách hàng 360°.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CustomerDetailResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+      patch: {
+        tags: ["Khách hàng"],
+        summary: "Cập nhật hồ sơ khách hàng (SCR-16, UC-35)",
+        operationId: "updateCustomer",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "`ADMIN` toàn quyền; `SALE_CSKH` chỉ sửa khách mình phụ trách trong phạm vi chi nhánh, không được đổi người phụ trách hoặc cờ freeship.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-018`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateCustomerRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã cập nhật hồ sơ khách hàng.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CustomerDetailResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-018"],
+      },
+    },
+    "/api/customers/{id}/anonymize": {
+      post: {
+        tags: ["Khách hàng"],
+        summary: "Ẩn danh khách hàng Cách A — NĐ 13/2023 (SCR-16, UC-36)",
+        operationId: "anonymizeCustomer",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          "**Chỉ `ADMIN`** — toàn quyền ẩn danh khách Cách A; các vai trò khác `403 AUTH-002`.",
+          "Xóa PII trên hồ sơ khách, đóng nhắc `PENDING`, giữ nguyên `orders` và `order_payments`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-018`, `422 BIZ-010`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AnonymizeCustomerRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã ẩn danh khách hàng.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AnonymizeCustomerResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-018",
+          "BIZ-010",
+        ],
       },
     },
     "/api/customers/{id}/care-history": {

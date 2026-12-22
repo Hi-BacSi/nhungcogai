@@ -19,11 +19,11 @@ export interface CareReminderItem {
   customer_id: number | string;
   customer_name: string;
   customer_phone: string;
-  source_order_id: number | string;
-  order_code: string;
+  source_order_id: number | string | null;
+  order_code: string | null;
   assigned_sale_user_id: number | string;
   assigned_sale_name?: string | null;
-  paid_box_quantity: number;
+  paid_box_quantity: number | null;
   reminder_days: number;
   due_date: string;
   status: CareReminderStatus;
@@ -60,7 +60,7 @@ export interface CareReminderRecentOrder {
   order_code: string;
   status: string;
   paid_at?: string | null;
-  paid_box_quantity: number;
+  paid_box_quantity: number | null;
   total_quantity: number;
 }
 

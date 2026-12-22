@@ -1,4 +1,4 @@
-# Bảng mã lỗi chuẩn — Những Cô Gái (v1.4)
+# Bảng mã lỗi chuẩn — Những Cô Gái (v1.5)
 
 > **Tài liệu nguồn duy nhất về lỗi:** mã lỗi, mã HTTP và câu tiếng Việt hiển thị cho người dùng đều phải tra ở tệp này. Không nơi nào khác được tự định nghĩa lại.
 
@@ -91,6 +91,8 @@
 | `BIZ-015` | `409` | Số dư quỹ chi nhánh không đủ để chi từ `BRANCH_FUND` hoặc phiếu chi vận hành đã được xử lý trước đó (`UC-29` E3) | Số dư quỹ chi nhánh không đủ cho khoản chi này hoặc phiếu chi đã được xử lý. Vui lòng chọn nguồn tiền khác hoặc kiểm tra lại phiếu. |
 | `BIZ-016` | `422` | Chưa chọn chi nhánh phân bổ hoặc tổng số tiền phân bổ marketing cho các chi nhánh không bằng tổng khoản chi (`UC-30` E3) | Tổng số tiền phân bổ cho các chi nhánh phải bằng tổng khoản chi marketing. |
 | `BIZ-017` | `409` | Nhắc việc đã đóng hoặc khách đang tạm dừng nhắc, không thể cập nhật kết quả hay tạo nhắc mới (`UC-26` E4/E5) | Nhắc việc đã đóng hoặc khách đang tạm dừng nhắc, không thể cập nhật kết quả hay tạo nhắc mới. |
+| `BIZ-018` | `409` | Số điện thoại khách hàng đã tồn tại hoặc hồ sơ khách đã bị ẩn danh, không thể chỉnh sửa (`UC-35`, `UC-36`) | Số điện thoại này đã thuộc về một hồ sơ khách hàng khác hoặc hồ sơ khách đã được ẩn danh nên không thể chỉnh sửa. |
+| `BIZ-019` | `422` | Dữ liệu hoặc tệp nhập danh sách khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu (`UC-36`) | Dữ liệu nhập khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu. Vui lòng kiểm tra lại tệp và thử lại. |
 
 > **Quy ước bổ sung mã mới ở Giai đoạn 5:** đặt mã theo nhóm `<NHÓM>-<SỐ>` (`AUTH` · `VAL` · `BIZ` · `APP` · `DB`) và tăng số tiếp theo trong nhóm; ghi rõ mã HTTP (`400` khi thiếu/sai dữ liệu, `404` khi không tìm thấy bản ghi, `409` khi xung đột trạng thái/nghiệp vụ, `422` khi dữ liệu đúng kiểu nhưng vi phạm quy tắc); câu tiếng Việt phải ngắn, nói được người dùng cần làm gì tiếp.
 
@@ -108,3 +110,4 @@
 | 2026-12-15 | Tinh chỉnh ranh giới mã lỗi (v1.2): bỏ "hoặc rỗng" khỏi **`VAL-003`** (rỗng/thiếu trường → `VAL-001` `400`); **`VAL-005`** phủ thêm khoảng ngày vượt **366 ngày**; **`BIZ-009`** chỉ còn E5, E9 chuyển sang `403 AUTH-002`; **`BIZ-010`** mô tả theo *điều kiện nghiệp vụ* (thêm `fail-delivery`); **`BIZ-012`** chỉ giữ 2 điều kiện trạng thái. Bổ sung **`APP-003`** (`429` vượt ngưỡng tra cứu khách), **`VAL-006`** (`400` thiếu `q`/< 3 ký tự) và **`BIZ-013`** (`422` sai luật đơn đổi thưởng) — tổng **30 mã** |
 | 2026-12-21 | Nâng lên v1.3 cho Phạm vi v1.1: bổ sung **`BIZ-014`** (`409` lô hết/vượt tồn `UC-07`), **`BIZ-015`** (`409` quỹ không đủ/phiếu chi đã xử lý `UC-29`), **`BIZ-016`** (`422` tổng phân bổ marketing lệch `UC-30`) — tổng **33 mã** |
 | 2026-12-21 | Nâng lên v1.4 cho Phạm vi v1.2 (`UC-26`): bổ sung **`BIZ-017`** (`409` nhắc việc đã đóng/khách tạm dừng nhắc `E4`/`E5`) — tổng **34 mã** |
+| 2026-12-22 | Nâng lên v1.5 cho Phạm vi v1.3 (`UC-35`, `UC-36`): bổ sung **`BIZ-018`** (`409` trùng SĐT hoặc hồ sơ đã ẩn danh) và **`BIZ-019`** (`422` dữ liệu/tệp nhập khách không hợp lệ, vượt 500 dòng hoặc không có dòng hợp lệ) — tổng **36 mã** |

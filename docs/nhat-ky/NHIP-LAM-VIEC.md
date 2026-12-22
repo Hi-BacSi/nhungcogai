@@ -39,6 +39,7 @@
 - [ ] **Commit ở mốc xanh (`/soat-truoc-khi-day`)**: chỉ commit sau khi test/build xanh, đã soát diff và quét bí mật.
 - [ ] **Dừng hỏi trước hành động rủi ro**: luôn hỏi xác nhận trước khi `git push` (đặc biệt `--force`), xóa file/thư mục, hoặc ghi/xóa/migrate CSDL thật; **tuyệt đối không** đọc, in hoặc commit `.env`.
 - [ ] (2026-12-19) Khi dời component Web sâu thêm cấp thư mục (ví dụ `components/orders` → `components/features/orders`), dùng path alias `@/` thay cho import tương đối và chạy `npm run typecheck` để kiểm chứng.
+- [ ] (2026-12-22) Tên field trả từ helper và tên field đọc ở repository bulk insert phải khớp nhau (có test assertion trên DB thật); không dùng Promise.all chạy song song nhiều câu query trên cùng một pg.PoolClient trong transaction.
 
 ---
 

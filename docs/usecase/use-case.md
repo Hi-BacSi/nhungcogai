@@ -48,6 +48,8 @@
 | UC-24 | Nhắc lịch giao và gia hạn gói tháng | Gói tháng định kỳ | Hệ thống Thời gian → Sale & CSKH + Vận hành chi nhánh + Chủ shop (Admin) | Đã duyệt |
 | UC-25 | Nhắc gọi khách hàng mua lại | Chăm sóc khách hàng | Hệ thống Thời gian → Sale & CSKH phụ trách khách | Đã duyệt |
 | UC-26 | Cập nhật kết quả chăm sóc khách hàng | Chăm sóc khách hàng | Sale & CSKH phụ trách khách; Chủ shop (Admin) | Đã duyệt |
+| UC-35 | Quản lý hồ sơ và danh sách khách hàng | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền; Sale & CSKH xem trong chi nhánh & sửa khách mình phụ trách | Đã đóng |
+| UC-36 | Nhập danh sách khách hàng sẵn có và ẩn danh khách hàng (Cách A) | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền (ẩn danh chỉ Admin); Sale & CSKH nhập danh sách trong chi nhánh | Đã đóng |
 | UC-29 | Ghi nhận chi phí vận hành chi nhánh | Tài chính & Báo cáo | Vận hành chi nhánh lập phiếu chi; Kế toán duyệt & phân bổ | Đã duyệt |
 | UC-30 | Ghi nhận chi phí marketing theo chi nhánh | Tài chính & Báo cáo | Kế toán; Chủ shop (Admin) toàn quyền | Đã duyệt |
 | UC-31 | Theo dõi thu chi quỹ chi nhánh | Tài chính & Báo cáo | Kế toán đối soát; Vận hành chi nhánh (1 chi nhánh); Giao hàng nộp tiền thu hộ | Đã duyệt |
@@ -649,7 +651,7 @@
 
 ---
 
-### Phân hệ 5: Chăm sóc khách hàng
+### Phân hệ 5: Khách hàng & Chăm sóc khách hàng
 
 #### UC-25 — Nhắc gọi khách hàng mua lại
 
@@ -712,6 +714,61 @@
   - **TC-112:** Khi `Sale & CSKH` chọn lý do không hợp khẩu vị nhưng bỏ trống trường lý do và bấm lưu thì hệ thống chặn lưu, hiển thị yêu cầu chọn/nhập lý do và trạng thái khách không đổi.
   - **TC-113:** Khi tài khoản `Vận hành chi nhánh (Bếp & Kho)` cố ghi kết quả chăm sóc thì hệ thống từ chối kèm mã `AUTH-002`; khi `Sale & CSKH` không phụ trách khách đó cố ghi kết quả thì hệ thống cũng từ chối với cùng mã lỗi và lịch sử chăm sóc của khách không thay đổi.
   - **TC-114:** Khi một nhắc việc đã quá ngày hẹn mà chưa được cập nhật kết quả thì nhắc việc đó hiển thị nhãn `Quá hạn chăm sóc` trong danh sách.
+
+---
+
+#### UC-35 — Quản lý hồ sơ và danh sách khách hàng
+
+- **Mã:** `UC-35`
+- **Tên:** Quản lý hồ sơ và danh sách khách hàng
+- **Vai trò:**
+  - **Được phép:** `Chủ shop (Admin)` — toàn quyền trên mọi chi nhánh (tạo mới, cập nhật mọi trường kể cả đổi `Người phụ trách` và cờ `Đã từng mua giao hàng trước đây`, khởi tạo số lần tích `0..4`, đặt ngày hẹn gọi đầu tiên). `Sale & CSKH` — xem danh sách & hồ sơ 360° của khách thuộc phạm vi chi nhánh được gán; tạo khách mới trong phạm vi chi nhánh; chỉ cập nhật hồ sơ khách do chính mình phụ trách (`care_owner_user_id = req.user.id`), không được đổi `Người phụ trách` hay cờ `has_prior_delivery_history`.
+  - **Từ chối:** `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)`, `Kế toán` — chặn hoàn toàn (`403 AUTH-002`, ghi `audit_logs.AUTH_DENIED`, ẩn menu). `Sale & CSKH` cố sửa khách ngoài chi nhánh hoặc không phụ trách → `403 AUTH-002` + `AUDIT_DENIED`.
+- **Luồng chính:**
+  1. `Chủ shop (Admin)` hoặc `Sale & CSKH` mở `SCR-16` (`/khach-hang`), xem danh sách khách hàng phân trang qua `GET /api/customers/directory` với bộ lọc `branch_id`, `care_owner_user_id`, `source_channel`, `tag`, `care_status`, `inactive_days` và tìm kiếm `q` (SĐT hoặc tên bỏ dấu); mỗi dòng hiển thị tên, SĐT, nhãn, người phụ trách, trạng thái chăm sóc, thẻ tích điểm và **4 chỉ số đơn hàng động** (`Tổng đơn`, `Tổng hộp`, `Tổng chi tiêu`, `Ngày mua gần nhất`).
+  2. Tạo hồ sơ khách mới qua `POST /api/customers` với các trường: `phone`, `full_name`, `default_address?`, `primary_branch_id?` (mặc định theo chi nhánh đang thao tác), `care_owner_user_id?`, `source_channel?` (`ZALO`/`FACEBOOK`/`TIKTOK`/`REFERRAL`/`WALK_IN`/`OTHER`), `tags?` (tối đa 5 nhãn chuẩn), `note?` (tối đa 500 ký tự), `has_prior_delivery_history?`, `opening_loyalty_stamps?` + `opening_loyalty_reason?` (chỉ `ADMIN`), `initial_care_due_date?` (tùy chọn đặt ngày gọi đầu tiên vào `SCR-15`).
+  3. Cập nhật hồ sơ khách qua `PATCH /api/customers/:id` (ghi `audit_logs.CUSTOMER_UPDATED`, đổi người phụ trách ghi `CUSTOMER_OWNER_CHANGED`); khi đặt `opening_loyalty_stamps` trong khoảng `1..4` kèm lý do bắt buộc, hệ thống ghi `customer_loyalty_ledgers` (`event_type = 'OPENING_BALANCE'`) và đồng bộ `customers.loyalty_stamp_count` trong cùng transaction + ghi `LOYALTY_OPENING_BALANCE`.
+  4. Mở Hồ sơ khách 360° (`/khach-hang/[id]` → `GET /api/customers/:id`) hiển thị đủ thông tin hồ sơ, 4 chỉ số tổng hợp, món/combo hay mua nhất, hình thức mua quen, trạng thái `Freeship đơn đầu` và 3 tab: **Đơn hàng** (bấm mã đơn sang `SCR-07`), **Thẻ tích điểm** (tiến độ `x/5` + sổ cái), **Lịch sử chăm sóc** (nối trực tiếp `UC-26`, có nút tạo đơn prefill `UC-09`).
+  5. Khi lên đơn tại `SCR-06` (`UC-09`), nếu khách có `note` thì hiển thị dòng ghi chú hồ sơ ngay dưới tên khách; nếu `has_prior_delivery_history = true` thì **không** tự cấp `Freeship đơn đầu`; tra cứu nhanh vẫn dùng nguyên vẹn `GET /api/customers?q=...` (ngoại lệ NĐ 13/2023, tối đa 5 kết quả, `q ≥ 3` ký tự).
+- **Luồng ngoại lệ:**
+  - **E1 (Tại bước 2 — Thiếu SĐT/tên hoặc sai định dạng SĐT/nhãn > 5/ghi chú > 500 ký tự):** Hệ thống chặn lưu và trả lỗi tại từng trường (`VAL-001`, `VAL-002`).
+  - **E2 (Tại bước 2 — Trùng SĐT với khách đang hoạt động):** Hệ thống chặn tạo mới và trả `409 BIZ-018` kèm gợi ý mở hồ sơ khách hiện có để cập nhật.
+  - **E3 (Tại bước 2–3 — `Sale & CSKH` nhập `opening_loyalty_stamps` hoặc cố đổi `care_owner_user_id`/`has_prior_delivery_history`):** Hệ thống từ chối `403 AUTH-002` và ghi `audit_logs.AUTH_DENIED`; chỉ `ADMIN` được thực hiện.
+  - **E4 (Tại bước 1–3 — `Sale & CSKH` mở danh sách chi nhánh ngoài phạm vi hoặc sửa khách người khác phụ trách; 3 vai trò khác truy cập):** Hệ thống từ chối `403 AUTH-002` + ghi `audit_logs.AUTH_DENIED`, không trả dữ liệu khách.
+  - **E5 (Tại bước 3 — Khách đã bị ẩn danh):** Hệ thống chặn mọi chỉnh sửa thường và trả `409 BIZ-018`.
+  - **E6 (Tại bước 2–3 — Đặt `initial_care_due_date` khi khách đang `care_status = 'PAUSED'` hoặc đã có nhắc `PENDING`):** Hệ thống chặn tạo nhắc thủ công và trả `409 BIZ-017`.
+- **Tiêu chí chấp nhận:**
+  - **TC-134:** Khi `Admin` hoặc `Sale & CSKH` mở `SCR-16`, danh sách hiển thị phân trang theo `meta` cùng 4 chỉ số động (`Tổng đơn`, `Tổng hộp`, `Tổng chi tiêu`, `Ngày mua gần nhất`) tính từ đơn `COMPLETED`; tra cứu nhanh `GET /api/customers?q=...` của `UC-09` vẫn giữ nguyên giới hạn tối đa 5 kết quả và `q ≥ 3` ký tự.
+  - **TC-135:** Khi `Sale & CSKH` phạm vi Sài Gòn tạo hồ sơ khách mới không nhập `primary_branch_id`, hệ thống tự gán chi nhánh Sài Gòn, lưu nguồn khách, nhãn (≤ 5) và ghi chú (≤ 500 ký tự), ghi `audit_logs.CUSTOMER_CREATED`.
+  - **TC-136:** Khi tạo hồ sơ khách với SĐT đã tồn tại ở khách khác, hệ thống từ chối `409 BIZ-018` và không tạo bản ghi trùng.
+  - **TC-137:** Khi `Admin` tạo khách nhập sẵn với `has_prior_delivery_history = true`, khách đó đặt đơn giao xe máy (`INTERNAL_BIKE`) lần đầu sẽ **không** được tự động gắn `Freeship đơn đầu`; khi `has_prior_delivery_history = false` thì vẫn được gắn freeship đơn đầu như bình thường.
+  - **TC-138:** Khi `Admin` tạo khách với `opening_loyalty_stamps = 3` và lý do hợp lệ, hệ thống lưu `loyalty_stamp_count = 3` và ghi đúng 1 dòng `customer_loyalty_ledgers` (`event_type = 'OPENING_BALANCE'`, `delta_stamps = 3`) cùng `audit_logs.LOYALTY_OPENING_BALANCE`; nếu `Sale & CSKH` gửi trường này thì bị từ chối `403 AUTH-002` + `AUDIT_DENIED`.
+  - **TC-139:** Khi `Admin` tạo khách với `initial_care_due_date` hợp lệ, hệ thống tạo nhắc gọi đầu tiên (`source_order_id = NULL`) hiển thị trên `SCR-15` cho đúng người phụ trách.
+  - **TC-140:** Khi `Sale & CSKH` X mở Hồ sơ 360° của khách do mình phụ trách, 3 tab Đơn hàng / Thẻ tích điểm / Lịch sử chăm sóc hiển thị đầy đủ; khi Y (không phụ trách) hoặc `Sale & CSKH` khác chi nhánh gọi `PATCH /api/customers/:id` thì bị từ chối `403 AUTH-002` + `AUDIT_DENIED`.
+
+---
+
+#### UC-36 — Nhập danh sách khách hàng sẵn có và ẩn danh khách hàng (Cách A)
+
+- **Mã:** `UC-36`
+- **Tên:** Nhập danh sách khách hàng sẵn có và ẩn danh khách hàng (Cách A)
+- **Vai trò:**
+  - **Được phép:** `Chủ shop (Admin)` — toàn quyền, bao gồm **Ẩn danh khách Cách A** và cột `opening_loyalty_stamps` khi import. `Sale & CSKH` — được tải file mẫu và chạy nạp CSV/Excel trong phạm vi chi nhánh được gán (chỉ được nhập các cột cơ bản, không được dùng `opening_loyalty_stamps`).
+  - **Từ chối:** `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)`, `Kế toán` — chặn hoàn toàn (`403 AUTH-002`, ghi `audit_logs.AUTH_DENIED`). `Sale & CSKH` cố gọi `POST /api/customers/:id/anonymize` → `403 AUTH-002` + `AUDIT_DENIED`.
+- **Luồng chính:**
+  1. Người dùng tải file mẫu CSV UTF-8 BOM từ `GET /api/customers/import-template` (cột: `phone`, `full_name`, `default_address`, `primary_branch_id`, `care_owner_username`, `source_channel`, `tags`, `note`, `has_prior_delivery_history`, `opening_loyalty_stamps`, `opening_loyalty_reason`).
+  2. Gửi danh sách dòng tối đa 500 dòng tới `POST /api/customers/imports` với `mode = 'PREVIEW'` để xem trước: hệ thống chuẩn hóa SĐT, kiểm lỗi từng dòng (SĐT sai, thiếu tên, nguồn khách/nhãn lỗi, vượt 500 dòng) và báo cáo số dòng hợp lệ / trùng SĐT / lỗi.
+  3. Người dùng chọn `duplicate_strategy`: `SKIP` (bỏ qua dòng trùng SĐT) hoặc `FILL_EMPTY` (chỉ điền bổ sung các trường đang trống của khách đã có — tuyệt đối không ghi đè đơn hàng, điểm tích hay trạng thái chăm sóc) rồi gửi lại `mode = 'COMMIT'`; hệ thống chạy trong 1 transaction, ghi `audit_logs.CUSTOMER_IMPORTED`.
+  4. **Ẩn danh khách Cách A (riêng `Admin`):** trên Hồ sơ khách 360°, `Admin` bấm `Ẩn danh khách`, nhập lý do bắt buộc (`reason`) → gọi `POST /api/customers/:id/anonymize`. Hệ thống chạy 1 transaction: xóa/ẩn danh tên (`"Khách đã ẩn danh"`), SĐT (`NULL`), địa chỉ, ghi chú, nhãn; đặt `is_anonymized = true`, `anonymized_at = NOW()`, `anonymized_reason`; đóng mọi `care_reminders` đang `PENDING`; ghi `audit_logs.CUSTOMER_ANONYMIZED`; **giữ nguyên** toàn bộ `orders` và `order_payments` để báo cáo `UC-32` không bị lệch.
+- **Luồng ngoại lệ:**
+  - **E1 (Tại bước 2 — Tệp/danh sách > 500 dòng, rỗng hoặc sai cột):** Hệ thống chặn và trả `422 BIZ-019` (hoặc `400 VAL-001` nếu thiếu cấu trúc bắt buộc).
+  - **E2 (Tại bước 3 — Chế độ `COMMIT` nhưng không có dòng hợp lệ nào để lưu):** Hệ thống chặn và trả `422 BIZ-019`, không tạo bản ghi nào.
+  - **E3 (Tại bước 3 — `Sale & CSKH` gửi cột `opening_loyalty_stamps`):** Hệ thống từ chối `403 AUTH-002` + `AUDIT_DENIED`.
+  - **E4 (Tại bước 4 — Thiếu lý do khi ẩn danh):** Hệ thống chặn và trả `422 BIZ-010`.
+  - **E5 (Tại bước 4 — Khách đã bị ẩn danh trước đó hoặc chức vụ không phải `Admin`):** Đã ẩn danh → `409 BIZ-018`; chức vụ khác `Admin` → `403 AUTH-002` + `AUDIT_DENIED`.
+- **Tiêu chí chấp nhận:**
+  - **TC-141:** Khi `Admin` import tệp CSV gồm 3 dòng hợp lệ và 1 dòng trùng SĐT với `duplicate_strategy = 'FILL_EMPTY'`, hệ thống tạo đúng 3 khách mới, chỉ điền bổ sung các trường đang trống của khách trùng SĐT, không ghi đè đơn hàng/điểm tích, và ghi `audit_logs.CUSTOMER_IMPORTED`; nếu tệp rỗng hoặc có dòng lỗi không có dòng hợp lệ nào khi `COMMIT` → trả `422 BIZ-019`.
+  - **TC-142:** Khi `Admin` ẩn danh một khách đã có 2 đơn hoàn tất kèm lý do hợp lệ, hồ sơ đổi tên thành `"Khách đã ẩn danh"`, SĐT/địa chỉ/ghi chú/nhãn bị xóa, `is_anonymized = true`, mọi nhắc `PENDING` bị đóng, ghi `audit_logs.CUSTOMER_ANONYMIZED`, 2 đơn cũ và tổng doanh thu `UC-32` không đổi; nếu thiếu lý do → `422 BIZ-010`; nếu `Sale & CSKH` cố gọi → `403 AUTH-002` + `AUDIT_DENIED`.
 
 ---
 

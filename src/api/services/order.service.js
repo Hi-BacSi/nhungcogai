@@ -427,6 +427,7 @@ export function createOrderService({
               fullName: String(payload.customer_name).trim(),
               defaultAddress: trimmedAddress,
               careOwnerUserId: payload.care_owner_user_id ?? authUser.id,
+              primaryBranchId: branch.id,
             },
             client,
           );
@@ -477,7 +478,9 @@ export function createOrderService({
             ? await orderRepository.hasCompletedDeliveryOrder(customer.id, client)
             : true;
         const isFirstOrderFreeship =
-          deliveryMethod === DELIVERY_METHODS.INTERNAL_BIKE && !hasCompletedDelivery;
+          deliveryMethod === DELIVERY_METHODS.INTERNAL_BIKE &&
+          !hasCompletedDelivery &&
+          !customer.has_prior_delivery_history;
 
         // Thẻ tích điểm 4/5: không cho phép 2 đơn mở cùng giữ phần thưởng 2 hũ tặng.
         const hasOpenLoyalty = await orderRepository.hasOpenLoyaltyOrder(customer.id, null, client);
@@ -605,6 +608,7 @@ export function createOrderService({
                 fullName: customerNameSnapshot,
                 defaultAddress: null,
                 careOwnerUserId: authUser.id,
+                primaryBranchId: branch.id,
               },
               client,
             );

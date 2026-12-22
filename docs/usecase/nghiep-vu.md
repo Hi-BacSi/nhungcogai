@@ -379,3 +379,27 @@ Cả 5 câu hỏi thiếu thông tin của bản hồ sơ trước đã được
 Còn lại chỉ là các chỉ số **chưa từng được đo** trong thực tế (không phải thiếu câu trả
 lời): thời gian tốn mỗi ngày tính bằng phút, và tổng doanh thu / lãi lỗ thực tế của một
 tháng gần nhất.
+
+---
+
+## Bổ sung nghiệp vụ Quản lý khách hàng (v1.3 — 2026-12-22)
+
+> Chốt từ yêu cầu bổ sung phân hệ Quản lý khách hàng (Mức 3 — Phân hệ mới lớn) trên nền `v1.2` (`UC-25`, `UC-26`).
+
+1. **Hồ sơ khách hàng mở rộng:** ngoài các trường hiện có (`phone`, `full_name`, `default_address`, `care_owner_user_id`, `care_status`, `loyalty_stamp_count`), theo dõi thêm:
+   - **Chi nhánh chính** (`primary_branch_id`, bắt buộc khi tạo mới qua `UC-35`, mặc định theo chi nhánh đang thao tác) để phục vụ lọc và phân quyền 2 trục ngay cả với khách nhập sẵn chưa có đơn.
+   - **Nguồn khách** (`source_channel`, 6 lựa chọn cố định: `ZALO`, `FACEBOOK`, `TIKTOK`, `REFERRAL`, `WALK_IN`, `OTHER`; có thể để trống khi tạo nhanh ở `UC-09`).
+   - **Nhãn / Phân nhóm khách** (`tags`, tối đa 5 nhãn/khách; bộ nhãn gợi ý: `Khách VIP`, `Khách quen`, `Bạn founder`, `Khách sỉ / Đặt tiệc`, `Thích ít ngọt`, `Giao giờ hành chính`, `Giao cuối tuần`, `Khách văn phòng`; tách biệt với nhãn hệ thống tự tính như `Khách mới`, `Sắp đổi thưởng (4/5)`, `Đang tạm dừng nhắc`, `Đang gói tháng`).
+   - **Ghi chú hồ sơ** (`note`, tối đa 500 ký tự — lưu thông tin cố định lâu dài như đường đi/gọi trước/khẩu vị; tách bạch với nhật ký chăm sóc theo cuộc gọi ở `customer_care_logs` của `UC-26`; hiển thị ngay dưới tên khách khi lên đơn tại `SCR-06`).
+   - **Thông tin lịch sử đơn đã mua:** tính động từ bảng `orders` (`COMPLETED`) — trên danh sách gồm `Tổng đơn`, `Tổng hộp`, `Tổng chi tiêu`, `Ngày mua gần nhất`; trên Hồ sơ khách 360° (`/khach-hang/[id]`) gồm thêm món/combo hay mua nhất, hình thức mua quen, trạng thái `Freeship đơn đầu` và 3 tab `Đơn hàng` · `Thẻ tích điểm` · `Lịch sử chăm sóc`.
+2. **Nhập khách hàng sẵn có:** hỗ trợ cả tạo/sửa tay từng hồ sơ lẫn nạp hàng loạt bằng CSV/Excel (tải file mẫu, xem trước & báo lỗi từng dòng trước khi lưu, tối đa 500 dòng/lượt). Khi trùng SĐT cho chọn `SKIP` (bỏ qua) hoặc `FILL_EMPTY` (chỉ điền bổ sung trường đang trống — không ghi đè đơn hàng, điểm tích hay trạng thái chăm sóc).
+3. **Phân quyền & bảo vệ dữ liệu cá nhân (NĐ 13/2023/NĐ-CP):**
+   - `ADMIN`: toàn quyền; duy nhất được đổi `care_owner_user_id`, bật/tắt `has_prior_delivery_history`, khởi tạo số lần tích `0..4` và thực hiện **Ẩn danh Cách A**.
+   - `SALE_CSKH`: xem khách trong phạm vi chi nhánh được gán; chỉ sửa khách do chính mình phụ trách (`care_owner_user_id = mình`).
+   - `Vận hành chi nhánh`, `Giao hàng`, `Kế toán`: chặn hoàn toàn (`403 AUTH-002`, ghi `audit_logs.AUTH_DENIED`).
+   - Giữ nguyên ngoại lệ NĐ 13/2023 cho tra cứu nhanh `GET /api/customers?q=...` (`UC-09`, tối đa 5 kết quả, `q ≥ 3` ký tự, rate limit); danh bạ phân trang tách riêng sang `GET /api/customers/directory`.
+4. **Tương tác với `UC-09` và `UC-25`/`UC-26` cho khách nhập sẵn:**
+   - **Freeship đơn đầu (`UC-09`):** thêm cờ `has_prior_delivery_history`; nếu `true` thì khách không được tự động cấp freeship đơn đầu.
+   - **Thẻ tích điểm (`UC-09`/`UC-16`):** khách nhập sẵn mặc định `0/5`; riêng `ADMIN` được khởi tạo `0..4` lần tích kèm lý do bắt buộc → ghi sổ cái `customer_loyalty_ledgers` với bút toán `OPENING_BALANCE` đồng bộ `customers.loyalty_stamp_count` trong cùng transaction.
+   - **Chăm sóc khách (`UC-25`/`UC-26`):** khách nhập sẵn chưa tự tạo nhắc mua lại (chờ đơn hoàn tất đầu tiên), nhưng khi tạo hồ sơ có thể tùy chọn đặt **ngày hẹn gọi đầu tiên** để đẩy thẳng vào danh sách `SCR-15` (`care_reminders` với `source_order_id = NULL`).
+   - **Ẩn danh Cách A (`UC-36`):** chỉ `ADMIN`, bắt buộc nhập lý do + ghi `audit_logs.CUSTOMER_ANONYMIZED`; xóa/ẩn danh tên, SĐT, địa chỉ, ghi chú, nhãn thành `"Khách đã ẩn danh"` (`phone = NULL`, `is_anonymized = true`), đóng mọi nhắc `PENDING`, giữ nguyên đơn hàng & số tiền để không lệch báo cáo `UC-32`.

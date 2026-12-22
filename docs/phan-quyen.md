@@ -151,6 +151,18 @@
 | `UC-26` | Thêm ghi chú bổ sung chăm sóc khách (`POST /api/customers/:id/care-notes`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-26` | Bật lại chăm sóc khách (`POST /api/customers/:id/resume-care`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 
+### 2.14 `UC-35` & `UC-36` — Quản lý khách hàng *(v1.3)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-35` | Xem danh sách khách hàng phân trang (`GET /api/customers/directory` — `SCR-16`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Tạo hồ sơ khách hàng mới (`POST /api/customers`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Xem Hồ sơ khách 360° (`GET /api/customers/:id` — `SCR-16`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Cập nhật hồ sơ khách hàng (`PATCH /api/customers/:id`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-36` | Ẩn danh khách hàng Cách A (`POST /api/customers/:id/anonymize`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-36` | Tải file CSV mẫu nhập khách hàng (`GET /api/customers/import-template`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-36` | Xem trước & lưu nạp danh sách khách sẵn có (`POST /api/customers/imports`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
 ---
 
 ## 3. Chi tiết kiểm phạm vi dữ liệu (row-level) & lọc trường nhạy cảm (field-level)
@@ -195,6 +207,11 @@
   - `Vận hành chi nhánh`, `Giao hàng`, `Kế toán` được gọi endpoint này → `AUTH-002`; vai trò khác bị
     chặn hoàn toàn.
 - **Chăm sóc khách hàng (`UC-25`, `UC-26` v1.2):** với `UC-25`, chỉ xem được lịch nhắc mua lại và chi tiết nhắc việc của khách có `care_reminders.assigned_sale_user_id = req.user.id` **và** `care_reminders.branch_id` thuộc phạm vi chi nhánh được gán chức vụ `SALE_CSKH` (hoặc mọi chi nhánh khi `scope_type = 'GLOBAL'`). Với 3 route `/api/customers/:id/*` (`care-history`, `care-notes`, `resume-care`) và `POST /api/care-reminders/:id/outcomes`, `Sale & CSKH` phải thỏa **đồng thời**: `customers.care_owner_user_id === req.user.id` **và** chi nhánh của khách / nhắc việc thuộc phạm vi chi nhánh `SALE_CSKH` (hoặc `scope_type = 'GLOBAL'`). Vi phạm bất kỳ điều kiện nào → `403 AUTH-002` + ghi `audit_logs.AUTH_DENIED` (`UC-25` E4 / `UC-26` E7 / `TC-106` / `TC-113`).
+- **Quản lý khách hàng (`UC-35`, `UC-36` v1.3):**
+  - `GET /api/customers/directory` & `GET /api/customers/:id`: `Sale & CSKH` chỉ xem được khách có `primary_branch_id` thuộc phạm vi chi nhánh được gán (hoặc mọi chi nhánh nếu `scope_type = 'GLOBAL'`); yêu cầu chi nhánh ngoài phạm vi → `403 AUTH-002` + `AUTH_DENIED`.
+  - `POST /api/customers`, `GET /api/customers/import-template`, `POST /api/customers/imports`: `Sale & CSKH` chỉ được tạo/nhập khách vào chi nhánh thuộc phạm vi; **không** được truyền `opening_loyalty_stamps` (`403 AUTH-002` + `AUTH_DENIED`).
+  - `PATCH /api/customers/:id`: `Sale & CSKH` chỉ được sửa khách thỏa **đồng thời** `customers.care_owner_user_id === req.user.id` **và** `primary_branch_id` thuộc phạm vi chi nhánh; bị chặn đổi `care_owner_user_id` hoặc `has_prior_delivery_history` (chỉ `ADMIN`, nếu cố gửi → `403 AUTH-002` + `AUTH_DENIED`).
+  - `POST /api/customers/:id/anonymize`: chỉ `ADMIN`; `Sale & CSKH` và các vai trò khác → `403 AUTH-002` + `AUTH_DENIED`.
 - Trên `GET /api/branches`: chỉ trả chi nhánh thuộc phạm vi chức vụ (`AUTH-002` nếu truyền
   `branchId` ngoài phạm vi).
 
@@ -265,8 +282,7 @@
   2026-12-14). Ba trường tùy chọn đã nêu ở [yeu-cau.md](yeu-cau.md) Q4 — `email` khách, `ngày sinh`
   khách, `ảnh chụp chuyển khoản` — **chưa** bổ sung ở v1.0, chuyển sang **Bản sau** cùng lúc với
   `UC-34` màn hình tra cứu và `UC-07` hao hụt.
-- Quyền xóa dữ liệu theo "Cách A" (`Khách đã ẩn danh`, giữ số tiền để không lệch báo cáo) **chưa** có
-  endpoint ở v1.0; khi thêm, phải bổ sung hàng vào ma trận này (chỉ `ADMIN`, ghi `audit_logs`).
+- Quyền xóa dữ liệu theo "Cách A" (`Khách đã ẩn danh`, giữ số tiền để không lệch báo cáo) **đã chính thức triển khai ở v1.3 (`UC-36`, `POST /api/customers/:id/anonymize`)** — chỉ `ADMIN`, bắt buộc nhập lý do (`BIZ-010`) và ghi `audit_logs.CUSTOMER_ANONYMIZED`. Song song đó, danh bạ quản trị (`GET /api/customers/directory`) chỉ mở cho `ADMIN` và `SALE_CSKH` (lọc theo chi nhánh), vẫn giữ nguyên chốt chặn chống dò quét SĐT (`q ≥ 3`, tối đa 5 kết quả, rate limit) trên `GET /api/customers` của `UC-09`.
 
 ---
 
@@ -294,3 +310,4 @@
 | 2026-12-21 | **Nâng lên v1.1 (Phạm vi v1.1):** bổ sung 4 UC (`UC-07`, `UC-31`, `UC-29`, `UC-30`) với **13 endpoint mới** (32 → **45 hàng quyền**); chốt `OQ-002` quyền nhập `UC-30` chỉ cho `Admin` & `Kế toán`; xác định quyền ghi duyệt phiếu chi (`UC-29`) & nhập marketing (`UC-30`) của `Kế toán` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-21 | **Nâng lên v1.2 (`UC-25`):** bổ sung 2 hàng quyền (`GET /api/care-reminders`, `GET /api/care-reminders/:id` — 45 → **47 hàng quyền**) và quy tắc lọc theo người phụ trách chính cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-21 | **Bổ sung `UC-26` (v1.2):** thêm 4 hàng quyền (`POST /api/care-reminders/:id/outcomes`, `GET /api/customers/:id/care-history`, `POST /api/customers/:id/care-notes`, `POST /api/customers/:id/resume-care` — 47 → **51 hàng quyền**) và quy tắc kiểm tra đồng thời `care_owner_user_id` + phạm vi chi nhánh cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36` — Quản lý khách hàng):** thêm 7 hàng quyền (`GET /api/customers/directory`, `POST /api/customers`, `GET /api/customers/:id`, `PATCH /api/customers/:id`, `POST /api/customers/:id/anonymize`, `GET /api/customers/import-template`, `POST /api/customers/imports` — 51 → **58 hàng quyền**); chốt `Sale & CSKH` xem theo chi nhánh & chỉ sửa khách mình phụ trách, chỉ `ADMIN` đổi người phụ trách / khởi tạo tích điểm / ẩn danh Cách A | [ADR 001](adr/001-chon-cong-nghe.md) |

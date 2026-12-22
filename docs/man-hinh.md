@@ -1,6 +1,6 @@
-# Đặc tả Màn hình & Wireframe Mức thấp — Những Cô Gái (v1.0 + Phạm vi v1.1)
+# Đặc tả Màn hình & Wireframe Mức thấp — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3)
 
-> **Phạm vi tài liệu:** Đặc tả **8 Use Case thuộc nhóm BẢN ĐẦU (Must)** (`SCR-01`..`SCR-10`) theo [pham-vi.md](usecase/pham-vi.md) và [use-case.md](usecase/use-case.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`, **4 Use Case thuộc Phạm vi v1.1** (`SCR-11`..`SCR-14`): `UC-07`, `UC-31`, `UC-29`, `UC-30`, và **2 Use Case thuộc Phạm vi v1.2** (`SCR-15` + hồ sơ chăm sóc khách): `UC-25`, `UC-26` (tổng **14 UC / 15 màn hình chính** + trang hồ sơ chăm sóc khách `/cham-soc-khach-hang/khach-hang/[id]`).
+> **Phạm vi tài liệu:** Đặc tả **8 Use Case thuộc nhóm BẢN ĐẦU (Must)** (`SCR-01`..`SCR-10`) theo [pham-vi.md](usecase/pham-vi.md) và [use-case.md](usecase/use-case.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`, **4 Use Case thuộc Phạm vi v1.1** (`SCR-11`..`SCR-14`): `UC-07`, `UC-31`, `UC-29`, `UC-30`, **2 Use Case thuộc Phạm vi v1.2** (`SCR-15` + hồ sơ chăm sóc khách): `UC-25`, `UC-26`, và **2 Use Case thuộc Phạm vi v1.3** (`SCR-16` + Hồ sơ khách 360°): `UC-35`, `UC-36` (tổng **16 UC / 16 màn hình chính** + trang Hồ sơ khách 360° `/khach-hang/[id]`).
 >
 > **5 ràng buộc cắt gọn đã áp dụng (theo `pham-vi.md`):**
 > 1. **Seed sẵn (`UC-01`):** 5 tài khoản founder/vai trò và 2 chi nhánh (`Sài Gòn — Đang hoạt động`, `Bảo Lộc — Chưa khai trương`) được khởi tạo sẵn — **không** tạo màn hình quản trị tài khoản (`UC-33`) hay bật/tắt chi nhánh (`UC-03`).
@@ -32,6 +32,7 @@
 | `UC-29` | **SCR-13: Chi phí Vận hành chi nhánh** (`/chi-phi`) *(v1.1)* | `Vận hành chi nhánh (Bếp & Kho)`: lập phiếu chi trong đúng 1 chi nhánh (`Chờ duyệt`); bị chặn duyệt/từ chối (`AUTH-002`).<br>`Kế toán`: duyệt hoặc từ chối phiếu chi toàn hệ thống.<br>`Chủ shop (Admin)`: toàn quyền.<br>`Sale & CSKH`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton danh sách phiếu chi + khóa nút lưu/duyệt khi đang gửi.<br>**Empty:** `"Chưa có phiếu chi vận hành nào trong kỳ"` + nút `+ Tạo phiếu chi` (ẩn với Kế toán).<br>**Error:** `VAL-001` khi thiếu danh mục/nguồn tiền; `VAL-003` khi số tiền ≤ 0; `VAL-004` khi ngày chi ở tương lai; `BIZ-010` khi từ chối phiếu mà bỏ trống lý do; `BIZ-015` khi số tiền vượt số dư quỹ hiện tại (chi từ quỹ) hoặc phiếu đã xử lý; `AUTH-002` khi sai vai trò/chi nhánh.<br>**Success:** Phiếu mới lưu `Chờ duyệt`; khi `Kế toán`/`Admin` duyệt → phiếu `Approved` và trừ quỹ chi nhánh nếu `BRANCH_FUND`, cộng chi phí vận hành vào `UC-32`; nếu chưa có phiếu `Tiền điện tủ lạnh` hoặc `Tiền xăng tự đi ship` trong tháng thì hiện banner cảnh báo `"Tháng này chưa ghi nhận chi phí điện/xăng"` (`E7`); mọi thao tác ghi `audit_logs`. | `GET /api/branches` · `GET /api/operating-expenses` · `POST /api/operating-expenses` · `POST /api/operating-expenses/:id/approve` · `POST /api/operating-expenses/:id/reject` |
 | `UC-30` | **SCR-14: Chi phí Marketing** (`/chi-phi-marketing`) *(v1.1)* | `Chủ shop (Admin)`, `Kế toán`: ghi nhận, duyệt & phân bổ chi phí marketing theo chi nhánh (chốt `OQ-002`: chưa tách vai trò phụ Marketing ngoài).<br>`Sale & CSKH`, `Vận hành chi nhánh`, `Giao hàng`: chặn `AUTH-002` (ẩn menu). | **Loading:** Skeleton danh sách chi phí marketing + khóa nút lưu khi đang gửi.<br>**Empty:** `"Chưa có chi phí marketing nào trong kỳ"` + nút `+ Ghi nhận chi phí`.<br>**Error:** `VAL-001` khi thiếu hạng mục; `VAL-003` khi số tiền ≤ 0; `VAL-004` khi ngày chi ở tương lai; `BIZ-016` khi chưa chọn chi nhánh phân bổ hoặc tổng phân bổ ≠ tổng khoản chi (hiển thị số tiền còn thiếu); `AUTH-002` khi vai trò không có quyền.<br>**Success:** Lưu khoản chi và bản phân bổ theo từng chi nhánh (hỗ trợ phân bổ dùng chung), cộng vào chi phí marketing của đúng chi nhánh trên `UC-32` và ghi `audit_logs` `MARKETING_EXPENSE_RECORDED`. | `GET /api/branches` · `GET /api/marketing-expenses` · `POST /api/marketing-expenses` |
 | `UC-25`, `UC-26` | **SCR-15: Nhắc chăm sóc, mua lại & cập nhật kết quả chăm sóc** (`/cham-soc-khach-hang`, `/cham-soc-khach-hang/khach-hang/[id]`) *(v1.2)* | `Sale & CSKH`: chỉ xem nhắc mua lại của khách thuộc đúng mình phụ trách và trong phạm vi chi nhánh được gán.<br>`Chủ shop (Admin)`: toàn quyền, xem và lọc toàn bộ chi nhánh / nhân sự<br>`Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002` (ẩn menu). | **Loading:** Skeleton bộ lọc chip + danh sách nhắc gọi mua lại.<br>**Empty:** `"Hôm nay không có khách cần nhắc mua lại"` (hoặc thông báo rỗng theo chip lọc đang chọn).<br>**Error:** `AUTH-002` khi vai trò không đủ quyền hoặc `Sale & CSKH` gọi chi tiết nhắc của người khác; `VAL-005` khi khoảng ngày không hợp lệ; `APP-000` kèm nút `Thử lại`.<br>**Success:** Danh sách khách cần gọi theo ngày hẹn (mặc định hôm nay) kèm SĐT bấm gọi, lịch sử đơn gần nhất, người phụ trách, nhãn `Chờ gọi` / `Quá hạn chăm sóc`; đọc phân trang từ `meta`, nút mở lịch sử đơn và nút tạo đơn nhanh. | `GET /api/auth/me` · `GET /api/branches` · `GET /api/care-reminders` · `GET /api/care-reminders/:id` · `POST /api/care-reminders/:id/outcomes` · `GET /api/customers/:id/care-history` · `POST /api/customers/:id/care-notes` · `POST /api/customers/:id/resume-care` |
+| `UC-35`, `UC-36` | **SCR-16: Quản lý Khách hàng & Hồ sơ 360°** (`/khach-hang`, `/khach-hang/[id]`) *(v1.3)* | `Chủ shop (Admin)`: toàn quyền mọi chi nhánh (tạo/sửa, đổi Người phụ trách, khởi tạo số lần tích `0..4`, nhập CSV/Excel, Ẩn danh Cách A).<br>`Sale & CSKH`: xem khách trong phạm vi chi nhánh, tạo mới & nạp CSV trong chi nhánh, chỉ sửa khách mình phụ trách (`care_owner_user_id = mình`).<br>`Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002` (ẩn menu). | **Loading:** Skeleton thanh lọc + bảng danh sách khách hàng (hoặc 3 tab trên `/khach-hang/[id]`).<br>**Empty:** `"Chưa có khách hàng phù hợp bộ lọc"` + nút `+ Thêm khách hàng` và `Nhập từ CSV/Excel` (hoặc `Xóa bộ lọc`).<br>**Error:** `VAL-001`/`VAL-002` dưới từng ô form; `BIZ-018` khi trùng SĐT hoặc khách đã ẩn danh; `BIZ-019` khi file import > 500 dòng hoặc không có dòng hợp lệ; `BIZ-010` khi ẩn danh thiếu lý do; `AUTH-002` khi sai chức vụ/chi nhánh hoặc `Sale & CSKH` cố sửa khách không phụ trách; `APP-000` + `Thử lại`.<br>**Success:** Danh sách khách phân trang kèm bộ lọc (`chi nhánh`, `người phụ trách`, `nguồn khách`, `nhãn`, `trạng thái chăm sóc`, `lâu chưa mua`), 4 chỉ số động (`Tổng đơn`, `Tổng hộp`, `Tổng chi tiêu`, `Ngày mua gần nhất`), luồng xem trước & lưu CSV/Excel; trang `/khach-hang/[id]` hiển thị Hồ sơ 360° gồm 3 tab `Đơn hàng` (bấm sang `SCR-07`), `Thẻ tích điểm`, `Lịch sử chăm sóc` (`UC-26`), nút tạo đơn nhanh (`SCR-06`) và nút `Ẩn danh khách` (chỉ `Admin`). | `GET /api/auth/me` · `GET /api/branches` · `GET /api/customers/directory` · `POST /api/customers` · `GET /api/customers/:id` · `PATCH /api/customers/:id` · `POST /api/customers/:id/anonymize` · `GET /api/customers/import-template` · `POST /api/customers/imports` · `GET /api/customers/:id/care-history` · `POST /api/customers/:id/care-notes` · `POST /api/customers/:id/resume-care` |
 
 ---
 
@@ -59,6 +60,7 @@ flowchart TD
     SCR13["SCR-13: Chi phí Vận hành chi nhánh (/chi-phi)"]
     SCR14["SCR-14: Chi phí Marketing (/chi-phi-marketing)"]
     SCR15["SCR-15: Nhắc chăm sóc & mua lại (/cham-soc-khach-hang)"]
+    SCR16["SCR-16: Quản lý Khách hàng & Hồ sơ 360° (/khach-hang)"]
 
     SCR01 -->|"Xác thực thành công"| MENU
 
@@ -74,7 +76,11 @@ flowchart TD
     MENU -->|"Admin / Bếp / Kế toán"| SCR13
     MENU -->|"Admin / Kế toán"| SCR14
     MENU -->|"Admin / Sale & CSKH"| SCR15
+    MENU -->|"Admin / Sale & CSKH"| SCR16
     SCR15 -->|"Mở lịch sử / Tạo đơn mới"| SCR06
+    SCR15 -->|"Mở Hồ sơ khách 360°"| SCR16
+    SCR16 -->|"Tạo đơn mới (prefill SĐT)"| SCR06
+    SCR16 -->|"Xem chi tiết đơn hàng"| SCR07
     SCR10 -->|"Xem chi tiết đơn vừa bán"| SCR07
     SCR04 -->|"Ghi nhận hao hụt / quá hạn"| SCR11
     SCR12 -->|"Xem/duyệt phiếu chi"| SCR13
@@ -111,8 +117,9 @@ flowchart TD
 | **Chi phí Vận hành** (`SCR-13`) *(v1.1)* | Toàn quyền *(mọi chi nhánh)* | Ẩn | Lập phiếu chi *(1 chi nhánh)* | Ẩn | Duyệt / Từ chối *(mọi chi nhánh)* |
 | **Chi phí Marketing** (`SCR-14`) *(v1.1)* | Toàn quyền | Ẩn | Ẩn | Ẩn | Ghi nhận & phân bổ *(mọi chi nhánh)* |
 | **Chăm sóc khách hàng** (`SCR-15`) *(v1.2)* | Toàn quyền *(mọi chi nhánh)* | Xem nhắc của khách mình phụ trách *(phạm vi CN)* | Ẩn | Ẩn | Ẩn |
+| **Khách hàng** (`SCR-16`) *(v1.3)* | Toàn quyền *(mọi chi nhánh, đổi phụ trách, ẩn danh)* | Xem trong chi nhánh, tạo/nhập CSV, sửa khách mình phụ trách | Ẩn | Ẩn | Ẩn |
 
-> **Ghi chú điều hướng Sidebar (v1.1 & v1.2):** Sidebar trái chia **3 nhóm** accordion (`Bán hàng`, `Kho & Sản xuất`, `Tài chính`) gồm 10 mục nhãn 1 dòng, trong đó `SCR-13` (`/chi-phi`) và `SCR-14` (`/chi-phi-marketing`) gộp dưới mục **Chi phí** kèm thanh tab chuyển đổi (tự ẩn khi vai trò không có quyền mở cả 2 tab) và hỗ trợ thu gọn sidebar trên desktop; từ v1.2 bổ sung `SCR-15` (`Chăm sóc khách hàng`) vào nhóm **Bán hàng** (hiển thị cho `ADMIN` và `SALE_CSKH`).
+> **Ghi chú điều hướng Sidebar (v1.1, v1.2 & v1.3):** Sidebar trái chia **3 nhóm** accordion (`Bán hàng`, `Kho & Sản xuất`, `Tài chính`), trong đó `SCR-13` (`/chi-phi`) và `SCR-14` (`/chi-phi-marketing`) gộp dưới mục **Chi phí** kèm thanh tab chuyển đổi và hỗ trợ thu gọn sidebar trên desktop; từ v1.2 bổ sung `SCR-15` (`Chăm sóc khách hàng`) và từ v1.3 bổ sung `SCR-16` (`Khách hàng`) vào nhóm **Bán hàng** (hiển thị cho `ADMIN` và `SALE_CSKH`).
 
 ---
 
@@ -139,6 +146,10 @@ flowchart TD
   - `UC-25` (Nhắc gọi khách hàng mua lại) → `SCR-15` ✅
   - `UC-26` (Cập nhật kết quả chăm sóc khách hàng) → `SCR-15` (kèm trang hồ sơ `/cham-soc-khach-hang/khach-hang/[id]`) ✅
   → **Kết quả:** **2 / 2 Use Case v1.2 đã có màn hình phủ đủ luồng chính và ngoại lệ.**
+- **PHẠM VI v1.3:**
+  - `UC-35` (Quản lý hồ sơ & danh sách khách hàng) → `SCR-16` (`/khach-hang`, `/khach-hang/[id]`) ✅
+  - `UC-36` (Nhập danh sách khách hàng sẵn có & Ẩn danh Cách A) → `SCR-16` ✅
+  → **Kết quả:** **2 / 2 Use Case v1.3 đã có màn hình phủ đủ luồng chính và ngoại lệ.**
 
 ### 3.2 Kiểm tra Màn hình → Use Case
 - `SCR-01` → `UC-01` ✅
@@ -156,7 +167,8 @@ flowchart TD
 - `SCR-13` → `UC-29` ✅
 - `SCR-14` → `UC-30` ✅
 - `SCR-15` → `UC-25`, `UC-26` ✅
-→ **Kết quả:** **0 màn hình mồ côi** (mọi màn hình `SCR-01`..`SCR-15` đều ánh xạ vào 14 UC thuộc phạm vi v1.0 + v1.1 + v1.2).
+- `SCR-16` → `UC-35`, `UC-36` ✅
+→ **Kết quả:** **0 màn hình mồ côi** (mọi màn hình `SCR-01`..`SCR-16` đều ánh xạ vào 16 UC thuộc phạm vi v1.0 + v1.1 + v1.2 + v1.3).
 
 ### 3.3 Kiểm tra rò rỉ phạm vi (Bản sau / Won't)
 - **Không** có màn hình cho `UC-03` (Quản lý chi nhánh), `UC-08` (Cảnh báo hạn cron), `UC-12` (Giảm giá người quen), `UC-18` (Đơn vị vận chuyển ngoài), `UC-19..24` (Gói tháng), `UC-33` (Quản trị tài khoản), `UC-34` (Màn hình xem nhật ký nhạy cảm).

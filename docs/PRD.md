@@ -1,6 +1,6 @@
 # PRD — Những Cô Gái (v1.1)
 
-> **Cập nhật:** 2026-12-21 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1 & Phạm vi v1.2 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
+> **Cập nhật:** 2026-12-22 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2 & Phạm vi v1.3 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
 
 ## 1. Mục tiêu sản phẩm & Danh sách vai trò (Actor)
 
@@ -54,7 +54,16 @@
 | **v1.2 — Bước 1** | `UC-25` | Tự động lên lịch nhắc gọi khách mua lại theo 5 mốc số hộp trả tiền khi đơn hoàn tất, tự đóng nhắc cũ khi khách mua đơn mới, bỏ qua khách gói tháng hoặc `Tạm dừng nhắc` (`SCR-15` `/cham-soc-khach-hang`). |
 | **v1.2 — Bước 2** | `UC-26` | Cập nhật kết quả chăm sóc khách hàng sau khi gọi, đóng nhắc việc và ghi lịch sử chăm sóc (`SCR-15`). |
 
-**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (11 Use Case còn lại ngoài v1.0, v1.1 & v1.2):**
+### Đợt nâng cấp v1.3 — Quản lý khách hàng (`UC-35` → `UC-36`, màn hình `SCR-16`)
+
+> **Chốt ngày 2026-12-22:** Phân loại **Mức 3 (Phân hệ mới lớn)**; triển khai sau khi `v1.2` (PR `#36`) merge vào `main`. Giữ nguyên ngoại lệ NĐ 13/2023 cho tra cứu nhanh `GET /api/customers?q=...` của `UC-09`, tách danh bạ quản trị sang `GET /api/customers/directory` và thêm màn hình `SCR-16` (`/khach-hang`, `/khach-hang/[id]`).
+
+| Đợt | Thứ tự Use Case | Nội dung khép vòng & Màn hình |
+|---|---|---|
+| **v1.3 — Bước 1** | `UC-35` | Quản lý hồ sơ & danh sách khách hàng: tạo/cập nhật hồ sơ khách sẵn có (chi nhánh chính, nguồn khách, nhãn, ghi chú hồ sơ, cờ đã từng mua giao hàng, khởi tạo thẻ tích điểm `0..4` cho `Admin`, ngày hẹn gọi đầu tiên), xem danh sách phân trang kèm 4 chỉ số đơn hàng động và Hồ sơ khách 360° (`SCR-16` `/khach-hang`, `/khach-hang/[id]`). |
+| **v1.3 — Bước 2** | `UC-36` | Nhập danh sách khách hàng sẵn có bằng CSV/Excel (xem trước, kiểm lỗi từng dòng, chọn `SKIP`/`FILL_EMPTY` khi trùng SĐT) và Ẩn danh khách Cách A theo NĐ 13/2023/NĐ-CP (riêng `Admin`, bắt buộc lý do, ghi `audit_logs`, giữ nguyên đơn hàng & số tiền báo cáo `UC-32`). |
+
+**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (11 Use Case còn lại ngoài v1.0, v1.1, v1.2 & v1.3):**
 - **BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4):** cụm Gói tháng 4 tuần (`UC-19`, `UC-21`, `UC-22`, `UC-24`).
 - **BẢN SAU — Could (6 UC, ưu tiên 7–12):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), quản trị tài khoản (`UC-33`), bật/tắt chi nhánh (`UC-03`).
 - **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
@@ -74,7 +83,7 @@
 | Tài liệu | Vai trò & Trạng thái |
 |---|---|
 | [yeu-cau.md](yeu-cau.md) | Yêu cầu phi chức năng (6 hạng mục: tải ~100 user, iOS/laptop, ~40 bản ghi cũ, NĐ 13/2023, VPS Oracle 0đ, hạn v1.0 ~1 tuần) |
-| [man-hinh.md](man-hinh.md) | Đặc tả 15 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
+| [man-hinh.md](man-hinh.md) | Đặc tả 16 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2 + `SCR-16` cho v1.3), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
 | [kien-truc.md](kien-truc.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) | Kiến trúc hệ thống & ADR 001 (`Accepted`: Mức 3 — Next.js 15 + Express + PostgreSQL 16, `linux/arm64`) |
 | [database/so-do.md](database/so-do.md) · [phan-quyen.md](phan-quyen.md) | Sơ đồ CSDL PostgreSQL (FEFO, tiền `INTEGER` VND) & Đặc tả ma trận phân quyền 2 trục `AUTH-002` *(GĐ 3)* |
 | [api.md](api.md) | Đặc tả hợp đồng REST API thuần JSON giữa `src/web` và `src/api` *(GĐ 3)* |

@@ -144,7 +144,11 @@ export function createApp(deps = {}) {
   });
   const branchService = createBranchService({ branchRepository });
   const productService = createProductService({ productRepository, auditLogRepository });
-  const customerService = createCustomerService({ customerRepository });
+  const customerService = createCustomerService({
+    customerRepository,
+    auditLogRepository,
+    branchRepository,
+  });
   const orderService = createOrderService({
     orderRepository,
     customerRepository,

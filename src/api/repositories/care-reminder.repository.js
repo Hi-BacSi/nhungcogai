@@ -151,7 +151,9 @@ export function createCareReminderRepository(deps = {}) {
       const { rows } = await runner.query(
         `SELECT id, customer_id, source_order_id, status, due_date
          FROM care_reminders
-         WHERE source_order_id = $1 AND deleted_at IS NULL
+         WHERE source_order_id = $1
+           AND parent_reminder_id IS NULL
+           AND deleted_at IS NULL
          LIMIT 1`,
         [orderId],
       );
@@ -247,7 +249,7 @@ export function createCareReminderRepository(deps = {}) {
           `SELECT COUNT(*)::int AS total
            FROM care_reminders cr
            JOIN customers c ON c.id = cr.customer_id
-           JOIN orders o ON o.id = cr.source_order_id
+           LEFT JOIN orders o ON o.id = cr.source_order_id
            ${whereSql}`,
           where.params,
         ),
@@ -256,7 +258,7 @@ export function createCareReminderRepository(deps = {}) {
            FROM care_reminders cr
            JOIN branches b ON b.id = cr.branch_id
            JOIN customers c ON c.id = cr.customer_id
-           JOIN orders o ON o.id = cr.source_order_id
+           LEFT JOIN orders o ON o.id = cr.source_order_id
            JOIN users u ON u.id = cr.assigned_sale_user_id
            ${whereSql}
            ORDER BY ${sortCol} ${dir}, cr.id DESC
@@ -280,7 +282,7 @@ export function createCareReminderRepository(deps = {}) {
          FROM care_reminders cr
          JOIN branches b ON b.id = cr.branch_id
          JOIN customers c ON c.id = cr.customer_id
-         JOIN orders o ON o.id = cr.source_order_id
+         LEFT JOIN orders o ON o.id = cr.source_order_id
          JOIN users u ON u.id = cr.assigned_sale_user_id
          WHERE cr.id = $1 AND cr.deleted_at IS NULL`,
         [id],
@@ -505,7 +507,7 @@ export function createCareReminderRepository(deps = {}) {
          FROM care_reminders cr
          JOIN branches b ON b.id = cr.branch_id
          JOIN customers c ON c.id = cr.customer_id
-         JOIN orders o ON o.id = cr.source_order_id
+         LEFT JOIN orders o ON o.id = cr.source_order_id
          JOIN users u ON u.id = cr.assigned_sale_user_id
          WHERE cr.customer_id = $1 AND cr.status = 'PENDING' AND cr.deleted_at IS NULL
          LIMIT 1`,

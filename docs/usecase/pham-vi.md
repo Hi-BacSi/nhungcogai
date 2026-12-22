@@ -14,7 +14,8 @@
 > | **BẢN ĐẦU (Must)** | Bắt buộc có ở phiên bản đầu, chạy trọn một vòng nghiệp vụ từ đầu tới cuối | **8 / 8** |
 > | **ĐỢT NÂNG CẤP v1.1 (Should)** | Chuyển từ Bản sau vào đợt v1.1 để hoàn thiện hạch toán hao hụt, sổ quỹ và chi phí vận hành/marketing | **4** |
 > | **ĐỢT NÂNG CẤP v1.2 (Should)** | Chuyển `UC-25` và `UC-26` vào đợt v1.2 để hoàn thiện chăm sóc khách hàng và nhắc mua lại | **2** |
-> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.2, xếp theo thứ tự ưu tiên | **10** |
+> | **ĐỢT NÂNG CẤP v1.3 (Should)** | Bổ sung `UC-35` và `UC-36` vào đợt v1.3 để hoàn thiện phân hệ Quản lý khách hàng (hồ sơ mở rộng, nhập danh sách sẵn có, ẩn danh Cách A) | **2** |
+> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.3, xếp theo thứ tự ưu tiên | **10** |
 > | **KHÔNG LÀM (Won't)** | Không làm trong phạm vi hiện tại, có điều kiện xem lại | **1** |
 >
 > Toàn bộ use case ở **BẢN SAU còn lại** và **KHÔNG LÀM** được theo dõi chi tiết, kèm thứ tự
@@ -109,10 +110,30 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 ---
 
+## 1D. Phạm vi v1.3 — Quản lý khách hàng (`UC-35`, `UC-36`)
+
+> **Chốt phạm vi:** 2026-12-22 — Chủ dự án phê duyệt **Mức 3 (Phân hệ mới lớn)** cho phân hệ Quản lý khách hàng sau khi hoàn tất `v1.2` (PR `#36` đã merge vào `main`).
+
+| Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.3 |
+|---|---|---|---|---|
+| 1 | `UC-35` | Quản lý hồ sơ & danh sách khách hàng | `SCR-16` (`/khach-hang`, `/khach-hang/[id]`) | Cho phép tạo/cập nhật hồ sơ khách sẵn có, theo dõi nguồn khách, nhãn, ghi chú hồ sơ, chỉ số đơn hàng động và xem Hồ sơ khách 360° gộp đơn hàng – thẻ tích điểm – lịch sử chăm sóc. |
+| 2 | `UC-36` | Nhập danh sách khách hàng sẵn có & Ẩn danh khách (Cách A) | `SCR-16` (`/khach-hang`) | Nạp hàng loạt khách sẵn có từ CSV/Excel (xem trước, kiểm lỗi từng dòng, chọn `SKIP`/`FILL_EMPTY` khi trùng SĐT) và triển khai quyền ẩn danh khách Cách A theo NĐ 13/2023/NĐ-CP (chỉ `ADMIN`). |
+
+- **Bảng phụ thuộc cụm v1.3:**
+
+| Mã | Phải xong trước (phụ thuộc cứng) | Ghi chú |
+|---|---|---|
+| `UC-35` | `UC-01`, `UC-09`, `UC-16`, `UC-25`, `UC-26` (đã có) | Mở rộng bảng `customers` + `customer_loyalty_ledgers` (`OPENING_BALANCE`) + `care_reminders` (nhắc đầu tiên `source_order_id = NULL`); giữ nguyên 100% ngoại lệ NĐ 13/2023 cho `GET /api/customers?q=...` của `UC-09`. |
+| `UC-36` | `UC-35` | Dùng chung bảng `customers` mở rộng và ghi nhận nhật ký `CUSTOMER_IMPORTED`, `CUSTOMER_ANONYMIZED`. |
+
+- **Ràng buộc cắt gọn v1.3:** chưa bổ sung `email`/`ngày sinh` khách; chưa làm màn hình quản lý danh mục nhãn riêng (dùng bộ nhãn chuẩn chọn nhanh, tối đa 5 nhãn/khách); không thay đổi hành vi `GET /api/customers?q=...` của `UC-09` (danh bạ phân trang tách riêng sang `GET /api/customers/directory`).
+
+---
+
 ## 2. Ngoài phạm vi BẢN ĐẦU — BẢN SAU còn lại (Should / Could)
 
 Toàn bộ 10 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
-**Phạm vi v1.1** ở Mục 1B và `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
+**Phạm vi v1.1** ở Mục 1B, `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C và `UC-35`, `UC-36` vào **Phạm vi v1.3** ở Mục 1D) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
 theo đúng thứ tự ưu tiên.
 
 ### 2.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
@@ -213,7 +234,7 @@ flowchart LR
 | 2 — Nghiệp vụ | Hiểu rõ bài toán | Phỏng vấn, use case, phạm vi | Use case và phạm vi 3 nhóm được duyệt |
 | 3 — Thiết kế | Có bản thiết kế để code | Kiến trúc, DB, UI cho 8 use case Bản đầu | Thiết kế được duyệt |
 | 4 — Triển khai Bản đầu | Có phần mềm chạy trọn vòng nghiệp vụ | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` | **Đạt (v1.0.0 — 2026-12-21):** test xanh, chạy ổn định trên Production `https://app.nhungcogai.com` |
-| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26`; **Bản sau còn lại:** 10 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
+| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đang triển khai); **Bản sau còn lại:** 10 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
 | 6 — Vận hành | Chạy ổn định | Deploy, giám sát, sao lưu | _..._ |
 
 ---
