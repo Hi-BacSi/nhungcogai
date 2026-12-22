@@ -142,6 +142,19 @@ jobs:
             export GITHUB_REPOSITORY_OWNER="$OWNER_LOWER"
             docker pull "ghcr.io/$OWNER_LOWER/nhungcogai-api:$IMAGE_TAG"
             docker pull "ghcr.io/$OWNER_LOWER/nhungcogai-web:$IMAGE_TAG"
+            # 2b) Đảm bảo PostgreSQL sẵn sàng, sao lưu nhanh rồi áp migration SQL pending (idempotent qua schema_migrations).
+            docker compose -f docker-compose.staging.yml up -d postgres
+            SHORT_SHA="$(printf '%s' "$IMAGE_TAG" | cut -c1-7)"
+            BACKUP_DIR="/srv/nhungcogai-backups"
+            if [ -d "$BACKUP_DIR" ] && [ -w "$BACKUP_DIR" ]; then
+              BACKUP_FILE="${BACKUP_DIR}/pre-deploy-${SHORT_SHA}-$(date +%Y%m%d-%H%M%S).sql.gz"
+              docker compose -f docker-compose.staging.yml exec -T postgres sh -c \
+                'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' \
+                | gzip > "$BACKUP_FILE"
+              test -s "$BACKUP_FILE" && gzip -t "$BACKUP_FILE"
+              echo "Đã sao lưu DB trước migrate: $BACKUP_FILE"
+            fi
+            IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml run --rm --no-deps api node src/api/db/migrate.js up
             IMAGE_TAG="$IMAGE_TAG" docker compose -f docker-compose.staging.yml up -d api web
 
             print_rollback() {
