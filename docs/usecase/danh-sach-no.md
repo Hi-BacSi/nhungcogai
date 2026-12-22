@@ -16,7 +16,7 @@
 
 ### 1.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
 
-> **Ghi chú (2026-12-21 & 2026-12-22):** 4 UC `UC-07`, `UC-29`, `UC-30`, `UC-31` đã hoàn tất và phát hành lên Production ở **v1.1** (xem [pham-vi.md](pham-vi.md); đã đóng `TD-002`). `UC-25` và `UC-26` đã hoàn tất **v1.2** và được merge vào `main` qua PR `#36` (`d36ff9f`). Đợt **v1.3 — Quản lý khách hàng** gồm 2 UC mới (`UC-35`, `UC-36`) đã chốt tài liệu thiết kế và đang triển khai trên nhánh `feat/v1.3-quan-ly-khach-hang`.
+> **Ghi chú (2026-12-21 & 2026-12-22):** 4 UC `UC-07`, `UC-29`, `UC-30`, `UC-31` đã hoàn tất và phát hành lên Production ở **v1.1** (xem [pham-vi.md](pham-vi.md); đã đóng `TD-002`). `UC-25` và `UC-26` đã hoàn tất **v1.2** (PR `#36`, `d36ff9f`). Đợt **v1.3 — Quản lý khách hàng** (`UC-35`, `UC-36`) đã đóng và phát hành ổn định trên Staging & Production bản `v1.3.0` (`052a863`, `PR #37`). Tiếp theo là đợt **v1.4 — Nhập tay đơn hàng lịch sử** (`UC-37`).
 
 | Thứ tự ưu tiên | Mã | Tên Use Case | Nhóm | Lý do | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -27,7 +27,9 @@
 
 > **Chuyển sang đợt v1.2 (2026-12-21, merge `main` PR #36 ngày 2026-12-22):** `UC-25` — Nhắc gọi khách hàng mua lại (`Đã đóng — v1.2 Bước 1, commit fd44fa4, PR #36, Migration 004, SCR-15, npm test 380/380 & E2E 2/2 pass`, `SCR-15`) và `UC-26` — Cập nhật kết quả chăm sóc khách hàng (`Đã đóng — v1.2 Bước 2, commit 1cd9170, PR #36, Migration 005 (customer_care_logs + parent_reminder_id + 3 mã audit), SCR-15 & hồ sơ chăm sóc khách /cham-soc-khach-hang/khach-hang/[id], npm test 397/397 & E2E 3/3 pass`, `SCR-15`).
 >
-> **Chuyển sang đợt v1.3 — Quản lý khách hàng (2026-12-22):** `UC-35` — Quản lý hồ sơ & danh sách khách hàng (`Đã đóng — v1.3 Bước 1: Migration 006 (8 cột mới customers + OPENING_BALANCE + nhắc đầu tiên + 29 mã audit), 4 API + OpenAPI 46 path, SCR-16 /khach-hang & /khach-hang/[id], npm test 413/413 & E2E 1/1 pass`, `SCR-16` `/khach-hang`, `/khach-hang/[id]`) và `UC-36` — Nhập danh sách khách hàng sẵn có & Ẩn danh khách Cách A (`Đã đóng — v1.3 Bước 2: 3 API + OpenAPI 49 path, SCR-16 Nhập CSV/TSV Preview→Commit & Ẩn danh Cách A NĐ 13/2023, npm test xanh & E2E 2/2 pass`, `SCR-16` `/khach-hang`).
+> **Chuyển sang đợt v1.3 — Quản lý khách hàng (2026-12-22):** `UC-35` — Quản lý hồ sơ & danh sách khách hàng (`Đã đóng — v1.3 Bước 1: Migration 006 (8 cột mới customers + OPENING_BALANCE + nhắc đầu tiên + 29 mã audit), 4 API + OpenAPI 46 path, SCR-16 /khach-hang & /khach-hang/[id], npm test 413/413 & E2E 1/1 pass`, `SCR-16` `/khach-hang`, `/khach-hang/[id]`) và `UC-36` — Nhập danh sách khách hàng sẵn có & Ẩn danh khách Cách A (`Đã đóng — v1.3 Bước 2: 3 API + OpenAPI 49 path, SCR-16 Nhập CSV/TSV Preview→Commit & Ẩn danh Cách A NĐ 13/2023, npm test 422/422 & E2E 2/2 pass; đã phát hành Production v1.3.0`, `SCR-16` `/khach-hang`).
+>
+> **Chuyển sang đợt v1.4 — Nhập tay đơn hàng lịch sử (2026-12-22):** `UC-37` — Nhập tay đơn hàng lịch sử (`Đã duyệt — chốt hồ sơ thiết kế v1.4, chuẩn bị triển khai trên nhánh feat/v1.4-don-hang-lich-su`, `SCR-17` `/don-hang/lich-su/tao`).
 
 ### 1.2 BẢN SAU — Could (ưu tiên 11–16)
 

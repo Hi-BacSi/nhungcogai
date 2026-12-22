@@ -1,11 +1,11 @@
-# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3)
+# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4)
 
-> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **Phạm vi v1.2 (`UC-25`, `UC-26`)** và **Phạm vi v1.3 (`UC-35`, `UC-36`)**
-> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`** (bổ sung thuần, không sửa `001`–`005`, tương thích ngược khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
+> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **Phạm vi v1.2 (`UC-25`, `UC-26`)**, **Phạm vi v1.3 (`UC-35`, `UC-36`)** và **Phạm vi v1.4 (`UC-37`)**
+> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`**; v1.4 sẽ tạo **`007_v1_4_historical_orders`** (bổ sung thuần, không sửa `001`–`006`, tương thích ngược 100% khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
 
 | | |
 |---|---|
-| **Phiên bản** | 1.3 (Bản đầu + Đợt nâng cấp v1.1 + v1.2 + v1.3) |
+| **Phiên bản** | 1.4 (Bản đầu + Đợt nâng cấp v1.1 + v1.2 + v1.3 + v1.4) |
 | **Cập nhật lần cuối** | 2026-12-22 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
@@ -318,6 +318,8 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `total_payable_vnd` | `INTEGER` | Không | — | Tổng tiền phải thu (`subtotal_vnd + shipping_fee_customer_vnd`) |
 | `note` | `TEXT` | Có | `NULL` | Ghi chú đơn hàng |
 | `cancel_reason` | `TEXT` | Có | `NULL` | Lý do hủy đơn (bắt buộc khi hủy đơn đã thu tiền) |
+| `is_historical` | `BOOLEAN` | Không | `false` | **v1.4 (`UC-37`)**: Cờ đánh dấu đơn hàng lịch sử nhập tay từ Notion (không kiểm tra/trừ tồn FEFO, không ghi `cashbook_entries`, không tự tạo `care_reminders`) |
+| `historical_cogs_vnd` | `INTEGER` | Có | `NULL` | **v1.4 (`UC-37`)**: Tổng giá vốn thủ công của đơn lịch sử (`>= 0`), bắt buộc khác `NULL` khi `is_historical = true`; `UC-32` cộng vào CTE `cogs` mà không cần `batch_allocations` |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
@@ -335,14 +337,16 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
   - `ck_orders_freeship_no_customer_fee: CHECK (NOT is_first_order_freeship OR shipping_fee_customer_vnd = 0)`
   - `ck_orders_override_implies_freeship: CHECK (NOT is_freeship_overridden OR is_first_order_freeship)`
   - `ck_orders_override_requires_reason: CHECK (NOT is_freeship_overridden OR length(trim(COALESCE(freeship_override_reason, ''))) > 0)`
-  - `ck_orders_delivery_requires_address: CHECK (delivery_method = 'SELF_PICKUP' OR length(trim(COALESCE(delivery_address_snapshot, ''))) > 0)`
-  - `ck_orders_delivery_requires_customer: CHECK (delivery_method = 'SELF_PICKUP' OR (customer_id IS NOT NULL AND customer_phone_snapshot IS NOT NULL))`
+  - `ck_orders_delivery_requires_address: CHECK (delivery_method = 'SELF_PICKUP' OR is_historical = true OR length(trim(COALESCE(delivery_address_snapshot, ''))) > 0)`
+  - `ck_orders_delivery_requires_customer: CHECK (delivery_method = 'SELF_PICKUP' OR is_historical = true OR (customer_id IS NOT NULL AND customer_phone_snapshot IS NOT NULL))`
   - `ck_orders_customer_phone_consistency: CHECK ((customer_id IS NULL) = (customer_phone_snapshot IS NULL))`
   - `ck_orders_preparing_requires_picker: CHECK (status <> 'PREPARING' OR assigned_picker_user_id IS NOT NULL)`
   - `ck_orders_delivering_requires_shipper: CHECK (status <> 'DELIVERING' OR delivery_method = 'SELF_PICKUP' OR assigned_shipper_user_id IS NOT NULL)`
   - `ck_orders_completed_requires_paid: CHECK (status <> 'COMPLETED' OR payment_status = 'PAID')`
   - `ck_orders_cancelled_paid_requires_reason: CHECK (NOT (status = 'CANCELLED' AND payment_status = 'PAID') OR length(trim(COALESCE(cancel_reason, ''))) > 0)`
-- **Chỉ mục:** `uq_orders_order_code_active`, `idx_orders_branch_status_created`, `idx_orders_customer_status_created`, `idx_orders_shipper_status`.
+  - `ck_orders_historical_cogs_valid: CHECK (historical_cogs_vnd IS NULL OR historical_cogs_vnd >= 0)`
+  - `ck_orders_historical_cogs_only_historical: CHECK (NOT is_historical OR historical_cogs_vnd IS NOT NULL)`
+- **Chỉ mục:** `uq_orders_order_code_active`, `idx_orders_branch_status_created`, `idx_orders_customer_status_created`, `idx_orders_shipper_status`, `idx_orders_is_historical` (`(branch_id, is_historical) WHERE deleted_at IS NULL`).
 
 ### 3.11 `order_items` — Dòng sản phẩm trong đơn (chụp giá tại thời điểm đặt)
 
@@ -437,7 +441,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
 | `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
-| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` · `LOYALTY_E8_SKIPPED` · `CARE_OUTCOME_RECORDED` · `CUSTOMER_CARE_PAUSED` · `CUSTOMER_CARE_RESUMED` · `CUSTOMER_CREATED` · `CUSTOMER_UPDATED` · `CUSTOMER_OWNER_CHANGED` · `CUSTOMER_ANONYMIZED` · `CUSTOMER_IMPORTED` · `LOYALTY_OPENING_BALANCE` |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` · `LOYALTY_E8_SKIPPED` · `CARE_OUTCOME_RECORDED` · `CUSTOMER_CARE_PAUSED` · `CUSTOMER_CARE_RESUMED` · `CUSTOMER_CREATED` · `CUSTOMER_UPDATED` · `CUSTOMER_OWNER_CHANGED` · `CUSTOMER_ANONYMIZED` · `CUSTOMER_IMPORTED` · `LOYALTY_OPENING_BALANCE` · `HISTORICAL_ORDER_CREATED` |
 | `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`, `inventory_losses`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `care_reminders`, `customers`) |
 | `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
 | `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
@@ -448,7 +452,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE', 'HISTORICAL_ORDER_CREATED'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
@@ -752,6 +756,7 @@ erDiagram
 | `idx_orders_branch_status_created` | `orders(branch_id, status, created_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: màn hình danh sách đơn `Chờ soạn` / `Chờ mẻ mới` / `Sẵn sàng giao` theo chi nhánh |
 | `idx_orders_customer_status_created` | `orders(customer_id, status, created_at DESC) WHERE deleted_at IS NULL AND customer_id IS NOT NULL` | Partial Index | `UC-09` bước 4 & E7: kiểm tra khách đã có đơn `COMPLETED` **giao tận nơi** (`delivery_method = 'INTERNAL_BIKE'`) để gắn `Freeship đơn đầu` — đơn `SELF_PICKUP` (mua tại quầy/ghé lấy) **không** làm mất quyền freeship; đồng thời phát hiện trùng đơn trong ngày theo `customer_id` |
 | `idx_orders_shipper_status` | `orders(assigned_shipper_user_id, status) WHERE deleted_at IS NULL` | Partial Index | `UC-14` bước 5: shipper chỉ thấy đơn được phân công cho mình |
+| `idx_orders_is_historical` | `orders(branch_id, is_historical) WHERE deleted_at IS NULL` | Partial Index | `UC-37`, `UC-32`: lọc nhanh đơn hàng lịch sử theo chi nhánh và phục vụ đối soát giá vốn lịch sử |
 | `idx_order_items_order_id` | `order_items(order_id) WHERE deleted_at IS NULL` | Partial Index | `UC-09`, `UC-14`: tải chi tiết dòng sản phẩm của đơn |
 | `idx_order_status_histories_order_changed` | `order_status_histories(order_id, changed_at DESC)` | Index | `UC-09`, `UC-14`: hiển thị dòng thời gian chuyển trạng thái trên chi tiết đơn |
 | `idx_batch_allocations_order_item_id` | `batch_allocations(order_item_id)` | Index | `UC-14`, `UC-32`: cộng dồn giá vốn thực xuất theo từng đơn |
@@ -814,6 +819,17 @@ erDiagram
 
 ---
 
+## 5D. Kế hoạch file migration mới cho v1.4 (`007_v1_4_historical_orders`, không sửa `001`–`006`)
+
+> **Ràng buộc tương thích ngược:** giữ nguyên tuyệt đối `001`–`006`. Migration `007` chỉ bổ sung thuần cột mới với mặc định `false`/`NULL` và nới lỏng `CHECK` theo chiều bao trên tập cũ (`ck_audit_logs_action_type` mở rộng 29 → 30 mã), bảo đảm rollback container về `v1.3.0` vẫn tương thích 100%.
+
+- **Tệp `src/api/db/migrations/007_v1_4_historical_orders.up.sql`:**
+  1. `ALTER TABLE orders` thêm `is_historical BOOLEAN NOT NULL DEFAULT false`, `historical_cogs_vnd INTEGER NULL`; thêm `ck_orders_historical_cogs_valid`, `ck_orders_historical_cogs_only_historical`; cập nhật `ck_orders_delivery_requires_address` và `ck_orders_delivery_requires_customer` cho phép `is_historical = true`; tạo index `idx_orders_is_historical`.
+  2. `ALTER TABLE audit_logs`: thay `ck_audit_logs_action_type` mở rộng 29 → **30 mã** (`+HISTORICAL_ORDER_CREATED`).
+- **Tệp `src/api/db/migrations/007_v1_4_historical_orders.down.sql`:** khôi phục `ck_audit_logs_action_type` về 29 mã; thả `idx_orders_is_historical`; khôi phục 2 `ck_orders_delivery_*` ban đầu; xóa 2 `ck_orders_historical_*` và 2 cột mới.
+
+---
+
 ## 6. Quyết định thiết kế đã chốt (2026-12-13, bổ sung 2026-12-14)
 
 > Các quyết định kỹ thuật sau đã được Chủ dự án xác nhận ngày 2026-12-13 làm chuẩn viết migration SQL ở Giai đoạn 4.
@@ -851,3 +867,4 @@ erDiagram
 | 2026-12-21 | **Nâng lên v1.2 (`UC-25`, đóng `TD-025`):** thêm bảng `care_reminders` → **23 bảng**; bổ sung 4 cột chăm sóc & cờ gói tháng trên `customers`; mở rộng `ck_audit_logs_action_type` thêm `LOYALTY_E8_SKIPPED` (20 mã); tạo `004_v1_2_care_reminders.{up,down}.sql` thuần bổ sung, tương thích ngược với Production | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-21 | **Bổ sung `UC-26` (`005_v1_2_customer_care_logs`):** thêm bảng `customer_care_logs` → **24 bảng**; mở rộng `care_reminders` thêm `parent_reminder_id`, nới `ck_care_reminders_reminder_days` lên `1..366` và thu hẹp `uq_care_reminders_source_order_active` cho nhắc gốc; mở rộng `ck_audit_logs_action_type` lên **23 mã** (`CARE_OUTCOME_RECORDED`, `CUSTOMER_CARE_PAUSED`, `CUSTOMER_CARE_RESUMED`) | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36`):** mở rộng `customers` thêm 8 cột (`primary_branch_id`, `source_channel`, `tags`, `note`, `has_prior_delivery_history`, `is_anonymized`, `anonymized_at`, `anonymized_reason`), nới `phone` khi ẩn danh; nới `customer_loyalty_ledgers.order_id` cho `OPENING_BALANCE` và `care_reminders.source_order_id` cho nhắc đầu tiên thủ công; mở rộng `ck_audit_logs_action_type` lên **29 mã**; vẫn **24 bảng**, tạo `006_v1_3_customer_management.{up,down}.sql` thuần bổ sung | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** bổ sung `orders.is_historical` + `orders.historical_cogs_vnd` + 2 `ck_orders_historical_*` + `idx_orders_is_historical`, nới `ck_orders_delivery_requires_address`/`ck_orders_delivery_requires_customer` cho `is_historical = true`; mở rộng `ck_audit_logs_action_type` 29 → **30 mã** (`HISTORICAL_ORDER_CREATED`); vẫn **24 bảng**, tạo `007_v1_4_historical_orders.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |

@@ -40,6 +40,7 @@
 | UC-12 | Áp dụng và duyệt giảm giá ngoại lệ cho người quen | Đơn hàng & Giao hàng | Chủ shop (Admin) duyệt; Sale & CSKH đề xuất; Kế toán chỉ xem | Đã duyệt |
 | UC-14 | Soạn và giao đơn hàng | Đơn hàng & Giao hàng | Vận hành chi nhánh (Bếp & Kho) bước 1–4; Giao hàng (Shipper nội bộ) bước 5 | Đã kiểm thử |
 | UC-16 | Thu tiền đơn hàng | Đơn hàng & Giao hàng | Giao hàng (Shipper nội bộ); Vận hành chi nhánh khi khách ghé lấy | Đã kiểm thử |
+| UC-37 | Nhập tay đơn hàng lịch sử | Đơn hàng & Giao hàng | Chủ shop (Admin) | Đã duyệt |
 | UC-18 | Điều phối giao qua đơn vị vận chuyển ngoài | Đơn hàng & Giao hàng | Sale & CSKH tạo vận đơn; Vận hành chi nhánh bàn giao; Đơn vị vận chuyển ngoài | Đã duyệt |
 | UC-19 | Đăng ký gói tháng cho khách | Gói tháng định kỳ | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã duyệt |
 | UC-21 | Tra cứu tiến độ và thêm hộp lẻ cho gói tháng | Gói tháng định kỳ | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã duyệt |
@@ -772,6 +773,38 @@
 
 ---
 
+#### UC-37 — Nhập tay đơn hàng lịch sử
+
+- **Mã:** `UC-37`
+- **Tên:** Nhập tay đơn hàng lịch sử
+- **Vai trò:**
+  - **Được phép:** Chỉ `Chủ shop (Admin)` — toàn quyền trên mọi chi nhánh (`Toàn hệ thống`).
+  - **Từ chối:** `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)`, `Kế toán` — chặn hoàn toàn (`403 AUTH-002`, ghi `audit_logs.AUTH_DENIED`, ẩn nút `+ Nhập đơn lịch sử`).
+- **Luồng chính:**
+  1. `Chủ shop (Admin)` mở màn hình `SCR-17` (`/don-hang/lich-su/tao`) từ nút `+ Nhập đơn lịch sử` trên `SCR-05` hoặc `SCR-16`, chọn chi nhánh đang hoạt động (`ACTIVE`), ngày bán quá khứ (`paid_date`), hình thức thanh toán (`CASH` / `BANK_TRANSFER`) và phương thức mua (`INTERNAL_BIKE` / `SELF_PICKUP`, mặc định `SELF_PICKUP`).
+  2. Nhập SĐT khách (hoặc gạt `Khách vãng lai không SĐT` khi `SELF_PICKUP`): nếu SĐT chưa có trong hệ thống, hệ thống tự tạo hồ sơ khách mới với `primary_branch_id = branch_id`, `care_owner_user_id = input.care_owner_user_id ?? req.user.id`, `full_name` lấy từ ô nhập, `default_address` nếu có và `has_prior_delivery_history = (delivery_method === 'INTERNAL_BIKE')`; nếu SĐT đã có thì liên kết khách hiện có.
+  3. Chọn sản phẩm/combo (`items` gồm `product_id`, `product_combo_id?`, `paid_quantity`): hệ thống tự cộng `bonus_quantity` theo cấu hình combo (nếu có) và tự tính `loyalty_bonus_quantity = 2` khi `apply_loyalty = true`, khách đang `4/5` và đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền. Hệ thống tự điền sẵn `historical_cogs_vnd = SUM(total_quantity * unit_ref_cost_vnd)` (gồm cả hộp tặng combo và hộp tặng tích điểm) nhưng cho phép `Admin` nhập đè tổng giá vốn tay (`>= 0`).
+  4. `Admin` bấm **`Lưu đơn lịch sử`** → gọi `POST /api/orders/historical` (1 giao dịch DB): tạo `orders` (`status = 'COMPLETED'`, `payment_status = 'PAID'`, `is_historical = true`, `historical_cogs_vnd`, `created_at` giữ thời điểm nhập nhưng `order_payments.paid_at` và `delivery_scheduled_at` lấy đúng `paid_date` quá khứ theo giờ `UTC+7`), `order_items`, `order_status_histories`, `order_payments`, tự tạo khách nếu mới và ghi `audit_logs.HISTORICAL_ORDER_CREATED`. **Tuyệt đối không** kiểm tra tồn, **không** trừ `production_batches`, **không** tạo `batch_allocations`, **không** ghi `cashbook_entries`/`cod_remittances`, **không** tự tạo `care_reminders` (trừ khi bật tùy chọn `create_care_reminder = true` và `due_date >= hôm nay`).
+  5. Khi `apply_loyalty = true` và khách không vãng lai: chạy luồng chốt tích điểm theo đúng luật `UC-16` (khách `0..3` → `EARN (+1)` tối đa `4/5`; khách `4/5` → cặp `EARN (+1)` + `REDEEM (-5)` về `0/5`). Hệ thống chặn cộng điểm nếu khách đã có bút toán `OPENING_BALANCE` (`409 BIZ-020`). Đơn lịch sử hiển thị nhãn `Đơn lịch sử` trên `SCR-05`/`SCR-07`/`SCR-16` và tự động cộng vào doanh thu (`order_payments.paid_at`) và giá vốn (`orders.historical_cogs_vnd`) trên `UC-32` đúng kỳ quá khứ.
+  6. Nhập nhầm chỉ hủy được bởi `Admin` qua `POST /api/orders/:id/cancel` kèm lý do bắt buộc (`BIZ-010`): chuyển `CANCELLED`, ghi `audit_logs.ORDER_PAID_CANCELLED`, hoàn điểm (`EARN_REVERT`/`REDEEM_REVERT`) nếu đơn từng ghi sổ tích điểm, tự loại khỏi `UC-32` & chỉ số khách, không hoàn kho FEFO và không ghi bút toán đảo sổ quỹ.
+- **Luồng ngoại lệ:**
+  - **E1 (Tại bước 1–2 — Thiếu trường bắt buộc, SĐT sai định dạng `VAL-002`, hoặc khách vãng lai không phải `SELF_PICKUP`):** Hệ thống chặn lưu và trả `400 VAL-001`/`VAL-002` hoặc `422 VAL-003`.
+  - **E2 (Tại bước 1 — Chi nhánh `NOT_OPENED`/`PAUSED`, ngày bán ở tương lai hoặc chi nhánh không tồn tại):** Hệ thống chặn và trả `409 BIZ-003`, `422 VAL-004` hoặc `404 APP-002`.
+  - **E3 (Tại bước 4–5 — Khách đã có `OPENING_BALANCE` nhưng gửi `apply_loyalty = true`):** Hệ thống từ chối `409 BIZ-020` và hướng dẫn tắt `apply_loyalty` để tránh cộng trùng điểm.
+  - **E4 (Tại bước 3–5 — Đơn có `loyalty_bonus_quantity > 0` sai luật tích điểm):** Trả `422 BIZ-013` hoặc `409 BIZ-012` đúng theo luật `UC-09`.
+  - **E5 (Tại bước 4 — Khách đã bị ẩn danh hoặc khách không hợp lệ):** Trả `409 BIZ-018` (không cho gắn đơn vào khách đã ẩn danh).
+  - **E6 (Mọi bước — Vai trò không phải `Admin` gọi API hoặc cố hủy đơn lịch sử):** Trả `403 AUTH-002` và ghi `audit_logs.AUTH_DENIED`.
+- **Tiêu chí chấp nhận:**
+  - **TC-143:** Khi `Admin` nhập đơn lịch sử có ngày bán quá khứ hợp lệ, hệ thống tạo đơn `COMPLETED`/`PAID` với `is_historical = true`, `order_payments.paid_at` đúng ngày quá khứ, doanh thu và giá vốn xuất hiện đúng kỳ trên `UC-32`, đồng thời `production_batches`/`batch_allocations`/`cashbook_entries`/`cod_remittances` không thay đổi.
+  - **TC-144:** Khi bỏ trống `historical_cogs_vnd`, hệ thống tự tính theo giá vốn tham chiếu (`SUM(total_quantity * unit_ref_cost_vnd)` gồm cả hộp tặng combo & tích điểm); khi `Admin` nhập tay `historical_cogs_vnd >= 0`, hệ thống lưu và dùng đúng số nhập.
+  - **TC-145:** Khi `apply_loyalty = true` với đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền: khách `0..3` được ghi `EARN (+1)` (tối đa `4/5`); khách đang `4/5` được gắn `loyalty_bonus_quantity = 2` và ghi cặp `EARN (+1)` + `REDEEM (-5)` đưa thẻ về `0/5`; đơn dưới 5 hũ hoặc `apply_loyalty = false` không ghi sổ tích điểm.
+  - **TC-146:** Khi khách đã có bút toán `OPENING_BALANCE` mà gửi `apply_loyalty = true`, hệ thống trả `409 BIZ-020` và không tạo đơn; tắt `apply_loyalty = false` thì lưu thành công.
+  - **TC-147:** Khi nhập đơn có SĐT mới, hệ thống tự tạo hồ sơ khách (`primary_branch_id = branch_id`, `care_owner_user_id = input.care_owner_user_id ?? req.user.id`, `has_prior_delivery_history = true` nếu `INTERNAL_BIKE` và `false` nếu `SELF_PICKUP`); mặc định không tạo `care_reminders`; khi bật `create_care_reminder = true` chỉ tạo nhắc nếu `due_date >= hôm nay (UTC+7)`.
+  - **TC-148:** Khi `Admin` hủy đơn lịch sử kèm lý do bắt buộc, đơn chuyển `CANCELLED`, ghi `audit_logs.ORDER_PAID_CANCELLED`, tự thu hồi điểm (`EARN_REVERT`/`REDEEM_REVERT`) nếu từng tích điểm, loại khỏi `UC-32` & chỉ số khách, không hoàn kho FEFO và không ghi bút toán đảo sổ quỹ; thiếu lý do → `422 BIZ-010`.
+  - **TC-149:** Khi `Sale & CSKH`, `Vận hành`, `Giao hàng` hoặc `Kế toán` gọi `POST /api/orders/historical` → `403 AUTH-002` + `audit_logs.AUTH_DENIED`; ngày bán ở tương lai → `422 VAL-004`; chi nhánh `NOT_OPENED`/`PAUSED` → `409 BIZ-003`.
+
+---
+
 ### Phân hệ 6: Tài chính & Báo cáo
 
 #### UC-29 — Ghi nhận chi phí vận hành chi nhánh
@@ -872,8 +905,8 @@
   1. `Chủ shop (Admin)` hoặc `Kế toán` mở màn hình Báo cáo Lãi Lỗ và chọn kỳ báo cáo (tuần / tháng / khoảng ngày tùy chọn).
   2. Hệ thống tự động tổng hợp và hiển thị 3 phần số liệu tách biệt: `Chi nhánh Sài Gòn`, `Chi nhánh Bảo Lộc` và `Tổng hợp toàn hệ thống`.
   3. Mỗi phần số liệu bóc tách rõ ràng các cấu phần:
-     - **Doanh thu thực thu** (đơn lẻ sau giảm giá người quen + doanh thu gói tháng).
-     - **Chi phí nguyên liệu / Giá vốn hàng bán** (bao gồm giá vốn hộp tặng kèm combo ghi nhận từ `UC-09`, **giá vốn hộp tặng Thẻ tích điểm** ghi nhận trên `orders`/`order_items` tại `UC-09` — tính theo chi nhánh xuất hàng — và hộp hao hụt/xuất không thu tiền `UC-07`).
+     - **Doanh thu thực thu** (đơn lẻ sau giảm giá người quen + doanh thu gói tháng; bao gồm cả đơn hàng lịch sử `UC-37` ghi nhận theo `order_payments.paid_at` đúng ngày quá khứ).
+     - **Chi phí nguyên liệu / Giá vốn hàng bán** (bao gồm giá vốn hộp tặng kèm combo ghi nhận từ `UC-09`, **giá vốn hộp tặng Thẻ tích điểm** ghi nhận trên `orders`/`order_items` tại `UC-09` — tính theo chi nhánh xuất hàng — hộp hao hụt/xuất không thu tiền `UC-07`, và giá vốn đơn hàng lịch sử lấy từ `orders.historical_cogs_vnd` nếu có).
      - **Chi phí vận hành** (xăng ship, điện tủ lạnh, phí ship shop chịu — `UC-29`, `UC-18`).
      - **Chi phí marketing** phân bổ cho chi nhánh (`UC-30`).
      - **Lợi nhuận ròng** (`Doanh thu - Tổng chi phí`) làm cơ sở chia lợi nhuận cho 5 founder.
