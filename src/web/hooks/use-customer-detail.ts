@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getMe, type MeResponse } from "@/api/auth";
 import {
+  anonymizeCustomer,
   fetchCustomerDetail,
   updateCustomer,
   type CustomerDetailResponse,
@@ -71,6 +72,27 @@ export function useCustomerDetail(customerId: string) {
     [customerId, load],
   );
 
+  const anonymizeProfile = useCallback(
+    async (
+      reason: string,
+    ): Promise<
+      | { ok: true; cancelledRemindersCount: number }
+      | { ok: false; error: MappedApiError }
+    > => {
+      setSubmitting(true);
+      try {
+        const res = await anonymizeCustomer(customerId, reason);
+        await load(true);
+        return { ok: true, cancelledRemindersCount: res.cancelled_reminders_count };
+      } catch (err) {
+        return { ok: false, error: mapApiError(err) };
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [customerId, load],
+  );
+
   return {
     me,
     isAdmin,
@@ -81,5 +103,6 @@ export function useCustomerDetail(customerId: string) {
     submitting,
     reload: () => void load(false),
     saveProfile,
+    anonymizeProfile,
   };
 }

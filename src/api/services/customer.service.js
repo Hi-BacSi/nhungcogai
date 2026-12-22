@@ -16,6 +16,12 @@ import { formatLocalDateYmd, isValidCalendarYmd } from "../lib/date-vn.js";
 import { isValidVnPhone, normalizePhone } from "../lib/phone.js";
 import { parseSort } from "../lib/query-helpers.js";
 import { hasAnyRole, resolveAllowedBranchIds } from "../lib/scope.js";
+import {
+  buildImportTemplateCsv,
+  MAX_IMPORT_REASON_LENGTH,
+  MAX_IMPORT_ROWS,
+  validateAndClassifyImportRows,
+} from "./customer-import.helper.js";
 
 /** Số ký tự tối thiểu để bắt đầu tra cứu (VAL-006). */
 const MIN_KEYWORD_LENGTH = 3;
@@ -719,6 +725,193 @@ export function createCustomerService({
         }
 
         return { customer: formatCustomerRow(full ?? existing) };
+      });
+    },
+
+    /** Tải tệp CSV mẫu nhập khách hàng (UC-36). */
+    async getImportTemplate({ authUser }) {
+      const scope = resolveAllowedBranchIds(authUser, [ROLES.ADMIN, ROLES.SALE_CSKH]);
+      if (!scope.hasAccess) {
+        await recordAuthDenied({ authUser, reason: "Không đủ quyền tải tệp mẫu nhập khách hàng" });
+        throw new AppError("AUTH-002");
+      }
+      return {
+        filename: "mau-nhap-khach-hang.csv",
+        content: buildImportTemplateCsv(),
+      };
+    },
+
+    /** Xem trước (PREVIEW) hoặc lưu (COMMIT) danh sách khách nhập từ CSV/Excel (UC-36). */
+    async importCustomers({ authUser, payload = {} }) {
+      const scope = resolveAllowedBranchIds(authUser, [ROLES.ADMIN, ROLES.SALE_CSKH]);
+      if (!scope.hasAccess) {
+        await recordAuthDenied({ authUser, reason: "Không đủ quyền nhập danh sách khách hàng" });
+        throw new AppError("AUTH-002");
+      }
+      const rows = payload.rows;
+      if (!Array.isArray(rows)) {
+        throw new AppError("VAL-001", [{ field: "rows", issue: "REQUIRED" }]);
+      }
+      if (rows.length === 0 || rows.length > MAX_IMPORT_ROWS) {
+        throw new AppError("BIZ-019", [{ field: "rows", issue: "INVALID_ROW_COUNT" }]);
+      }
+      const isAdmin = hasAnyRole(authUser, [ROLES.ADMIN]);
+      const mode = payload.mode === "COMMIT" ? "COMMIT" : "PREVIEW";
+      const duplicateStrategy = payload.duplicate_strategy === "FILL_EMPTY" ? "FILL_EMPTY" : "SKIP";
+
+      async function classifyWithContext(client) {
+        const phones = Array.from(
+          new Set(rows.map((r) => normalizePhone(r?.phone ?? "")).filter((p) => isValidVnPhone(p))),
+        );
+        const usernames = Array.from(
+          new Set(rows.map((r) => String(r?.care_owner_username ?? "").trim()).filter(Boolean)),
+        );
+        const [activeBranches, users, existingCustomers] = client
+          ? [
+              await customerRepository.listActiveBranches(client),
+              await customerRepository.findActiveUsersByUsernames(usernames, client),
+              await customerRepository.findCustomersByPhones(phones, client),
+            ]
+          : await Promise.all([
+              customerRepository.listActiveBranches(null),
+              customerRepository.findActiveUsersByUsernames(usernames, null),
+              customerRepository.findCustomersByPhones(phones, null),
+            ]);
+        return validateAndClassifyImportRows({
+          rows,
+          authUser,
+          isAdmin,
+          scope,
+          duplicateStrategy,
+          existingByPhone: new Map(existingCustomers.filter((c) => c.phone).map((c) => [c.phone, c])),
+          activeBranches,
+          usersByUsername: new Map(users.map((u) => [String(u.username).toLowerCase(), u])),
+          defaultBranchId: activeBranches[0]?.id ?? null,
+        });
+      }
+
+      async function assertNotForbidden(classified) {
+        if (!classified.forbiddenViolation) return;
+        await recordAuthDenied({
+          authUser,
+          reason: `SALE_CSKH không được gửi trường ${classified.forbiddenViolation} khi nhập khách`,
+        });
+        throw new AppError("AUTH-002", [
+          { field: classified.forbiddenViolation, issue: "ADMIN_ONLY" },
+        ]);
+      }
+
+      if (mode === "PREVIEW") {
+        const classified = await classifyWithContext(null);
+        await assertNotForbidden(classified);
+        return { mode: "PREVIEW", summary: classified.summary, results: classified.results };
+      }
+
+      return customerRepository.withTransaction(async (client) => {
+        const classified = await classifyWithContext(client);
+        await assertNotForbidden(classified);
+        const { summary, results, toCreate, toUpdate } = classified;
+        if (toCreate.length + toUpdate.length === 0) {
+          throw new AppError("BIZ-019", [{ field: "rows", issue: "NO_VALID_ROWS" }]);
+        }
+        const inserted = await customerRepository.bulkInsertCustomers(toCreate, client).catch((err) => {
+          if (isUniquePhoneViolation(err)) {
+            throw new AppError("BIZ-018", [{ field: "phone", issue: "DUPLICATE_PHONE" }]);
+          }
+          throw err;
+        });
+        if (toUpdate.length > 0) {
+          await customerRepository.bulkFillEmptyCustomers(toUpdate, client);
+        }
+        const byPhone = new Map(inserted.map((c) => [c.phone, c]));
+        const ledgers = await customerRepository.bulkInsertOpeningLoyaltyLedgers(
+          toCreate
+            .filter((r) => r.openingStamps > 0 && byPhone.has(r.phone))
+            .map((r) => ({
+              customerId: byPhone.get(r.phone).id,
+              branchId: byPhone.get(r.phone).primary_branch_id ?? r.primaryBranchId,
+              createdByUserId: authUser.id,
+              deltaStamps: r.openingStamps,
+              note: r.openingReason,
+            })),
+          client,
+        );
+        await auditLogRepository?.recordAuditLog?.(
+          {
+            actorUserId: authUser.id,
+            branchId: null,
+            actionType: AUDIT_ACTIONS.CUSTOMER_IMPORTED,
+            entityType: "customers",
+            entityId: null,
+            afterValue: {
+              summary,
+              duplicate_strategy: duplicateStrategy,
+              opening_loyalty_count: ledgers.length,
+            },
+            reason: `Nhập danh sách khách hàng (${duplicateStrategy})`,
+          },
+          client,
+        );
+        return { mode: "COMMIT", summary, results };
+      });
+    },
+
+    /** Ẩn danh khách Cách A (NĐ 13/2023) — chỉ ADMIN (UC-36). */
+    async anonymizeCustomer({ authUser, customerId, payload = {} }) {
+      const isAdmin = hasAnyRole(authUser, [ROLES.ADMIN]);
+      if (!isAdmin) {
+        await recordAuthDenied({
+          authUser,
+          entityId: customerId ?? null,
+          reason: "Chỉ ADMIN được ẩn danh khách hàng",
+        });
+        throw new AppError("AUTH-002");
+      }
+      const rawReason = typeof payload?.reason === "string" ? payload.reason.trim() : "";
+      if (!rawReason) throw new AppError("BIZ-010", [{ field: "reason", issue: "REQUIRED" }]);
+      if (rawReason.length > MAX_IMPORT_REASON_LENGTH) {
+        throw new AppError("VAL-001", [{ field: "reason", issue: "TOO_LONG" }]);
+      }
+      return customerRepository.withTransaction(async (client) => {
+        const existing = await customerRepository.findByIdForUpdate(customerId, client);
+        if (!existing) throw new AppError("APP-002");
+        if (existing.is_anonymized) {
+          throw new AppError("BIZ-018", [{ field: "id", issue: "ANONYMIZED" }]);
+        }
+        const updated = await customerRepository.anonymizeCustomerById(
+          existing.id,
+          { reason: rawReason },
+          client,
+        );
+        if (!updated) throw new AppError("BIZ-018", [{ field: "id", issue: "ANONYMIZED" }]);
+        const cancelledRemindersCount =
+          await customerRepository.cancelPendingRemindersByCustomerId(existing.id, client);
+        await auditLogRepository?.recordAuditLog?.(
+          {
+            actorUserId: authUser.id,
+            branchId: existing.primary_branch_id ?? null,
+            actionType: AUDIT_ACTIONS.CUSTOMER_ANONYMIZED,
+            entityType: "customers",
+            entityId: existing.id,
+            beforeValue: { full_name: existing.full_name, phone: existing.phone },
+            afterValue: {
+              full_name: "Khách đã ẩn danh",
+              is_anonymized: true,
+              cancelled_reminders_count: cancelledRemindersCount,
+            },
+            reason: rawReason,
+          },
+          client,
+        );
+        return {
+          customer: {
+            id: updated.id,
+            full_name: updated.full_name,
+            is_anonymized: Boolean(updated.is_anonymized),
+            anonymized_at: updated.anonymized_at,
+          },
+          cancelled_reminders_count: cancelledRemindersCount,
+        };
       });
     },
   };

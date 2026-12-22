@@ -9,6 +9,7 @@ import type {
 } from "@/api/customers";
 import { CustomerFilters } from "@/components/features/customers/CustomerFilters";
 import { CustomerFormModal } from "@/components/features/customers/CustomerFormModal";
+import { CustomerImportModal } from "@/components/features/customers/CustomerImportModal";
 import { CustomerTable } from "@/components/features/customers/CustomerTable";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +40,7 @@ export default function CustomersPage() {
   } = useCustomers();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerDirectoryItem | null>(null);
   const [apiError, setApiError] = useState<MappedApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,9 +92,14 @@ export default function CustomersPage() {
           </p>
         </div>
         {canView && (
-          <Button variant="primary" onClick={openCreate}>
-            + Thêm khách hàng
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setImportOpen(true)}>
+              Nhập từ CSV/Excel
+            </Button>
+            <Button variant="primary" onClick={openCreate}>
+              + Thêm khách hàng
+            </Button>
+          </div>
         )}
       </div>
 
@@ -183,6 +190,16 @@ export default function CustomersPage() {
         apiError={apiError}
         onSubmit={handleSave}
         onClose={() => setModalOpen(false)}
+      />
+
+      <CustomerImportModal
+        open={importOpen}
+        isAdmin={isAdmin}
+        onClose={() => setImportOpen(false)}
+        onCommitted={() => {
+          setNotice("Đã lưu danh sách khách hàng nhập khẩu.");
+          reload();
+        }}
       />
     </div>
   );

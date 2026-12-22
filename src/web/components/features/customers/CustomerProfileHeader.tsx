@@ -16,11 +16,20 @@ import {
 export interface CustomerProfileHeaderProps {
   detail: CustomerDetailResponse;
   canEdit: boolean;
+  isAdmin: boolean;
   onEdit: () => void;
+  onAnonymize: () => void;
 }
 
-export function CustomerProfileHeader({ detail, canEdit, onEdit }: CustomerProfileHeaderProps) {
+export function CustomerProfileHeader({
+  detail,
+  canEdit,
+  isAdmin,
+  onEdit,
+  onAnonymize,
+}: CustomerProfileHeaderProps) {
   const { customer, stats } = detail;
+  const anonymized = Boolean(customer.is_anonymized);
 
   return (
     <section
@@ -37,6 +46,7 @@ export function CustomerProfileHeader({ detail, canEdit, onEdit }: CustomerProfi
             {customer.care_owner_name ?? "—"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
+            {anonymized && <Badge label="Đã ẩn danh" tone="danger" />}
             <Badge
               label={getCareStatusLabel(customer.care_status)}
               tone={customer.care_status === "PAUSED" ? "warning" : "success"}
@@ -52,12 +62,12 @@ export function CustomerProfileHeader({ detail, canEdit, onEdit }: CustomerProfi
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canEdit && (
+          {canEdit && !anonymized && (
             <Button variant="secondary" onClick={onEdit}>
               Sửa hồ sơ
             </Button>
           )}
-          {customer.phone && (
+          {!anonymized && customer.phone && (
             <Link
               href={`/don-hang/tao?phone=${encodeURIComponent(customer.phone)}`}
               className="inline-flex items-center justify-center rounded-md font-medium"
@@ -71,6 +81,11 @@ export function CustomerProfileHeader({ detail, canEdit, onEdit }: CustomerProfi
             >
               + Tạo đơn mới
             </Link>
+          )}
+          {isAdmin && !anonymized && (
+            <Button variant="danger" onClick={onAnonymize}>
+              Ẩn danh khách
+            </Button>
           )}
         </div>
       </div>

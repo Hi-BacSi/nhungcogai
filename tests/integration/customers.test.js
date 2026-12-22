@@ -551,6 +551,112 @@ async function buildCustomersHarness() {
     async findFirstActiveBranch() {
       return branches.find((b) => b.status === "ACTIVE") ?? null;
     },
+    async listActiveBranches() {
+      return branches.filter((b) => b.status === "ACTIVE");
+    },
+    async findCustomersByPhones(phones) {
+      return state.customers.filter((c) => !c.deleted_at && c.phone && phones.includes(c.phone));
+    },
+    async findActiveUsersByUsernames(usernames) {
+      const lowered = usernames.map((u) => String(u).toLowerCase());
+      return [...users.values()].filter((u) => lowered.includes(String(u.username).toLowerCase()));
+    },
+    async bulkInsertCustomers(rows) {
+      const inserted = [];
+      for (const data of rows) {
+        if (state.customers.some((c) => !c.deleted_at && c.phone === data.phone)) {
+          throw Object.assign(new Error("duplicate phone"), {
+            code: "23505",
+            constraint: "uq_customers_phone_active",
+          });
+        }
+        const row = {
+          id: nextId++,
+          phone: data.phone,
+          full_name: data.fullName,
+          default_address: data.defaultAddress ?? null,
+          primary_branch_id: data.primaryBranchId ?? null,
+          care_owner_user_id: data.careOwnerUserId,
+          source_channel: data.sourceChannel ?? null,
+          tags: data.tags ?? [],
+          note: data.note ?? null,
+          has_prior_delivery_history: Boolean(data.hasPriorDeliveryHistory),
+          is_anonymized: false,
+          anonymized_at: null,
+          anonymized_reason: null,
+          care_status: "ACTIVE",
+          care_pause_reason: null,
+          care_paused_at: null,
+          has_active_monthly_plan: false,
+          loyalty_stamp_count: Number(data.loyaltyStampCount ?? data.openingStamps ?? 0),
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          deleted_at: null,
+        };
+        state.customers.push(row);
+        inserted.push(row);
+      }
+      return inserted;
+    },
+    async bulkFillEmptyCustomers(rows) {
+      const updated = [];
+      for (const r of rows) {
+        const c = state.customers.find((x) => Number(x.id) === Number(r.id) && !x.deleted_at && !x.is_anonymized);
+        if (!c) continue;
+        if (r.defaultAddress && !String(c.default_address ?? "").trim()) c.default_address = r.defaultAddress;
+        if (r.primaryBranchId && c.primary_branch_id == null) c.primary_branch_id = r.primaryBranchId;
+        if (r.sourceChannel && !c.source_channel) c.source_channel = r.sourceChannel;
+        if (r.tags?.length && (!c.tags || c.tags.length === 0)) c.tags = r.tags;
+        if (r.note && !String(c.note ?? "").trim()) c.note = r.note;
+        c.updated_at = new Date().toISOString();
+        updated.push(c);
+      }
+      return updated;
+    },
+    async bulkInsertOpeningLoyaltyLedgers(rows) {
+      const inserted = [];
+      for (const r of rows) {
+        const row = {
+          id: nextId++,
+          customer_id: r.customerId,
+          order_id: null,
+          branch_id: r.branchId,
+          created_by_user_id: r.createdByUserId,
+          event_type: "OPENING_BALANCE",
+          delta_stamps: r.deltaStamps,
+          note: r.note,
+          created_at: new Date().toISOString(),
+        };
+        state.loyaltyLedgers.push(row);
+        inserted.push(row);
+      }
+      return inserted;
+    },
+    async anonymizeCustomerById(id, { reason }) {
+      const c = state.customers.find((x) => Number(x.id) === Number(id) && !x.deleted_at && !x.is_anonymized);
+      if (!c) return null;
+      c.full_name = "Khách đã ẩn danh";
+      c.phone = null;
+      c.default_address = null;
+      c.note = null;
+      c.tags = [];
+      c.is_anonymized = true;
+      c.anonymized_at = new Date().toISOString();
+      c.anonymized_reason = reason;
+      c.updated_at = new Date().toISOString();
+      return c;
+    },
+    async cancelPendingRemindersByCustomerId(customerId) {
+      let count = 0;
+      for (const r of state.careReminders) {
+        if (Number(r.customer_id) === Number(customerId) && r.status === "PENDING") {
+          r.status = "CANCELLED";
+          r.closed_at = new Date().toISOString();
+          count++;
+        }
+      }
+      return count;
+    },
   };
 
   const orderRepository = {
@@ -984,6 +1090,359 @@ describe("UC-35 /api/customers — Quản lý hồ sơ & danh sách khách hàng
       const res = await request(app).get("/api/customers/directory").set("Cookie", cookie);
       expect(res.status).toBe(403);
       expect(res.body.code).toBe("AUTH-002");
+    }
+  });
+});
+
+describe("Checklist UC-36 · Nhập CSV & Ẩn danh Cách A (Integration)", () => {
+  it("GET /api/customers/import-template: ADMIN & SALE_CSKH nhận CSV UTF-8 BOM đủ 11 cột + 1 dòng ví dụ; 3 vai khác 403 AUTH-002 + AUTH_DENIED", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+    const saleX = await loginAs("sale.x@local");
+
+    const resAdmin = await request(app)
+      .get("/api/customers/import-template")
+      .set("Cookie", admin);
+    expect(resAdmin.status).toBe(200);
+    expect(resAdmin.headers["content-type"]).toContain("text/csv");
+    expect(resAdmin.text.startsWith("\uFEFF")).toBe(true);
+    const lines = resAdmin.text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe(
+      "phone,full_name,default_address,primary_branch_id,care_owner_username,source_channel,tags,note,has_prior_delivery_history,opening_loyalty_stamps,opening_loyalty_reason",
+    );
+
+    const resSale = await request(app)
+      .get("/api/customers/import-template")
+      .set("Cookie", saleX);
+    expect(resSale.status).toBe(200);
+
+    const unauth = await request(app).get("/api/customers/import-template");
+    expect(unauth.status).toBe(401);
+    expect(unauth.body.code).toBe("AUTH-001");
+
+    for (const username of ["bep.sg@local", "shipper.sg@local", "ketoan@local"]) {
+      const cookie = await loginAs(username);
+      const res = await request(app).get("/api/customers/import-template").set("Cookie", cookie);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("AUTH-002");
+    }
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(true);
+  });
+
+  it("TC-141: ADMIN import 3 dòng mới + 1 dòng trùng FILL_EMPTY → 3 khách mới, chỉ điền trường trống, không đè đơn/điểm tích, ghi CUSTOMER_IMPORTED", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+
+    // Khách B (id 11) có default_address sẵn nhưng note = null, source_channel = FACEBOOK
+    const rows = [
+      { phone: "0909000101", full_name: "Khách Mới 1", source_channel: "ZALO" },
+      { phone: "0909000102", full_name: "Khách Mới 2", source_channel: "FACEBOOK" },
+      {
+        phone: "0909000103",
+        full_name: "Khách Mới 3",
+        source_channel: "TIKTOK",
+        opening_loyalty_stamps: 3,
+        opening_loyalty_reason: "Khách cũ Zalo",
+      },
+      {
+        phone: "0908222333",
+        full_name: "Tên Không Được Đè",
+        default_address: "Địa chỉ Không Được Đè",
+        note: "Ghi chú bổ sung FILL_EMPTY",
+      },
+    ];
+
+    const preview = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", admin)
+      .send({ mode: "PREVIEW", duplicate_strategy: "FILL_EMPTY", rows });
+    expect(preview.status).toBe(200);
+    expect(preview.body.summary).toEqual({
+      total: 4,
+      valid: 4,
+      created: 3,
+      updated: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(state.customers).toHaveLength(3);
+
+    const ordersBefore = state.orders.filter((o) => o.customer_id === 11).length;
+    const commit = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", admin)
+      .send({ mode: "COMMIT", duplicate_strategy: "FILL_EMPTY", rows });
+    expect(commit.status).toBe(201);
+    expect(commit.body.summary).toEqual({
+      total: 4,
+      valid: 4,
+      created: 3,
+      updated: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(state.customers).toHaveLength(6);
+
+    const dup = state.customers.find((c) => c.phone === "0908222333");
+    expect(dup.full_name).toBe("Khách B");
+    expect(dup.default_address).toBe("2 Lê Lợi, Q1");
+    expect(dup.note).toBe("Ghi chú bổ sung FILL_EMPTY");
+    expect(dup.loyalty_stamp_count).toBe(0);
+    const opened = state.customers.find((c) => c.phone === "0909000103");
+    expect(opened.loyalty_stamp_count).toBe(3);
+    expect(state.loyaltyLedgers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          customer_id: opened.id,
+          event_type: "OPENING_BALANCE",
+          delta_stamps: 3,
+          note: "Khách cũ Zalo",
+        }),
+      ]),
+    );
+    expect(state.orders.filter((o) => o.customer_id === 11).length).toBe(ordersBefore);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_IMPORTED)).toBe(true);
+  });
+
+  it("TC-142: ADMIN ẩn danh khách có 2 đơn hoàn tất → đổi tên, xóa PII, đóng nhắc PENDING, ghi CUSTOMER_ANONYMIZED, giữ nguyên 2 đơn & doanh thu 135.000 đ", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+    const saleX = await loginAs("sale.x@local");
+    state.careReminders.push({
+      id: 90,
+      customer_id: 10,
+      branch_id: 1,
+      assigned_sale_user_id: 2,
+      status: "PENDING",
+      deleted_at: null,
+    });
+
+    // Thiếu reason → 422 BIZ-010
+    const noReason = await request(app)
+      .post("/api/customers/10/anonymize")
+      .set("Cookie", admin)
+      .send({ reason: "   " });
+    expect(noReason.status).toBe(422);
+    expect(noReason.body.code).toBe("BIZ-010");
+
+    // Sale & CSKH gọi → 403 AUTH-002 + AUTH_DENIED
+    const denied = await request(app)
+      .post("/api/customers/10/anonymize")
+      .set("Cookie", saleX)
+      .send({ reason: "Khách yêu cầu" });
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe("AUTH-002");
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(true);
+
+    const ok = await request(app)
+      .post("/api/customers/10/anonymize")
+      .set("Cookie", admin)
+      .send({ reason: "Khách yêu cầu xóa dữ liệu theo NĐ 13/2023" });
+    expect(ok.status).toBe(200);
+    expect(ok.body.customer.full_name).toBe("Khách đã ẩn danh");
+    expect(ok.body.customer.is_anonymized).toBe(true);
+    expect(ok.body.customer.anonymized_at).toBeTruthy();
+    expect(ok.body.cancelled_reminders_count).toBe(1);
+
+    const row = state.customers.find((c) => c.id === 10);
+    expect(row.phone).toBeNull();
+    expect(row.default_address).toBeNull();
+    expect(row.note).toBeNull();
+    expect(row.tags).toEqual([]);
+    expect(state.careReminders.find((r) => r.id === 90).status).toBe("CANCELLED");
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_ANONYMIZED)).toBe(true);
+
+    // 2 đơn COMPLETED cũ & doanh thu vẫn giữ nguyên 135.000 đ
+    const completedOrders = state.orders.filter(
+      (o) => o.customer_id === 10 && o.status === "COMPLETED" && !o.deleted_at,
+    );
+    expect(completedOrders).toHaveLength(2);
+    const revenue = completedOrders.reduce((sum, o) => {
+      const p = state.payments.find((x) => x.order_id === o.id);
+      return sum + (p?.amount_paid_vnd ?? o.total_payable_vnd);
+    }, 0);
+    expect(revenue).toBe(135000);
+
+    // Gọi lại lần 2 → 409 BIZ-018
+    const again = await request(app)
+      .post("/api/customers/10/anonymize")
+      .set("Cookie", admin)
+      .send({ reason: "Lần 2" });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("BIZ-018");
+  });
+
+  it("4 hướng tiêu cực UC-36: thiếu trường, sai kiểu/vượt biên, gửi đúp song song Promise.all, 401 & 403 3 vai trò", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+    const saleX = await loginAs("sale.x@local");
+
+    // (1) Bỏ trống trường bắt buộc
+    const missingRows = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", admin)
+      .send({ mode: "PREVIEW" });
+    expect(missingRows.status).toBe(400);
+    expect(missingRows.body.code).toBe("VAL-001");
+
+    const emptyRows = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", admin)
+      .send({ mode: "PREVIEW", rows: [] });
+    expect(emptyRows.status).toBe(422);
+    expect(emptyRows.body.code).toBe("BIZ-019");
+
+    // (2) Sai kiểu / vượt biên
+    const badId = await request(app)
+      .post("/api/customers/abc/anonymize")
+      .set("Cookie", admin)
+      .send({ reason: "x" });
+    expect(badId.status).toBe(400);
+    expect(badId.body.code).toBe("VAL-001");
+
+    const rows501 = Array.from({ length: 501 }, (_, i) => ({
+      phone: `0908${String(100000 + i)}`,
+      full_name: `K${i}`,
+    }));
+    const overLimit = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", admin)
+      .send({ mode: "PREVIEW", rows: rows501 });
+    expect(overLimit.status).toBe(422);
+    expect(overLimit.body.code).toBe("BIZ-019");
+
+    const reason501 = await request(app)
+      .post("/api/customers/10/anonymize")
+      .set("Cookie", admin)
+      .send({ reason: "a".repeat(501) });
+    expect(reason501.status).toBe(400);
+    expect(reason501.body.code).toBe("VAL-001");
+
+    const note501 = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", admin)
+      .send({
+        mode: "PREVIEW",
+        rows: [{ phone: "0908555777", full_name: "Khách Note 501", note: "a".repeat(501) }],
+      });
+    expect(note501.status).toBe(200);
+    expect(note501.body.results[0].status).toBe("FAILED");
+
+    // (3a) Gửi đúp song song 2 request anonymize → 1×200 + 1×409 BIZ-018
+    const [a1, a2] = await Promise.all([
+      request(app).post("/api/customers/11/anonymize").set("Cookie", admin).send({ reason: "Đúp 1" }),
+      request(app).post("/api/customers/11/anonymize").set("Cookie", admin).send({ reason: "Đúp 2" }),
+    ]);
+    expect([a1.status, a2.status].sort((x, y) => x - y)).toEqual([200, 409]);
+    const conflictAnon = a1.status === 409 ? a1 : a2;
+    expect(conflictAnon.body.code).toBe("BIZ-018");
+
+    // (3b) Gửi đúp song song 2 request imports COMMIT cùng lô SĐT → không tạo trùng khách
+    const dupBatch = [
+      { phone: "0908777001", full_name: "Khách Import Đúp 1" },
+      { phone: "0908777002", full_name: "Khách Import Đúp 2" },
+    ];
+    const [i1, i2] = await Promise.all([
+      request(app)
+        .post("/api/customers/imports")
+        .set("Cookie", admin)
+        .send({ mode: "COMMIT", rows: dupBatch }),
+      request(app)
+        .post("/api/customers/imports")
+        .set("Cookie", admin)
+        .send({ mode: "COMMIT", rows: dupBatch }),
+    ]);
+    const okCount = [i1.status, i2.status].filter((s) => s === 201).length;
+    const second = i1.status === 201 ? i2 : i1;
+    expect(okCount).toBe(1);
+    expect([409, 422]).toContain(second.status);
+    expect(["BIZ-018", "BIZ-019"]).toContain(second.body.code);
+    expect(state.customers.filter((c) => c.phone === "0908777001")).toHaveLength(1);
+    expect(state.customers.filter((c) => c.phone === "0908777002")).toHaveLength(1);
+
+    // (4) Chưa đăng nhập 401 & SALE_CSKH gửi opening_loyalty_stamps 403 + AUTH_DENIED
+    const unauthImports = await request(app)
+      .post("/api/customers/imports")
+      .send({ mode: "PREVIEW", rows: [] });
+    expect(unauthImports.status).toBe(401);
+    expect(unauthImports.body.code).toBe("AUTH-001");
+
+    const saleForbidden = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", saleX)
+      .send({
+        mode: "PREVIEW",
+        rows: [{ phone: "0908666001", full_name: "Khách Sale", opening_loyalty_stamps: 2, opening_loyalty_reason: "x" }],
+      });
+    expect(saleForbidden.status).toBe(403);
+    expect(saleForbidden.body.code).toBe("AUTH-002");
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(true);
+
+    const salePriorCo = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", saleX)
+      .send({
+        mode: "PREVIEW",
+        rows: [{ phone: "0908666002", full_name: "Khách Sale Cờ", has_prior_delivery_history: "có" }],
+      });
+    expect(salePriorCo.status).toBe(403);
+    expect(salePriorCo.body.code).toBe("AUTH-002");
+
+    const saleOtherOwner = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", saleX)
+      .send({
+        mode: "PREVIEW",
+        rows: [{ phone: "0908666003", full_name: "Khách Sale Chủ Khác", care_owner_username: "sale.y@local" }],
+      });
+    expect(saleOtherOwner.status).toBe(403);
+    expect(saleOtherOwner.body.code).toBe("AUTH-002");
+
+    // Sale & CSKH FILL_EMPTY khách người khác (Khách B id 11 đã bị ẩn danh ở trên -> dùng Khách A id 10 hoặc khách mới)
+    const saleFill = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", saleX)
+      .send({
+        mode: "PREVIEW",
+        duplicate_strategy: "FILL_EMPTY",
+        rows: [{ phone: "0908444555", full_name: "Khách F", note: "Không được sửa" }],
+      });
+    expect(saleFill.status).toBe(200);
+    // Khách F id 12 có care_owner_user_id = 2 (Sale X) -> được phép; kiểm tra khách Sale Y (id 11 đã ẩn danh), dùng khách mới của Sale Y:
+    state.customers.push({
+      id: 999,
+      phone: "0908111009",
+      full_name: "Khách Của Sale Y",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 7,
+      source_channel: null,
+      tags: [],
+      note: null,
+      is_anonymized: false,
+      deleted_at: null,
+    });
+    const saleOther = await request(app)
+      .post("/api/customers/imports")
+      .set("Cookie", saleX)
+      .send({
+        mode: "PREVIEW",
+        duplicate_strategy: "FILL_EMPTY",
+        rows: [{ phone: "0908111009", full_name: "Khách Của Sale Y", note: "Không được sửa" }],
+      });
+    expect(saleOther.status).toBe(200);
+    expect(saleOther.body.results[0].status).toBe("FAILED");
+    expect(saleOther.body.results[0].issues[0].issue).toBe("FORBIDDEN_UPDATE_SCOPE");
+
+    for (const username of ["bep.sg@local", "shipper.sg@local", "ketoan@local"]) {
+      const cookie = await loginAs(username);
+      const r = await request(app)
+        .post("/api/customers/imports")
+        .set("Cookie", cookie)
+        .send({ mode: "PREVIEW", rows: [{ phone: "0908999001", full_name: "X" }] });
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe("AUTH-002");
     }
   });
 });

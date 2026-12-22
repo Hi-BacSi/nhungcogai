@@ -20,7 +20,25 @@ function makeHarness(overrides = {}) {
     nextId: 100,
   };
   const customerRepository = {
-    withTransaction: vi.fn(async (fn) => fn({ tx: true })),
+    withTransaction: vi.fn(async (fn) => {
+      const snap = structuredClone({
+        customers: state.customers,
+        ledgers: state.ledgers,
+        reminders: state.reminders,
+        audits: state.audits,
+        nextId: state.nextId,
+      });
+      try {
+        return await fn({ tx: true });
+      } catch (err) {
+        state.customers = snap.customers;
+        state.ledgers = snap.ledgers;
+        state.reminders = snap.reminders;
+        state.audits = snap.audits;
+        state.nextId = snap.nextId;
+        throw err;
+      }
+    }),
     searchCustomers: vi.fn(async () => [
       {
         id: 1,
@@ -78,6 +96,101 @@ function makeHarness(overrides = {}) {
         row.has_prior_delivery_history = patch.hasPriorDeliveryHistory;
       }
       return row;
+    }),
+    listActiveBranches: vi.fn(async () => [
+      { id: 1, code: "SG", name: "Sài Gòn", status: "ACTIVE" },
+      { id: 2, code: "BL", name: "Bảo Lộc", status: "ACTIVE" },
+    ]),
+    findCustomersByPhones: vi.fn(async (phones) =>
+      state.customers.filter((c) => c.phone && phones.includes(c.phone)),
+    ),
+    findActiveUsersByUsernames: vi.fn(async (usernames) => {
+      const map = new Map([
+        ["admin@local", { id: 1, username: "admin@local", full_name: "Admin" }],
+        ["sale.x@local", { id: 2, username: "sale.x@local", full_name: "Sale X" }],
+      ]);
+      return usernames.map((u) => map.get(String(u).toLowerCase())).filter(Boolean);
+    }),
+    bulkInsertCustomers: vi.fn(async (rows) => {
+      const inserted = [];
+      for (const r of rows) {
+        if (state.customers.some((c) => c.phone === r.phone)) {
+          throw Object.assign(new Error("duplicate phone"), {
+            code: "23505",
+            constraint: "uq_customers_phone_active",
+          });
+        }
+        const row = {
+          id: state.nextId++,
+          phone: r.phone,
+          full_name: r.fullName,
+          default_address: r.defaultAddress ?? null,
+          primary_branch_id: r.primaryBranchId ?? null,
+          care_owner_user_id: r.careOwnerUserId,
+          source_channel: r.sourceChannel ?? null,
+          tags: r.tags ?? [],
+          note: r.note ?? null,
+          has_prior_delivery_history: Boolean(r.hasPriorDeliveryHistory),
+          is_anonymized: false,
+          care_status: "ACTIVE",
+          loyalty_stamp_count: Number(r.loyaltyStampCount ?? r.openingStamps ?? 0),
+        };
+        state.customers.push(row);
+        inserted.push(row);
+      }
+      return inserted;
+    }),
+    bulkFillEmptyCustomers: vi.fn(async (rows) => {
+      const updated = [];
+      for (const r of rows) {
+        const c = state.customers.find((x) => x.id === Number(r.id) && !x.is_anonymized);
+        if (!c) continue;
+        if (r.defaultAddress && !c.default_address) c.default_address = r.defaultAddress;
+        if (r.primaryBranchId && c.primary_branch_id == null) c.primary_branch_id = r.primaryBranchId;
+        if (r.sourceChannel && !c.source_channel) c.source_channel = r.sourceChannel;
+        if (r.tags?.length && (!c.tags || c.tags.length === 0)) c.tags = r.tags;
+        if (r.note && !c.note) c.note = r.note;
+        updated.push(c);
+      }
+      return updated;
+    }),
+    bulkInsertOpeningLoyaltyLedgers: vi.fn(async (rows) => {
+      const inserted = [];
+      for (const r of rows) {
+        const row = {
+          id: state.nextId++,
+          customer_id: r.customerId,
+          event_type: "OPENING_BALANCE",
+          delta_stamps: r.deltaStamps,
+          note: r.note,
+        };
+        state.ledgers.push(row);
+        inserted.push(row);
+      }
+      return inserted;
+    }),
+    anonymizeCustomerById: vi.fn(async (id, { reason }) => {
+      const c = state.customers.find((x) => x.id === Number(id) && !x.is_anonymized);
+      if (!c) return null;
+      c.full_name = "Khách đã ẩn danh";
+      c.phone = null;
+      c.default_address = null;
+      c.note = null;
+      c.tags = [];
+      c.is_anonymized = true;
+      c.anonymized_at = new Date().toISOString();
+      c.anonymized_reason = reason;
+      return c;
+    }),
+    cancelPendingRemindersByCustomerId: vi.fn(async (id) => {
+      let count = 0;
+      for (const r of state.reminders) {
+        if (Number(r.customer_id) === Number(id) && r.status === "PENDING") {
+          r.status = "CANCELLED";
+          count++;
+        }
+      }
+      return count;
     }),
     findPendingReminderByCustomerId: vi.fn(async (id) =>
       state.reminders.find((r) => r.customer_id === Number(id) && r.status === "PENDING") ?? null,
@@ -311,6 +424,269 @@ describe("UC-35 customer.service — unit", () => {
     state.customers[0].is_anonymized = true;
     await expect(
       service.updateCustomer({ authUser: admin, customerId: 10, payload: { note: "sửa" } }),
+    ).rejects.toMatchObject({ code: "BIZ-018" });
+  });
+});
+
+describe("Checklist UC-36 · Nhập danh sách & Ẩn danh khách hàng (Unit)", () => {
+  it("getImportTemplate: trả CSV UTF-8 BOM đủ 11 cột chuẩn và 1 dòng ví dụ cho ADMIN & SALE_CSKH; vai khác bị chặn 403 AUTH-002", async () => {
+    const { service, state } = makeHarness();
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+    const sale = makeUser(2, ROLES.SALE_CSKH, SCOPE_TYPES.BRANCH, 1);
+    const shipper = makeUser(4, ROLES.SHIPPER, SCOPE_TYPES.BRANCH, 1);
+
+    const res = await service.getImportTemplate({ authUser: admin });
+    expect(res.filename).toBe("mau-nhap-khach-hang.csv");
+    expect(res.content.startsWith("\uFEFF")).toBe(true);
+    const lines = res.content.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe(
+      "phone,full_name,default_address,primary_branch_id,care_owner_username,source_channel,tags,note,has_prior_delivery_history,opening_loyalty_stamps,opening_loyalty_reason",
+    );
+
+    const saleRes = await service.getImportTemplate({ authUser: sale });
+    expect(saleRes.filename).toBe("mau-nhap-khach-hang.csv");
+
+    await expect(service.getImportTemplate({ authUser: shipper })).rejects.toMatchObject({
+      code: "AUTH-002",
+    });
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(true);
+  });
+
+  it("importCustomers PREVIEW/COMMIT (FILL_EMPTY): 3 dòng mới + 1 dòng trùng điền trường trống, không ghi đè đơn/điểm tích; ghi audit", async () => {
+    const { service, state, customerRepository } = makeHarness();
+    state.customers.push({
+      id: 50,
+      phone: "0908111222",
+      full_name: "Khách Cũ Giữ Tên",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      source_channel: null,
+      tags: [],
+      note: null,
+      is_anonymized: false,
+      care_status: "ACTIVE",
+      loyalty_stamp_count: 3,
+    });
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+    const rows = [
+      { phone: "0909000101", full_name: "Khách Mới 1", source_channel: "ZALO" },
+      { phone: "0909000102", full_name: "Khách Mới 2", source_channel: "FACEBOOK" },
+      {
+        phone: "0909000103",
+        full_name: "Khách Mới 3",
+        source_channel: "TIKTOK",
+        opening_loyalty_stamps: 3,
+        opening_loyalty_reason: "Khách cũ Zalo",
+      },
+      {
+        phone: "0908111222",
+        full_name: "Tên Không Được Đè",
+        default_address: "99 Lê Lợi",
+        note: "Ghi chú bổ sung",
+      },
+    ];
+
+    const preview = await service.importCustomers({
+      authUser: admin,
+      payload: { mode: "PREVIEW", duplicate_strategy: "FILL_EMPTY", rows },
+    });
+    expect(preview.mode).toBe("PREVIEW");
+    expect(preview.summary).toEqual({
+      total: 4,
+      valid: 4,
+      created: 3,
+      updated: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(state.customers).toHaveLength(1);
+
+    const commit = await service.importCustomers({
+      authUser: admin,
+      payload: { mode: "COMMIT", duplicate_strategy: "FILL_EMPTY", rows },
+    });
+    expect(commit.mode).toBe("COMMIT");
+    expect(commit.summary).toEqual({
+      total: 4,
+      valid: 4,
+      created: 3,
+      updated: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    const existing = state.customers.find((c) => c.phone === "0908111222");
+    expect(existing.full_name).toBe("Khách Cũ Giữ Tên");
+    expect(existing.default_address).toBe("99 Lê Lợi");
+    expect(existing.note).toBe("Ghi chú bổ sung");
+    expect(existing.loyalty_stamp_count).toBe(3);
+    const opened = state.customers.find((c) => c.phone === "0909000103");
+    expect(opened.loyalty_stamp_count).toBe(3);
+    expect(state.ledgers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          customer_id: opened.id,
+          event_type: "OPENING_BALANCE",
+          delta_stamps: 3,
+          note: "Khách cũ Zalo",
+        }),
+      ]),
+    );
+    expect(state.customers).toHaveLength(4);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_IMPORTED)).toBe(true);
+    expect(customerRepository.bulkInsertCustomers).toHaveBeenCalledTimes(1);
+    expect(customerRepository.bulkFillEmptyCustomers).toHaveBeenCalledTimes(1);
+  });
+
+  it("importCustomers: SALE_CSKH gửi opening_loyalty_stamps bị chặn 403 AUTH-002 + AUTH_DENIED; FILL_EMPTY khách ngoài phạm vi/không phụ trách đánh dấu lỗi", async () => {
+    const { service, state } = makeHarness();
+    state.customers.push({
+      id: 51,
+      phone: "0908111222",
+      full_name: "Khách Sale Y",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 7,
+      source_channel: null,
+      tags: [],
+      note: null,
+      is_anonymized: false,
+    });
+    const saleX = makeUser(2, ROLES.SALE_CSKH, SCOPE_TYPES.BRANCH, 1);
+
+    await expect(
+      service.importCustomers({
+        authUser: saleX,
+        payload: {
+          mode: "PREVIEW",
+          rows: [{ phone: "0909000199", full_name: "A", opening_loyalty_stamps: 2, opening_loyalty_reason: "x" }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+    await expect(
+      service.importCustomers({
+        authUser: saleX,
+        payload: {
+          mode: "PREVIEW",
+          rows: [{ phone: "0909000198", full_name: "B", has_prior_delivery_history: "có" }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+    await expect(
+      service.importCustomers({
+        authUser: { ...saleX, username: "sale.x@local" },
+        payload: {
+          mode: "PREVIEW",
+          rows: [{ phone: "0909000197", full_name: "C", care_owner_username: "sale.y@local" }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(true);
+
+    const res = await service.importCustomers({
+      authUser: saleX,
+      payload: {
+        mode: "PREVIEW",
+        duplicate_strategy: "FILL_EMPTY",
+        rows: [{ phone: "0908111222", full_name: "Khách Sale Y", note: "Không được điền" }],
+      },
+    });
+    expect(res.results[0].status).toBe("FAILED");
+    expect(res.results[0].issues[0].issue).toBe("FORBIDDEN_UPDATE_SCOPE");
+    expect(res.summary.updated).toBe(0);
+  });
+
+  it("importCustomers: rỗng / > 500 dòng / COMMIT 0 dòng hợp lệ → 422 BIZ-019; rollback khi lỗi giữa chừng", async () => {
+    const { service, state, customerRepository } = makeHarness();
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    await expect(
+      service.importCustomers({ authUser: admin, payload: { mode: "PREVIEW", rows: [] } }),
+    ).rejects.toMatchObject({ code: "BIZ-019" });
+
+    const tooMany = Array.from({ length: 501 }, (_, i) => ({
+      phone: `0909${String(i).padStart(6, "0")}`,
+      full_name: `K${i}`,
+    }));
+    await expect(
+      service.importCustomers({ authUser: admin, payload: { mode: "PREVIEW", rows: tooMany } }),
+    ).rejects.toMatchObject({ code: "BIZ-019" });
+
+    await expect(
+      service.importCustomers({
+        authUser: admin,
+        payload: { mode: "COMMIT", rows: [{ phone: "123", full_name: "" }] },
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-019" });
+
+    customerRepository.bulkInsertOpeningLoyaltyLedgers.mockRejectedValueOnce(new Error("db fail"));
+    await expect(
+      service.importCustomers({
+        authUser: admin,
+        payload: {
+          mode: "COMMIT",
+          rows: [
+            {
+              phone: "0909000201",
+              full_name: "Khách Rollback",
+              opening_loyalty_stamps: 2,
+              opening_loyalty_reason: "Khách cũ",
+            },
+          ],
+        },
+      }),
+    ).rejects.toThrow("db fail");
+    expect(state.customers.some((c) => c.phone === "0909000201")).toBe(false);
+  });
+
+  it("anonymizeCustomer: chỉ ADMIN; thiếu lý do → 422 BIZ-010; biên 500 đạt, 501 → 400 VAL-001; đã ẩn danh → 409 BIZ-018; rollback khi lỗi", async () => {
+    const { service, state, customerRepository } = makeHarness();
+    state.customers.push({
+      id: 60,
+      phone: "0908111222",
+      full_name: "Khách Ẩn Danh",
+      default_address: "1 Lê Lợi",
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      tags: ["VIP"],
+      note: "Ghi chú",
+      is_anonymized: false,
+    });
+    state.reminders.push({ id: 1, customer_id: 60, status: "PENDING" });
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+    const saleX = makeUser(2, ROLES.SALE_CSKH, SCOPE_TYPES.BRANCH, 1);
+
+    await expect(
+      service.anonymizeCustomer({ authUser: saleX, customerId: 60, payload: { reason: "x" } }),
+    ).rejects.toMatchObject({ code: "AUTH-002" });
+
+    await expect(
+      service.anonymizeCustomer({ authUser: admin, customerId: 60, payload: { reason: "   " } }),
+    ).rejects.toMatchObject({ code: "BIZ-010" });
+
+    await expect(
+      service.anonymizeCustomer({ authUser: admin, customerId: 60, payload: { reason: "a".repeat(501) } }),
+    ).rejects.toMatchObject({ code: "VAL-001" });
+
+    customerRepository.cancelPendingRemindersByCustomerId.mockRejectedValueOnce(new Error("cancel fail"));
+    await expect(
+      service.anonymizeCustomer({ authUser: admin, customerId: 60, payload: { reason: "a".repeat(500) } }),
+    ).rejects.toThrow("cancel fail");
+    expect(state.customers.find((c) => c.id === 60).is_anonymized).toBe(false);
+
+    const ok = await service.anonymizeCustomer({
+      authUser: admin,
+      customerId: 60,
+      payload: { reason: "a".repeat(500) },
+    });
+    expect(ok.customer.full_name).toBe("Khách đã ẩn danh");
+    expect(ok.customer.is_anonymized).toBe(true);
+    expect(ok.cancelled_reminders_count).toBe(1);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_ANONYMIZED)).toBe(true);
+
+    await expect(
+      service.anonymizeCustomer({ authUser: admin, customerId: 60, payload: { reason: "lần 2" } }),
     ).rejects.toMatchObject({ code: "BIZ-018" });
   });
 });

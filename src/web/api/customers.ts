@@ -2,7 +2,7 @@
  * api/customers.ts — Tra cứu gợi ý khách hàng (UC-09) & Quản lý hồ sơ/danh bạ khách hàng (UC-35, SCR-16).
  */
 
-import { apiRequest } from "./client";
+import { ApiError, apiDownloadBlob, apiRequest } from "./client";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 
 export type SourceChannel = "ZALO" | "FACEBOOK" | "TIKTOK" | "REFERRAL" | "WALK_IN" | "OTHER";
@@ -205,4 +205,103 @@ export function updateCustomer(
     method: "PATCH",
     body: JSON.stringify(payload),
   });
+}
+
+export interface CustomerImportRowInput {
+  phone?: string | number | null;
+  full_name?: string | null;
+  default_address?: string | null;
+  primary_branch_id?: number | string | null;
+  care_owner_username?: string | null;
+  source_channel?: string | null;
+  tags?: string[] | string | null;
+  note?: string | null;
+  has_prior_delivery_history?: boolean | string | null;
+  opening_loyalty_stamps?: number | string | null;
+  opening_loyalty_reason?: string | null;
+}
+
+export type ImportDuplicateStrategy = "SKIP" | "FILL_EMPTY";
+
+export interface CustomerImportPayload {
+  mode: "PREVIEW" | "COMMIT";
+  duplicate_strategy?: ImportDuplicateStrategy;
+  rows: CustomerImportRowInput[];
+}
+
+export interface CustomerImportResultItem {
+  row_number: number;
+  status: "CREATED" | "UPDATED" | "SKIPPED" | "FAILED";
+  phone: string | null;
+  issues?: Array<{ field?: string; issue?: string }>;
+}
+
+export interface CustomerImportResponse {
+  mode: "PREVIEW" | "COMMIT";
+  summary: {
+    total: number;
+    valid: number;
+    created: number;
+    updated: number;
+    skipped: number;
+    failed: number;
+  };
+  results: CustomerImportResultItem[];
+}
+
+export interface AnonymizeCustomerResponse {
+  customer: {
+    id: number | string;
+    full_name: string;
+    is_anonymized: boolean;
+    anonymized_at: string | null;
+  };
+  cancelled_reminders_count: number;
+}
+
+export function importCustomers(
+  payload: CustomerImportPayload,
+): Promise<CustomerImportResponse> {
+  return apiRequest<CustomerImportResponse>("/customers/imports", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function anonymizeCustomer(
+  id: number | string,
+  reason: string,
+): Promise<AnonymizeCustomerResponse> {
+  return apiRequest<AnonymizeCustomerResponse>(`/customers/${id}/anonymize`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export async function downloadCustomerImportTemplate(): Promise<{ filename: string | null }> {
+  const { blob, filename } = await apiDownloadBlob("/customers/import-template", {
+    method: "GET",
+  });
+  if (!blob || blob.size === 0) {
+    throw new ApiError(
+      {
+        code: "APP-000",
+        message: "Máy chủ đang trục trặc, vui lòng thử lại sau một chút.",
+        details: [],
+      },
+      500,
+    );
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename || "mau-nhap-khach-hang.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return { filename };
 }

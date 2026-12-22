@@ -843,13 +843,13 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     ]);
   });
 
-  it("OpenAPI `/docs.json`: 46 đường dẫn nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
+  it("OpenAPI `/docs.json`: 49 đường dẫn nghiệp vụ đều có `responses` khớp `x-error-codes`", async () => {
     const { app } = await buildOrdersTestHarness();
     const docs = await request(app).get("/docs.json");
     expect(docs.status).toBe(200);
 
     const { paths, components } = docs.body;
-    expect(Object.keys(paths)).toHaveLength(46);
+    expect(Object.keys(paths)).toHaveLength(49);
 
     const expectedErrorCodes = {
       "200": /^2\d\d$/,
@@ -880,6 +880,13 @@ describe("UC-09 Đơn hàng · API Integration", () => {
               expect(
                 response.content?.["application/pdf"]?.schema,
                 `${label} ${status} thiếu schema application/pdf`,
+              ).toBeDefined();
+              continue;
+            }
+            if (route === "/api/customers/import-template") {
+              expect(
+                response.content?.["text/csv"]?.schema,
+                `${label} ${status} thiếu schema text/csv`,
               ).toBeDefined();
               continue;
             }

@@ -96,6 +96,36 @@ const resumeCareBodySchema = z
   })
   .strict();
 
+const importRowSchema = z
+  .object({
+    phone: z.union([z.string(), z.number()]).optional().nullable(),
+    full_name: z.string().optional().nullable(),
+    default_address: z.string().optional().nullable(),
+    primary_branch_id: z.union([z.number(), z.string()]).optional().nullable(),
+    care_owner_username: z.string().optional().nullable(),
+    source_channel: z.string().optional().nullable(),
+    tags: z.union([z.array(z.string()), z.string()]).optional().nullable(),
+    note: z.string().optional().nullable(),
+    has_prior_delivery_history: z.union([z.boolean(), z.string()]).optional().nullable(),
+    opening_loyalty_stamps: z.union([z.number(), z.string()]).optional().nullable(),
+    opening_loyalty_reason: z.string().optional().nullable(),
+  })
+  .strict();
+
+const importCustomersBodySchema = z
+  .object({
+    mode: z.enum(["PREVIEW", "COMMIT"]),
+    duplicate_strategy: z.enum(["SKIP", "FILL_EMPTY"]).optional().default("SKIP"),
+    rows: z.array(importRowSchema),
+  })
+  .strict();
+
+const anonymizeCustomerBodySchema = z
+  .object({
+    reason: z.string().optional().nullable(),
+  })
+  .strict();
+
 /**
  * Tạo router `/api/customers`.
  * @param {{
@@ -152,7 +182,7 @@ export function createCustomerRouter({
     },
   );
 
-  // Route tĩnh khai báo TRƯỚC `/:id` để Express không hiểu `directory` là tham số `:id`.
+  // Route tĩnh khai báo TRƯỚC `/:id` để Express không hiểu `directory`/`import-template`/`imports` là `:id`.
   router.get(
     "/directory",
     authn,
@@ -165,6 +195,43 @@ export function createCustomerRouter({
           query: req.query,
         });
         res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    "/import-template",
+    authn,
+    requireCustomerRoles,
+    async (req, res, next) => {
+      try {
+        const result = await customerService.getImportTemplate({ authUser: req.user });
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader(
+          "Content-Disposition",
+          `attachment; filename="${result.filename}"`,
+        );
+        res.status(200).send(result.content);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/imports",
+    authn,
+    requireCustomerRoles,
+    validateBody(importCustomersBodySchema),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.importCustomers({
+          authUser: req.user,
+          payload: req.body,
+        });
+        res.status(result.mode === "COMMIT" ? 201 : 200).json(result);
       } catch (err) {
         next(err);
       }
@@ -198,6 +265,26 @@ export function createCustomerRouter({
     async (req, res, next) => {
       try {
         const result = await customerService.updateCustomer({
+          authUser: req.user,
+          customerId: req.params.id,
+          payload: req.body,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    "/:id/anonymize",
+    authn,
+    authz.requireRoles([ROLES.ADMIN], { entityType: "customers" }),
+    validateParams(idParamSchema),
+    validateBody(anonymizeCustomerBodySchema),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.anonymizeCustomer({
           authUser: req.user,
           customerId: req.params.id,
           payload: req.body,

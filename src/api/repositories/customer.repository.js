@@ -628,6 +628,223 @@ export function createCustomerRepository(deps = {}) {
         [stampCount, customerId],
       );
     },
+
+    /** Đọc tập khách theo mảng SĐT chuẩn hóa (1 truy vấn batch cho UC-36). */
+    async findCustomersByPhones(phones, client = null) {
+      const runner = client ?? requirePool();
+      if (!Array.isArray(phones) || phones.length === 0) return [];
+      const { rows } = await runner.query(
+        `SELECT ${CUSTOMER_BASE_COLUMNS}
+         FROM customers c
+         WHERE c.deleted_at IS NULL
+           AND c.phone = ANY($1::text[])`,
+        [phones],
+      );
+      return rows;
+    },
+
+    /** Danh sách chi nhánh đang hoạt động (1 truy vấn batch cho UC-36). */
+    async listActiveBranches(client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT id, code, name, status
+         FROM branches
+         WHERE deleted_at IS NULL AND status = 'ACTIVE'
+         ORDER BY id ASC`,
+      );
+      return rows;
+    },
+
+    /** Đọc tập người dùng đang hoạt động theo danh sách username (1 truy vấn batch). */
+    async findActiveUsersByUsernames(usernames, client = null) {
+      const runner = client ?? requirePool();
+      if (!Array.isArray(usernames) || usernames.length === 0) return [];
+      const lowered = usernames.map((u) => String(u).trim().toLowerCase());
+      const { rows } = await runner.query(
+        `SELECT id, username, full_name
+         FROM users
+         WHERE is_active = true
+           AND deleted_at IS NULL
+           AND LOWER(username) = ANY($1::text[])`,
+        [lowered],
+      );
+      return rows;
+    },
+
+    /** Chèn nhiều khách cùng lúc bằng 1 câu jsonb_to_recordset (không query trong vòng lặp). */
+    async bulkInsertCustomers(rows, client = null) {
+      const runner = client ?? requirePool();
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const payload = JSON.stringify(
+        rows.map((r) => ({
+          phone: r.phone,
+          full_name: r.fullName,
+          default_address: r.defaultAddress ?? null,
+          primary_branch_id: r.primaryBranchId ?? null,
+          care_owner_user_id: r.careOwnerUserId,
+          source_channel: r.sourceChannel ?? null,
+          tags: Array.isArray(r.tags) ? r.tags : [],
+          note: r.note ?? null,
+          has_prior_delivery_history: Boolean(r.hasPriorDeliveryHistory),
+          loyalty_stamp_count: Number(r.loyaltyStampCount ?? r.openingStamps ?? 0),
+        })),
+      );
+      const { rows: inserted } = await runner.query(
+        `INSERT INTO customers AS c (
+           phone, full_name, default_address, primary_branch_id, care_owner_user_id,
+           source_channel, tags, note, has_prior_delivery_history, loyalty_stamp_count
+         )
+         SELECT
+           r.phone,
+           r.full_name,
+           r.default_address,
+           r.primary_branch_id,
+           r.care_owner_user_id,
+           r.source_channel,
+           COALESCE(ARRAY(SELECT jsonb_array_elements_text(r.tags)), '{}'::text[]),
+           r.note,
+           r.has_prior_delivery_history,
+           r.loyalty_stamp_count
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           phone text,
+           full_name text,
+           default_address text,
+           primary_branch_id bigint,
+           care_owner_user_id bigint,
+           source_channel text,
+           tags jsonb,
+           note text,
+           has_prior_delivery_history boolean,
+           loyalty_stamp_count int
+         )
+         RETURNING ${CUSTOMER_BASE_COLUMNS}`,
+        [payload],
+      );
+      return inserted;
+    },
+
+    /** Điền bổ sung các trường đang trống cho khách trùng SĐT (1 câu UPDATE batch). */
+    async bulkFillEmptyCustomers(rows, client = null) {
+      const runner = client ?? requirePool();
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const payload = JSON.stringify(
+        rows.map((r) => ({
+          id: Number(r.id),
+          default_address: r.defaultAddress ?? null,
+          primary_branch_id: r.primaryBranchId ?? null,
+          source_channel: r.sourceChannel ?? null,
+          tags: Array.isArray(r.tags) ? r.tags : [],
+          note: r.note ?? null,
+        })),
+      );
+      const { rows: updated } = await runner.query(
+        `UPDATE customers AS c
+         SET
+           default_address = COALESCE(NULLIF(btrim(c.default_address), ''), v.default_address),
+           primary_branch_id = COALESCE(c.primary_branch_id, v.primary_branch_id),
+           source_channel = COALESCE(c.source_channel, v.source_channel),
+           tags = CASE
+             WHEN cardinality(c.tags) = 0
+               AND v.tags IS NOT NULL
+               AND jsonb_array_length(v.tags) > 0
+             THEN ARRAY(SELECT jsonb_array_elements_text(v.tags))
+             ELSE c.tags
+           END,
+           note = COALESCE(NULLIF(btrim(c.note), ''), v.note),
+           updated_at = NOW()
+         FROM jsonb_to_recordset($1::jsonb) AS v(
+           id bigint,
+           default_address text,
+           primary_branch_id bigint,
+           source_channel text,
+           tags jsonb,
+           note text
+         )
+         WHERE c.id = v.id
+           AND c.deleted_at IS NULL
+           AND c.is_anonymized = false
+         RETURNING ${CUSTOMER_BASE_COLUMNS}`,
+        [payload],
+      );
+      return updated;
+    },
+
+    /** Chèn nhiều bút toán khởi tạo tích điểm OPENING_BALANCE (1 câu batch). */
+    async bulkInsertOpeningLoyaltyLedgers(rows, client = null) {
+      const runner = client ?? requirePool();
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const payload = JSON.stringify(
+        rows.map((r) => ({
+          customer_id: Number(r.customerId),
+          branch_id: Number(r.branchId),
+          created_by_user_id: Number(r.createdByUserId),
+          delta_stamps: Number(r.deltaStamps),
+          note: r.note,
+        })),
+      );
+      const { rows: inserted } = await runner.query(
+        `INSERT INTO customer_loyalty_ledgers (
+           customer_id, order_id, branch_id, created_by_user_id, event_type, delta_stamps, note
+         )
+         SELECT
+           r.customer_id,
+           NULL,
+           r.branch_id,
+           r.created_by_user_id,
+           'OPENING_BALANCE',
+           r.delta_stamps,
+           r.note
+         FROM jsonb_to_recordset($1::jsonb) AS r(
+           customer_id bigint,
+           branch_id bigint,
+           created_by_user_id bigint,
+           delta_stamps int,
+           note text
+         )
+         RETURNING id, customer_id, delta_stamps, note`,
+        [payload],
+      );
+      return inserted;
+    },
+
+    /** Ẩn danh khách Cách A (NĐ 13/2023): xóa PII, giữ nguyên đơn hàng/thanh toán. */
+    async anonymizeCustomerById(customerId, { reason }, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE customers AS c
+         SET
+           full_name = 'Khách đã ẩn danh',
+           phone = NULL,
+           default_address = NULL,
+           note = NULL,
+           tags = '{}'::text[],
+           is_anonymized = true,
+           anonymized_at = NOW(),
+           anonymized_reason = $2,
+           updated_at = NOW()
+         WHERE c.id = $1
+           AND c.deleted_at IS NULL
+           AND c.is_anonymized = false
+         RETURNING ${CUSTOMER_BASE_COLUMNS}`,
+        [customerId, reason],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Đóng toàn bộ lịch nhắc PENDING của khách khi ẩn danh, trả về số dòng đã đóng. */
+    async cancelPendingRemindersByCustomerId(customerId, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE care_reminders
+         SET status = 'CANCELLED', closed_at = NOW(), updated_at = NOW()
+         WHERE customer_id = $1
+           AND status = 'PENDING'
+           AND deleted_at IS NULL
+         RETURNING id`,
+        [customerId],
+      );
+      return rows.length;
+    },
   };
 }
 
