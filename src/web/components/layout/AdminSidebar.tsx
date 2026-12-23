@@ -43,6 +43,7 @@ export function AdminSidebar({ me, loggingOut, onLogout }: AdminSidebarProps) {
           sales: parsed.sales ?? true,
           inventory: parsed.inventory ?? true,
           finance: parsed.finance ?? true,
+          system: parsed.system ?? true,
         });
       }
     } catch {

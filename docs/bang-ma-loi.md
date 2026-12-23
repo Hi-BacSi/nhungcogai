@@ -1,4 +1,4 @@
-# Bảng mã lỗi chuẩn — Những Cô Gái (v1.6)
+# Bảng mã lỗi chuẩn — Những Cô Gái (v1.7)
 
 > **Tài liệu nguồn duy nhất về lỗi:** mã lỗi, mã HTTP và câu tiếng Việt hiển thị cho người dùng đều phải tra ở tệp này. Không nơi nào khác được tự định nghĩa lại.
 
@@ -94,6 +94,9 @@
 | `BIZ-018` | `409` | Số điện thoại khách hàng đã tồn tại hoặc hồ sơ khách đã bị ẩn danh, không thể chỉnh sửa (`UC-35`, `UC-36`) | Số điện thoại này đã thuộc về một hồ sơ khách hàng khác hoặc hồ sơ khách đã được ẩn danh nên không thể chỉnh sửa. |
 | `BIZ-019` | `422` | Dữ liệu hoặc tệp nhập danh sách khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu (`UC-36`) | Dữ liệu nhập khách hàng không hợp lệ, vượt quá 500 dòng hoặc không có dòng hợp lệ nào để lưu. Vui lòng kiểm tra lại tệp và thử lại. |
 | `BIZ-020` | `409` | Khách hàng đã có bút toán `OPENING_BALANCE` nhưng vẫn bật `apply_loyalty = true` khi nhập đơn hàng lịch sử (`UC-37` E3) | Khách hàng này đã được chốt số dư thẻ tích điểm ban đầu nên không thể tự cộng điểm từ đơn lịch sử. Vui lòng tắt tùy chọn cộng điểm tích lũy. |
+| `BIZ-021` | `422` | Cấu hình chức vụ / phạm vi chi nhánh không hợp lệ khi cấp hoặc cập nhật tài khoản nhân sự: chưa chọn chức vụ nào, `Vận hành chi nhánh` không gắn đúng 1 chi nhánh, hoặc `Admin`/`Kế toán` không phải `GLOBAL` (`UC-33` E4/E5) | Cấu hình chức vụ chưa hợp lệ: cần chọn ít nhất 1 chức vụ và Vận hành chi nhánh phải thuộc đúng 1 chi nhánh. |
+| `BIZ-022` | `409` | Gỡ chức vụ `Admin` cuối cùng, khóa tài khoản `Admin` đang hoạt động cuối cùng hoặc tự khóa chính mình (`UC-33` E6) | Phải còn ít nhất 1 Chủ shop (Admin) đang hoạt động trong hệ thống. |
+| `BIZ-023` | `409` | Trùng tên đăng nhập (`username`) hoặc số điện thoại nhân sự (`UC-33` E7) | Tên đăng nhập hoặc số điện thoại nhân sự đã tồn tại, vui lòng dùng thông tin khác. |
 
 > **Quy ước bổ sung mã mới ở Giai đoạn 5:** đặt mã theo nhóm `<NHÓM>-<SỐ>` (`AUTH` · `VAL` · `BIZ` · `APP` · `DB`) và tăng số tiếp theo trong nhóm; ghi rõ mã HTTP (`400` khi thiếu/sai dữ liệu, `404` khi không tìm thấy bản ghi, `409` khi xung đột trạng thái/nghiệp vụ, `422` khi dữ liệu đúng kiểu nhưng vi phạm quy tắc); câu tiếng Việt phải ngắn, nói được người dùng cần làm gì tiếp.
 
@@ -113,3 +116,4 @@
 | 2026-12-21 | Nâng lên v1.4 cho Phạm vi v1.2 (`UC-26`): bổ sung **`BIZ-017`** (`409` nhắc việc đã đóng/khách tạm dừng nhắc `E4`/`E5`) — tổng **34 mã** |
 | 2026-12-22 | Nâng lên v1.5 cho Phạm vi v1.3 (`UC-35`, `UC-36`): bổ sung **`BIZ-018`** (`409` trùng SĐT hoặc hồ sơ đã ẩn danh) và **`BIZ-019`** (`422` dữ liệu/tệp nhập khách không hợp lệ, vượt 500 dòng hoặc không có dòng hợp lệ) — tổng **36 mã** |
 | 2026-12-22 | Nâng lên v1.6 cho Phạm vi v1.4 (`UC-37`): bổ sung **`BIZ-020`** (`409` khách đã có `OPENING_BALANCE` khi bật `apply_loyalty` trên đơn lịch sử) — tổng **37 mã** |
+| 2026-12-23 | Nâng lên v1.7 cho Phạm vi v1.5 (`UC-33`): bổ sung **`BIZ-021`** (`422` cấu hình chức vụ/phạm vi chi nhánh không hợp lệ), **`BIZ-022`** (`409` gỡ/khóa `Admin` cuối cùng hoặc tự khóa chính mình) và **`BIZ-023`** (`409` trùng tên đăng nhập/SĐT nhân sự) — tổng **40 mã** |

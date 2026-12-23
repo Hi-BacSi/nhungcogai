@@ -849,7 +849,7 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     expect(docs.status).toBe(200);
 
     const { paths, components } = docs.body;
-    expect(Object.keys(paths)).toHaveLength(51);
+    expect(Object.keys(paths)).toHaveLength(57);
 
     const expectedErrorCodes = {
       "200": /^2\d\d$/,
@@ -857,8 +857,8 @@ describe("UC-09 Đơn hàng · API Integration", () => {
       "401": /^AUTH-00[13]$/,
       "403": /^AUTH-00[256]$/,
       "404": /^APP-002$/,
-      "409": /^BIZ-0(0\d|1[124578]|20)$/,
-      "422": /^(VAL-00[345]|BIZ-01[0369])$/,
+      "409": /^BIZ-0(0\d|1[124578]|2[023])$/,
+      "422": /^(VAL-00[345]|BIZ-01[0369]|BIZ-021)$/,
       "429": /^(AUTH-004|APP-003)$/,
       "500": /^(APP-000|DB-001)$/,
     };

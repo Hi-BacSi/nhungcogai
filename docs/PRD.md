@@ -1,6 +1,6 @@
 # PRD — Những Cô Gái (v1.1)
 
-> **Cập nhật:** 2026-12-22 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2, Phạm vi v1.3 & Phạm vi v1.4 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
+> **Cập nhật:** 2026-12-23 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2, Phạm vi v1.3, Phạm vi v1.4 & Phạm vi v1.5 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
 
 ## 1. Mục tiêu sản phẩm & Danh sách vai trò (Actor)
 
@@ -71,9 +71,17 @@
 |---|---|---|
 | **v1.4 — Bước 1** | `UC-37` | Nhập tay đơn hàng lịch sử (`SCR-17` `/don-hang/lich-su/tao` + nút `+ Nhập đơn lịch sử` trên `SCR-05`/`SCR-16`, riêng `Admin`): tạo đơn `COMPLETED`/`PAID` tại ngày quá khứ, lưu `orders.is_historical = true` và `orders.historical_cogs_vnd` (mặc định theo giá vốn tham chiếu, cho phép sửa tay) để `UC-32` cộng đúng kỳ quá khứ; tự tạo khách mới nếu SĐT chưa có (`has_prior_delivery_history` theo phương thức giao); hỗ trợ `apply_loyalty` (`EARN`/`REDEEM`) nhưng chặn `409 BIZ-020` nếu khách đã có `OPENING_BALANCE`; không trừ kho FEFO, không ghi `cashbook_entries`, không tự sinh `care_reminders` quá hạn; cho hủy đơn lịch sử kèm lý do để nhập lại.
 
-**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (11 Use Case còn lại ngoài v1.0, v1.1, v1.2, v1.3 & v1.4):**
+### Đợt nâng cấp v1.5 — Quản trị tài khoản nhân sự (`UC-33`, màn hình `SCR-18`)
+
+> **Chốt ngày 2026-12-23:** Triển khai riêng `UC-33` sau khi `v1.4.1` ổn định trên Production; thêm màn hình `SCR-18` `/tai-khoan` chỉ dành cho `Chủ shop (Admin)`. Chưa làm `UC-03` và chưa làm màn hình xem nhật ký `UC-34` (vẫn ghi log nền `audit_logs`).
+
+| Đợt | Thứ tự Use Case | Nội dung khép vòng & Màn hình |
+|---|---|---|
+| **v1.5 — Bước 1** | `UC-33` | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (`SCR-18` `/tai-khoan`, riêng `Admin`): tạo/cập nhật/khóa-mở khóa tài khoản nhân sự, đặt lại mật khẩu, thu hồi phiên `user_sessions`, gán nhiều chức vụ kèm phạm vi chi nhánh (`GLOBAL` hoặc `BRANCH`, bắt buộc đúng 1 chi nhánh cho `Vận hành chi nhánh`), chặn gỡ/khóa `Admin` cuối cùng (`BIZ-022`), ghi log nền `audit_logs` cho mọi thay đổi quyền (`UC-34`). |
+
+**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (10 Use Case còn lại ngoài v1.0, v1.1, v1.2, v1.3, v1.4 & v1.5):**
 - **BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4):** cụm Gói tháng 4 tuần (`UC-19`, `UC-21`, `UC-22`, `UC-24`).
-- **BẢN SAU — Could (6 UC, ưu tiên 7–12):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), quản trị tài khoản (`UC-33`), bật/tắt chi nhánh (`UC-03`).
+- **BẢN SAU — Could (5 UC, ưu tiên 7–11):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), bật/tắt chi nhánh (`UC-03`).
 - **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
 
 ## 4. Luồng vận hành tổng thể của BẢN ĐẦU (End-to-End)
@@ -91,7 +99,7 @@
 | Tài liệu | Vai trò & Trạng thái |
 |---|---|
 | [yeu-cau.md](yeu-cau.md) | Yêu cầu phi chức năng (6 hạng mục: tải ~100 user, iOS/laptop, ~40 bản ghi cũ, NĐ 13/2023, VPS Oracle 0đ, hạn v1.0 ~1 tuần) |
-| [man-hinh.md](man-hinh.md) | Đặc tả 17 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2 + `SCR-16` cho v1.3 + `SCR-17` cho v1.4), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
+| [man-hinh.md](man-hinh.md) | Đặc tả 18 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2 + `SCR-16` cho v1.3 + `SCR-17` cho v1.4 + `SCR-18` cho v1.5), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
 | [kien-truc.md](kien-truc.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) | Kiến trúc hệ thống & ADR 001 (`Accepted`: Mức 3 — Next.js 15 + Express + PostgreSQL 16, `linux/arm64`) |
 | [database/so-do.md](database/so-do.md) · [phan-quyen.md](phan-quyen.md) | Sơ đồ CSDL PostgreSQL (FEFO, tiền `INTEGER` VND) & Đặc tả ma trận phân quyền 2 trục `AUTH-002` *(GĐ 3)* |
 | [api.md](api.md) | Đặc tả hợp đồng REST API thuần JSON giữa `src/web` và `src/api` *(GĐ 3)* |
