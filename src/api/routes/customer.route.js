@@ -201,6 +201,23 @@ export function createCustomerRouter({
     },
   );
 
+  // Route tĩnh khai báo TRƯỚC `/:id` để Express không hiểu `care-owners` là `:id`.
+  router.get(
+    "/care-owners",
+    authn,
+    authz.requireRoles([ROLES.ADMIN], { entityType: "customers" }),
+    async (req, res, next) => {
+      try {
+        const result = await customerService.listAssignableCareOwners({
+          authUser: req.user,
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   router.get(
     "/import-template",
     authn,

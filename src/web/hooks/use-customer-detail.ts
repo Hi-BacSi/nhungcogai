@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getMe, type MeResponse } from "@/api/auth";
 import {
   anonymizeCustomer,
+  fetchAssignableCareOwners,
   fetchCustomerDetail,
   updateCustomer,
+  type AssignableCareOwner,
   type CustomerDetailResponse,
   type UpdateCustomerPayload,
 } from "@/api/customers";
@@ -14,10 +16,13 @@ import { mapApiError, toUiErrorState, type MappedApiError, type UiActionError } 
 
 export function useCustomerDetail(customerId: string) {
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [careOwners, setCareOwners] = useState<AssignableCareOwner[]>([]);
+  const [careOwnersError, setCareOwnersError] = useState<UiActionError | null>(null);
   const [data, setData] = useState<CustomerDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UiActionError | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const load = useCallback(
     async (silent = false) => {
@@ -39,12 +44,39 @@ export function useCustomerDetail(customerId: string) {
     [customerId],
   );
 
+  const loadCareOwners = useCallback(async () => {
+    setCareOwnersError(null);
+    try {
+      const res = await fetchAssignableCareOwners();
+      setCareOwners(res.data ?? []);
+    } catch (err) {
+      setCareOwners([]);
+      setCareOwnersError(toUiErrorState(err));
+    }
+  }, []);
+
   useEffect(() => {
+    let cancelled = false;
     void getMe({ skipUnauthorizedRedirect: true })
-      .then((res) => setMe(res))
-      .catch(() => setMe(null));
+      .then((res) => {
+        if (cancelled) return;
+        setMe(res);
+        const roles = new Set((res?.roles ?? []).map((r) => r.role_code));
+        if (roles.has("ADMIN")) {
+          void loadCareOwners();
+        } else {
+          setCareOwners([]);
+          setCareOwnersError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setMe(null);
+      });
     void load(false);
-  }, [load]);
+    return () => {
+      cancelled = true;
+    };
+  }, [load, loadCareOwners]);
 
   const roleCodes = new Set((me?.roles ?? []).map((r) => r.role_code));
   const isAdmin = roleCodes.has("ADMIN");
@@ -58,6 +90,19 @@ export function useCustomerDetail(customerId: string) {
     async (
       payload: UpdateCustomerPayload,
     ): Promise<{ ok: true } | { ok: false; error: MappedApiError }> => {
+      if (submittingRef.current) {
+        return {
+          ok: false,
+          error: {
+            general: {
+              code: null,
+              message: "Đang lưu thay đổi, vui lòng chờ trong giây lát.",
+            },
+            fieldErrors: {},
+          },
+        };
+      }
+      submittingRef.current = true;
       setSubmitting(true);
       try {
         await updateCustomer(customerId, payload);
@@ -66,6 +111,7 @@ export function useCustomerDetail(customerId: string) {
       } catch (err) {
         return { ok: false, error: mapApiError(err) };
       } finally {
+        submittingRef.current = false;
         setSubmitting(false);
       }
     },
@@ -97,6 +143,9 @@ export function useCustomerDetail(customerId: string) {
     me,
     isAdmin,
     canEdit,
+    careOwners,
+    careOwnersError,
+    reloadCareOwners: loadCareOwners,
     data,
     loading,
     error,

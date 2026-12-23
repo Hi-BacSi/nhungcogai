@@ -83,6 +83,15 @@ async function buildCustomersHarness() {
         assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.GLOBAL, branch_id: null }],
       },
     ],
+    [
+      "9",
+      {
+        id: 9,
+        username: "locked.sale@local",
+        full_name: "Sale Đã Khóa",
+        assignments: [{ role_code: ROLES.SALE_CSKH, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }],
+      },
+    ],
   ]);
   for (const user of users.values()) {
     Object.assign(user, {
@@ -92,6 +101,7 @@ async function buildCustomersHarness() {
       locked_until_at: null,
     });
   }
+  users.get("9").is_active = false;
 
   const sessions = new Map();
   let nextSessionId = 1;
@@ -537,13 +547,27 @@ async function buildCustomersHarness() {
       return row;
     },
     async findActiveUserById(id) {
-      return users.get(String(id)) ?? null;
+      const u = users.get(String(id));
+      return u && u.is_active ? u : null;
+    },
+    async findAssignableCareOwnerById(id) {
+      const u = users.get(String(id));
+      if (!u || !u.is_active) return null;
+      const ok = u.assignments.some(
+        (a) => a.role_code === ROLES.ADMIN || a.role_code === ROLES.SALE_CSKH,
+      );
+      return ok ? { id: u.id, full_name: u.full_name, username: u.username } : null;
     },
     async listAssignableCareOwners() {
-      return [
-        { id: 1, full_name: "Chủ Shop" },
-        { id: 2, full_name: "Sale X" },
-      ];
+      return [...users.values()]
+        .filter(
+          (u) =>
+            u.is_active &&
+            u.assignments.some(
+              (a) => a.role_code === ROLES.ADMIN || a.role_code === ROLES.SALE_CSKH,
+            ),
+        )
+        .map((u) => ({ id: u.id, full_name: u.full_name, username: u.username }));
     },
     async findBranchById(id) {
       return branches.find((b) => b.id === Number(id)) ?? null;
@@ -652,6 +676,20 @@ async function buildCustomersHarness() {
         if (Number(r.customer_id) === Number(customerId) && r.status === "PENDING") {
           r.status = "CANCELLED";
           r.closed_at = new Date().toISOString();
+          count++;
+        }
+      }
+      return count;
+    },
+    async reassignPendingRemindersByCustomerId(customerId, nextOwnerUserId) {
+      let count = 0;
+      for (const r of state.careReminders) {
+        if (
+          Number(r.customer_id) === Number(customerId) &&
+          r.status === "PENDING" &&
+          !r.deleted_at
+        ) {
+          r.assigned_sale_user_id = Number(nextOwnerUserId);
           count++;
         }
       }
@@ -1444,5 +1482,216 @@ describe("Checklist UC-36 · Nhập CSV & Ẩn danh Cách A (Integration)", () =
       expect(r.status).toBe(403);
       expect(r.body.code).toBe("AUTH-002");
     }
+  });
+});
+
+describe("Checklist UC-35 — Care Owners (Integration)", () => {
+  it("GET /api/customers/care-owners: ADMIN nhận 200 danh sách ADMIN/SALE_CSKH đang hoạt động; chưa đăng nhập 401 AUTH-001; 4 vai khác 403 AUTH-002 + AUTH_DENIED", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+
+    const resAdmin = await request(app).get("/api/customers/care-owners").set("Cookie", admin);
+    expect(resAdmin.status).toBe(200);
+    expect(Array.isArray(resAdmin.body.data)).toBe(true);
+    const ids = resAdmin.body.data.map((u) => u.id);
+    expect(ids).toEqual([1, 2, 7, 8]);
+    expect(ids).not.toContain(3);
+    expect(ids).not.toContain(4);
+    expect(ids).not.toContain(5);
+    expect(ids).not.toContain(9);
+    for (const item of resAdmin.body.data) {
+      expect(Object.keys(item).sort()).toEqual(["full_name", "id", "username"]);
+    }
+
+    const unauth = await request(app).get("/api/customers/care-owners");
+    expect(unauth.status).toBe(401);
+    expect(unauth.body.code).toBe("AUTH-001");
+
+    for (const username of ["sale.x@local", "bep.sg@local", "shipper.sg@local", "ketoan@local"]) {
+      const cookie = await loginAs(username);
+      const res = await request(app).get("/api/customers/care-owners").set("Cookie", cookie);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("AUTH-002");
+    }
+    expect(state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("ADMIN gán care_owner_user_id khi tạo mới và đổi người phụ trách khi cập nhật thì chuyển lịch nhắc PENDING sang người mới và ghi CUSTOMER_OWNER_CHANGED", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+
+    const created = await request(app)
+      .post("/api/customers")
+      .set("Cookie", admin)
+      .send({
+        phone: "0908777101",
+        full_name: "Khách Gán Phụ Trách",
+        primary_branch_id: 1,
+        care_owner_user_id: 2,
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.customer.care_owner_user_id).toBe(2);
+
+    state.careReminders.push({
+      id: 501,
+      branch_id: 1,
+      customer_id: created.body.customer.id,
+      assigned_sale_user_id: 2,
+      status: "PENDING",
+      deleted_at: null,
+    });
+    state.careReminders.push({
+      id: 502,
+      branch_id: 1,
+      customer_id: created.body.customer.id,
+      assigned_sale_user_id: 2,
+      status: "DONE",
+      deleted_at: null,
+    });
+
+    const patched = await request(app)
+      .patch(`/api/customers/${created.body.customer.id}`)
+      .set("Cookie", admin)
+      .send({ care_owner_user_id: 7 });
+    expect(patched.status).toBe(200);
+    expect(patched.body.customer.care_owner_user_id).toBe(7);
+    expect(state.careReminders.find((r) => r.id === 501).assigned_sale_user_id).toBe(7);
+    expect(state.careReminders.find((r) => r.id === 502).assigned_sale_user_id).toBe(2);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_OWNER_CHANGED)).toBe(true);
+  });
+
+  it("Kiểm thử tiêu cực 4 hướng: bỏ trống/null/rỗng, sai kiểu-ID không tồn tại-nhân sự khóa, PATCH song song Promise.all, SALE_CSKH cố gán/chuyển phụ trách", async () => {
+    const { app, state, loginAs } = await buildCustomersHarness();
+    const admin = await loginAs("admin@local");
+    const saleX = await loginAs("sale.x@local");
+
+    // (1) Bỏ trống / null / chuỗi rỗng → mặc định gán ADMIN đang thao tác
+    const postOmit = await request(app)
+      .post("/api/customers")
+      .set("Cookie", admin)
+      .send({ phone: "0908777201", full_name: "Khách Bỏ Trống", primary_branch_id: 1 });
+    expect(postOmit.status).toBe(201);
+    expect(postOmit.body.customer.care_owner_user_id).toBe(1);
+
+    const postNull = await request(app)
+      .post("/api/customers")
+      .set("Cookie", admin)
+      .send({ phone: "0908777202", full_name: "Khách Null", primary_branch_id: 1, care_owner_user_id: null });
+    expect(postNull.status).toBe(201);
+    expect(postNull.body.customer.care_owner_user_id).toBe(1);
+
+    const postEmpty = await request(app)
+      .post("/api/customers")
+      .set("Cookie", admin)
+      .send({ phone: "0908777203", full_name: "Khách Rỗng", primary_branch_id: 1, care_owner_user_id: "" });
+    expect(postEmpty.status).toBe(201);
+    expect(postEmpty.body.customer.care_owner_user_id).toBe(1);
+
+    const patchNull = await request(app)
+      .patch("/api/customers/10")
+      .set("Cookie", admin)
+      .send({ care_owner_user_id: null });
+    expect(patchNull.status).toBe(200);
+    expect(patchNull.body.customer.care_owner_user_id).toBe(2);
+
+    const patchEmpty = await request(app)
+      .patch("/api/customers/10")
+      .set("Cookie", admin)
+      .send({ care_owner_user_id: "" });
+    expect(patchEmpty.status).toBe(200);
+    expect(patchEmpty.body.customer.care_owner_user_id).toBe(2);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_OWNER_CHANGED)).toBe(false);
+
+    // (2) Sai kiểu "abc" → 400 VAL-001; ID không tồn tại 999999 → 404 APP-002; nhân sự khóa (id 9) → 404 APP-002
+    const badType = await request(app)
+      .patch("/api/customers/10")
+      .set("Cookie", admin)
+      .send({ care_owner_user_id: "abc" });
+    expect(badType.status).toBe(400);
+    expect(badType.body.code).toBe("VAL-001");
+
+    const notFound = await request(app)
+      .patch("/api/customers/10")
+      .set("Cookie", admin)
+      .send({ care_owner_user_id: 999999 });
+    expect(notFound.status).toBe(404);
+    expect(notFound.body.code).toBe("APP-002");
+
+    const lockedUser = await request(app)
+      .patch("/api/customers/10")
+      .set("Cookie", admin)
+      .send({ care_owner_user_id: 9 });
+    expect(lockedUser.status).toBe(404);
+    expect(lockedUser.body.code).toBe("APP-002");
+
+    // Chặn gán ID của BRANCH_OPS (3), SHIPPER (4), ACCOUNTANT (5) → 404 APP-002
+    state.careReminders.push({
+      id: 602,
+      branch_id: 1,
+      customer_id: 10,
+      assigned_sale_user_id: 2,
+      status: "PENDING",
+      deleted_at: null,
+    });
+    for (const invalidOwnerId of [3, 4, 5]) {
+      const resPost = await request(app)
+        .post("/api/customers")
+        .set("Cookie", admin)
+        .send({
+          phone: `090877730${invalidOwnerId}`,
+          full_name: "Khách Vai Không Hợp Lệ",
+          primary_branch_id: 1,
+          care_owner_user_id: invalidOwnerId,
+        });
+      expect(resPost.status).toBe(404);
+      expect(resPost.body.code).toBe("APP-002");
+
+      const resPatch = await request(app)
+        .patch("/api/customers/10")
+        .set("Cookie", admin)
+        .send({ care_owner_user_id: invalidOwnerId });
+      expect(resPatch.status).toBe(404);
+      expect(resPatch.body.code).toBe("APP-002");
+    }
+    expect(state.customers.find((c) => c.id === 10).care_owner_user_id).toBe(2);
+    expect(state.careReminders.find((r) => r.id === 602).assigned_sale_user_id).toBe(2);
+
+    // (3) Gửi đúp song song Promise.all 2 PATCH đổi người phụ trách
+    state.careReminders.push({
+      id: 601,
+      branch_id: 1,
+      customer_id: 10,
+      assigned_sale_user_id: 1,
+      status: "PENDING",
+      deleted_at: null,
+    });
+    const [r1, r2] = await Promise.all([
+      request(app).patch("/api/customers/10").set("Cookie", admin).send({ care_owner_user_id: 7 }),
+      request(app).patch("/api/customers/10").set("Cookie", admin).send({ care_owner_user_id: 2 }),
+    ]);
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    const finalCustomer = state.customers.find((c) => c.id === 10);
+    const finalReminder = state.careReminders.find((r) => r.id === 601);
+    expect(finalCustomer.care_owner_user_id).toBe(finalReminder.assigned_sale_user_id);
+    expect([2, 7]).toContain(finalCustomer.care_owner_user_id);
+
+    // (4) SALE_CSKH cố truyền care_owner_user_id vào POST/PATCH → 403 AUTH-002 + AUTH_DENIED
+    const deniedBefore = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED).length;
+    const salePost = await request(app)
+      .post("/api/customers")
+      .set("Cookie", saleX)
+      .send({ phone: "0908777204", full_name: "Khách Sale Gán", primary_branch_id: 1, care_owner_user_id: 7 });
+    expect(salePost.status).toBe(403);
+    expect(salePost.body.code).toBe("AUTH-002");
+
+    const salePatch = await request(app)
+      .patch("/api/customers/10")
+      .set("Cookie", saleX)
+      .send({ care_owner_user_id: 7 });
+    expect(salePatch.status).toBe(403);
+    expect(salePatch.body.code).toBe("AUTH-002");
+
+    expect(state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED).length).toBeGreaterThan(deniedBefore);
   });
 });

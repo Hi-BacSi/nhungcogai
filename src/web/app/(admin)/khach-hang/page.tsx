@@ -29,6 +29,9 @@ export default function CustomersPage() {
     isAdmin,
     canView,
     branches,
+    careOwners,
+    careOwnersError,
+    reloadCareOwners,
     params,
     setParams,
     items,
@@ -50,6 +53,7 @@ export default function CustomersPage() {
   const hasFilter =
     params.q.trim().length > 0 ||
     params.branch_id !== "" ||
+    params.care_owner_user_id !== "" ||
     params.source_channel !== "" ||
     params.tag !== "" ||
     params.care_status !== "" ||
@@ -136,7 +140,11 @@ export default function CustomersPage() {
             params={params}
             setParams={setParams}
             branches={branches}
+            careOwners={careOwners}
+            careOwnersError={careOwnersError}
+            onRetryCareOwners={reloadCareOwners}
             showBranchSelect={isAdmin}
+            showCareOwnerSelect={isAdmin}
             loading={loading || refreshing}
           />
 
@@ -160,6 +168,7 @@ export default function CustomersPage() {
                     setParams((prev) => ({
                       ...prev,
                       branch_id: "",
+                      care_owner_user_id: "",
                       source_channel: "",
                       tag: "",
                       care_status: "",
@@ -193,6 +202,9 @@ export default function CustomersPage() {
         editing={editing}
         isAdmin={isAdmin}
         branches={branches}
+        careOwners={careOwners}
+        careOwnersError={careOwnersError}
+        onRetryCareOwners={reloadCareOwners}
         submitting={submitting}
         apiError={apiError}
         onSubmit={handleSave}

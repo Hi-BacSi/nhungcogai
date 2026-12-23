@@ -279,7 +279,9 @@ export function createCustomerService({
       if (!Number.isInteger(id) || id <= 0) {
         throw new AppError("VAL-001", [{ field: "care_owner_user_id", issue: "INVALID_ID" }]);
       }
-      const owner = await customerRepository.findActiveUserById(id, client);
+      const owner = customerRepository.findAssignableCareOwnerById
+        ? await customerRepository.findAssignableCareOwnerById(id, client)
+        : await customerRepository.findActiveUserById(id, client);
       if (!owner) throw new AppError("APP-002");
       return owner.id;
     }
@@ -316,6 +318,25 @@ export function createCustomerService({
           care_owner_user_id: row.care_owner_user_id,
           last_order_at: row.last_order_at,
           last_order_code: row.last_order_code,
+        })),
+      };
+    },
+
+    /** Danh sách nhân sự có thể phụ trách khách (ADMIN / SALE_CSKH đang hoạt động — chỉ ADMIN được xem). */
+    async listAssignableCareOwners({ authUser }) {
+      if (!hasAnyRole(authUser, [ROLES.ADMIN])) {
+        await recordAuthDenied({
+          authUser,
+          reason: "Chỉ ADMIN được xem danh sách nhân sự phụ trách khách",
+        });
+        throw new AppError("AUTH-002");
+      }
+      const rows = await customerRepository.listAssignableCareOwners();
+      return {
+        data: rows.map((u) => ({
+          id: u.id,
+          full_name: u.full_name,
+          username: u.username,
         })),
       };
     },
@@ -669,7 +690,11 @@ export function createCustomerService({
         }
 
         let ownerChanged = false;
-        if (payload.care_owner_user_id !== undefined) {
+        if (
+          payload.care_owner_user_id !== undefined &&
+          payload.care_owner_user_id !== null &&
+          payload.care_owner_user_id !== ""
+        ) {
           const nextOwner = await resolveCareOwnerId({
             authUser,
             requestedOwnerId: payload.care_owner_user_id,
@@ -683,6 +708,14 @@ export function createCustomerService({
 
         const updated = await customerRepository.updateCustomerFull(existing.id, patch, client);
         const full = await customerRepository.findCustomerById(updated?.id ?? existing.id, client);
+
+        if (ownerChanged) {
+          await customerRepository.reassignPendingRemindersByCustomerId?.(
+            existing.id,
+            patch.careOwnerUserId,
+            client,
+          );
+        }
 
         await auditLogRepository?.recordAuditLog?.(
           {

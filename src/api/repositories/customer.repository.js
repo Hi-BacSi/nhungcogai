@@ -608,6 +608,25 @@ export function createCustomerRepository(deps = {}) {
       return rows;
     },
 
+    /** Đọc 1 nhân sự đang hoạt động có vai trò ADMIN hoặc SALE_CSKH để gán phụ trách khách. */
+    async findAssignableCareOwnerById(userId, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT DISTINCT u.id, u.full_name, u.username
+         FROM users u
+         JOIN user_branch_roles ubr ON ubr.user_id = u.id
+         JOIN roles r ON r.id = ubr.role_id
+         WHERE u.id = $1
+           AND r.code IN ('ADMIN', 'SALE_CSKH')
+           AND r.deleted_at IS NULL
+           AND u.is_active = true AND u.deleted_at IS NULL
+           AND ubr.is_active = true AND ubr.deleted_at IS NULL
+         LIMIT 1`,
+        [userId],
+      );
+      return rows[0] ?? null;
+    },
+
     /** Đọc 1 chi nhánh đang hoạt động. */
     async findBranchById(branchId, client = null) {
       const runner = client ?? requirePool();
@@ -857,6 +876,21 @@ export function createCustomerRepository(deps = {}) {
            AND deleted_at IS NULL
          RETURNING id`,
         [customerId],
+      );
+      return rows.length;
+    },
+
+    /** Chuyển lịch nhắc PENDING hiện có của khách sang người phụ trách mới (UC-35 / UC-25). */
+    async reassignPendingRemindersByCustomerId(customerId, nextOwnerUserId, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE care_reminders
+         SET assigned_sale_user_id = $2, updated_at = NOW()
+         WHERE customer_id = $1
+           AND status = 'PENDING'
+           AND deleted_at IS NULL
+         RETURNING id`,
+        [customerId, nextOwnerUserId],
       );
       return rows.length;
     },
