@@ -16,7 +16,8 @@
 > | **ĐỢT NÂNG CẤP v1.2 (Should)** | Chuyển `UC-25` và `UC-26` vào đợt v1.2 để hoàn thiện chăm sóc khách hàng và nhắc mua lại | **2** |
 > | **ĐỢT NÂNG CẤP v1.3 (Should)** | Bổ sung `UC-35` và `UC-36` vào đợt v1.3 để hoàn thiện phân hệ Quản lý khách hàng (hồ sơ mở rộng, nhập danh sách sẵn có, ẩn danh Cách A) | **2** |
 > | **ĐỢT NÂNG CẤP v1.4 (Should)** | Bổ sung `UC-37` vào đợt v1.4 để nhập tay đơn hàng lịch sử Notion (~2 tuần gần đây) vào lưu vết tra cứu khách, báo cáo lãi lỗ `UC-32` đúng ngày quá khứ và thẻ tích điểm | **1** |
-> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.4, xếp theo thứ tự ưu tiên | **10** |
+> | **ĐỢT NÂNG CẤP v1.5 (Could → v1.5)** | Chuyển `UC-33` vào đợt v1.5 để cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (multi-role × chi nhánh) | **1** |
+> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.5, xếp theo thứ tự ưu tiên | **9** |
 > | **KHÔNG LÀM (Won't)** | Không làm trong phạm vi hiện tại, có điều kiện xem lại | **1** |
 >
 > Toàn bộ use case ở **BẢN SAU còn lại** và **KHÔNG LÀM** được theo dõi chi tiết, kèm thứ tự
@@ -149,10 +150,29 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 ---
 
+## 1F. Phạm vi v1.5 — Quản trị tài khoản nhân sự (`UC-33`)
+
+> **Chốt phạm vi:** 2026-12-23 — Chủ dự án duyệt triển khai riêng `UC-33` thành đợt **v1.5** trên nền `v1.4.1` ổn định trên Production (chưa làm `UC-03` và chưa làm màn hình `UC-34`).
+
+| Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.5 |
+|---|---|---|---|---|
+| 1 | `UC-33` | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | `SCR-18` (`/tai-khoan`) | Cho phép `Chủ shop (Admin)` cấp mới/khóa/mở khóa tài khoản nhân sự, đặt lại mật khẩu, thu hồi phiên và gán multi-role × phạm vi chi nhánh (`GLOBAL` hoặc `BRANCH`), ghi log nền `audit_logs` cho mọi thay đổi quyền (`UC-34`). |
+
+- **Bảng phụ thuộc cụm v1.5:**
+
+| Mã | Phải xong trước (phụ thuộc cứng) | Ghi chú |
+|---|---|---|
+| `UC-33` | `UC-01` (đã có ở v1.0) | Dùng bảng sẵn có `users`, `roles`, `user_branch_roles`, `user_sessions` và mở rộng `ck_audit_logs_action_type` (Migration `008`) để ghi log nền `UC-34`; chưa làm thêm bảng/cột mới. |
+
+- **Ràng buộc cắt gọn v1.5:** chỉ triển khai `UC-33` (`SCR-18`); chưa làm `UC-03` (cập nhật bật/tắt chi nhánh) và chưa làm màn hình tra cứu nhật ký `UC-34` (vẫn ghi log nền `audit_logs` cho mọi thao tác quản trị tài khoản).
+- **Trạng thái `UC-33`:** **Đã đóng** (2026-12-23 — đã sửa 3 điểm review `#1`–`#3`, ghi nợ còn lại sang `TD-033`; `npm run lint`, `npm run typecheck`, `npm run build` `20/20` trang, `npm test` **457/457** xanh, `npx playwright test` **42/42** xanh trên PostgreSQL 16 thật).
+
+---
+
 ## 2. Ngoài phạm vi BẢN ĐẦU — BẢN SAU còn lại (Should / Could)
 
-Toàn bộ 10 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
-**Phạm vi v1.1** ở Mục 1B, `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C và `UC-35`, `UC-36` vào **Phạm vi v1.3** ở Mục 1D) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
+Toàn bộ 9 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
+**Phạm vi v1.1** ở Mục 1B, `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C, `UC-35`, `UC-36` vào **Phạm vi v1.3** ở Mục 1D, `UC-37` vào **Phạm vi v1.4** ở Mục 1E và `UC-33` vào **Phạm vi v1.5** ở Mục 1F) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
 theo đúng thứ tự ưu tiên.
 
 ### 2.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
@@ -164,7 +184,7 @@ theo đúng thứ tự ưu tiên.
 | 3 | `UC-22` | Dời lịch giao sang kỳ kế tiếp | Xử lý ngoại lệ dời lịch +7 ngày thay giấy note tay trên gói tháng; phụ thuộc `UC-19` nên đi cùng cụm gói tháng ở Bản sau. |
 | 4 | `UC-24` | Nhắc lịch giao và gia hạn gói tháng | Trị điểm đau phải tự note giấy lịch giao tuần và nhắc xin gia hạn trước tuần 4; phụ thuộc `UC-19` và cần tác vụ quét định kỳ nên xếp ở Bản sau. |
 
-### 2.2 BẢN SAU — Could (6 UC, ưu tiên 7–12)
+### 2.2 BẢN SAU — Could (5 UC, ưu tiên 7–11)
 
 | Ưu tiên | Mã | Hạng mục | Lý do nằm ở BẢN SAU |
 |---|---|---|---|
@@ -172,8 +192,7 @@ theo đúng thứ tự ưu tiên.
 | 8 | `UC-23` | Bảo lưu và kích hoạt lại gói tháng | Là ngoại lệ ít gặp hơn của gói tháng (khách dừng giữa chừng rồi quay lại) và phụ thuộc `UC-19`, có thể triển khai sau khi luồng gói tháng chuẩn đã chạy. |
 | 9 | `UC-12` | Áp dụng và duyệt giảm giá ngoại lệ cho người quen | Chỉ phát sinh "đôi lúc bạn của founder thì tự giảm một ít", không chặn vòng đơn hàng chuẩn của Bản đầu; bổ sung sau để minh bạch số tiền giảm khi chia lợi nhuận. |
 | 10 | `UC-34` | Xem nhật ký thao tác nhạy cảm | Phục vụ 5 founder đối chiếu chéo các sửa đổi nhạy cảm khi chia lợi nhuận; Bản đầu nhóm nhỏ thân quen chưa cần màn hình tra cứu ngay (vẫn ghi log nền ở tầng dữ liệu để sẵn sàng). |
-| 11 | `UC-33` | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Hiện chỉ có 5 founder tự vận hành (đã seed sẵn tài khoản ở Bản đầu) và chưa tuyển nhân sự ngoài; chỉ thực sự cần giao diện quản trị khi bắt đầu thuê thêm người. |
-| 12 | `UC-03` | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Hiện chỉ có Sài Gòn đang chạy và Bảo Lộc chưa khai trương (seed sẵn trạng thái); chỉ cần màn hình quản trị bật/tắt chi nhánh khi Bảo Lộc chuẩn bị khai trương. |
+| 11 | `UC-03` | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Hiện chỉ có Sài Gòn đang chạy và Bảo Lộc chưa khai trương (seed sẵn trạng thái); chỉ cần màn hình quản trị bật/tắt chi nhánh khi Bảo Lộc chuẩn bị khai trương. |
 
 ## 3. Ngoài phạm vi hiện tại — KHÔNG LÀM (Won't)
 
@@ -253,7 +272,7 @@ flowchart LR
 | 2 — Nghiệp vụ | Hiểu rõ bài toán | Phỏng vấn, use case, phạm vi | Use case và phạm vi 3 nhóm được duyệt |
 | 3 — Thiết kế | Có bản thiết kế để code | Kiến trúc, DB, UI cho 8 use case Bản đầu | Thiết kế được duyệt |
 | 4 — Triển khai Bản đầu | Có phần mềm chạy trọn vòng nghiệp vụ | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` | **Đạt (v1.0.0 — 2026-12-21):** test xanh, chạy ổn định trên Production `https://app.nhungcogai.com` |
-| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đã phát hành Production); **Đợt v1.4:** `UC-37` (chuẩn bị triển khai); **Bản sau còn lại:** 10 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
+| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đã phát hành Production); **Đợt v1.4:** `UC-37` (đã phát hành Production `v1.4.0`/`v1.4.1`); **Đợt v1.5:** `UC-33` (đã đóng 2026-12-23, `npm test` 457/457, Playwright 42/42); **Bản sau còn lại:** 9 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
 | 6 — Vận hành | Chạy ổn định | Deploy, giám sát, sao lưu | _..._ |
 
 ---

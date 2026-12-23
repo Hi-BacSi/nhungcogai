@@ -179,6 +179,10 @@ export const openApiDocument = {
       name: "Chăm sóc khách hàng",
       description: "Danh sách nhắc gọi khách hàng mua lại theo 5 mốc số hộp (UC-25 SCR-15).",
     },
+    {
+      name: "Quản trị tài khoản",
+      description: "Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (UC-33 SCR-18).",
+    },
   ],
   components: {
     securitySchemes: {
@@ -708,6 +712,96 @@ export const openApiDocument = {
             },
           },
           cancelled_reminders_count: { type: "integer" },
+        },
+      },
+      UserAssignmentInput: {
+        type: "object",
+        required: ["role_code", "scope_type"],
+        properties: {
+          role_code: { type: "string", enum: ["ADMIN", "SALE_CSKH", "BRANCH_OPS", "SHIPPER", "ACCOUNTANT"] },
+          scope_type: { type: "string", enum: ["GLOBAL", "BRANCH"] },
+          branch_id: { type: "integer", nullable: true },
+        },
+      },
+      UserAssignment: {
+        type: "object",
+        properties: {
+          role_code: { type: "string" },
+          role_name: { type: "string" },
+          scope_type: { type: "string" },
+          branch_id: { type: "integer", nullable: true },
+          branch_code: { type: "string", nullable: true },
+          branch_name: { type: "string", nullable: true },
+        },
+      },
+      UserSummary: {
+        type: "object",
+        properties: {
+          id: { type: "integer" },
+          username: { type: "string" },
+          full_name: { type: "string" },
+          phone: { type: "string", nullable: true },
+          is_active: { type: "boolean" },
+          locked_until_at: { type: "string", format: "date-time", nullable: true },
+          active_sessions_count: { type: "integer" },
+          assignments: { type: "array", items: { $ref: "#/components/schemas/UserAssignment" } },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      UserResponse: {
+        type: "object",
+        properties: {
+          user: { $ref: "#/components/schemas/UserSummary" },
+        },
+      },
+      CreateUserRequest: {
+        type: "object",
+        required: ["full_name", "username", "password", "assignments"],
+        properties: {
+          full_name: { type: "string" },
+          username: { type: "string" },
+          phone: { type: "string", nullable: true },
+          password: { type: "string", minLength: 8 },
+          is_active: { type: "boolean" },
+          assignments: { type: "array", items: { $ref: "#/components/schemas/UserAssignmentInput" } },
+        },
+      },
+      UpdateUserRequest: {
+        type: "object",
+        properties: {
+          full_name: { type: "string" },
+          phone: { type: "string", nullable: true },
+          is_active: { type: "boolean" },
+          assignments: { type: "array", items: { $ref: "#/components/schemas/UserAssignmentInput" } },
+        },
+      },
+      UpdateUserStatusRequest: {
+        type: "object",
+        required: ["is_active"],
+        properties: {
+          is_active: { type: "boolean" },
+        },
+      },
+      ResetPasswordRequest: {
+        type: "object",
+        required: ["new_password"],
+        properties: {
+          new_password: { type: "string", minLength: 8 },
+        },
+      },
+      ResetPasswordResponse: {
+        type: "object",
+        properties: {
+          updated: { type: "boolean" },
+          revoked_sessions_count: { type: "integer" },
+        },
+      },
+      RevokeSessionsResponse: {
+        type: "object",
+        properties: {
+          revoked: { type: "boolean" },
+          revoked_sessions_count: { type: "integer" },
         },
       },
       OrderItemInput: {
@@ -5047,6 +5141,256 @@ export const openApiDocument = {
           "VAL-004",
           "BIZ-010",
         ],
+      },
+    },
+    "/api/users": {
+      get: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Xem danh sách tài khoản nhân sự (SCR-18, UC-33)",
+        operationId: "listUsers",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Danh sách tài khoản nhân sự phân trang kèm bộ quyền 2 trục và số phiên đang mở.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`.",
+        ),
+        parameters: [
+          { name: "q", in: "query", schema: { type: "string" } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["ACTIVE", "INACTIVE"] } },
+          { name: "role_code", in: "query", schema: { type: "string" } },
+          { name: "branch_id", in: "query", schema: { type: "integer" } },
+          { name: "sort", in: "query", schema: { type: "string" } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách tài khoản nhân sự.",
+            content: {
+              "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/UserSummary" } }, meta: { type: "object" } } } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
+      },
+      post: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Tạo tài khoản nhân sự mới (SCR-18, UC-33)",
+        operationId: "createUser",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Tạo tài khoản nhân sự mới và gán bộ quyền 2 trục trong 1 giao dịch, ghi `audit_logs.USER_CREATED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001` `VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `409 BIZ-023`, `422 BIZ-021`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/CreateUserRequest" } },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Tạo tài khoản nhân sự thành công.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/UserResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "VAL-002", "AUTH-001", "AUTH-002", "BIZ-023", "BIZ-021"],
+      },
+    },
+    "/api/users/roles": {
+      get: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Lấy danh mục chức vụ chuẩn (SCR-18, UC-33)",
+        operationId: "listUserRoles",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Trả 5 chức vụ chuẩn và cờ ràng buộc phạm vi chi nhánh.",
+          "",
+          "**Mã lỗi:** `401 AUTH-001`, `403 AUTH-002`.",
+        ),
+        responses: {
+          "200": {
+            description: "Danh mục chức vụ chuẩn.",
+            content: {
+              "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object" } } } } },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["AUTH-001", "AUTH-002"],
+      },
+    },
+    "/api/users/{id}": {
+      get: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Xem chi tiết tài khoản nhân sự (SCR-18, UC-33)",
+        operationId: "getUserDetail",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Chi tiết tài khoản và bộ quyền 2 trục.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": {
+            description: "Chi tiết tài khoản nhân sự.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/UserResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+      patch: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Cập nhật thông tin và phân quyền chức vụ (SCR-18, UC-33)",
+        operationId: "updateUser",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Cập nhật thông tin và đồng bộ lại `user_branch_roles`, ghi `audit_logs.USER_UPDATED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001` `VAL-002`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-022` `BIZ-023`, `422 BIZ-021`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/UpdateUserRequest" } },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Cập nhật tài khoản thành công.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/UserResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "VAL-002", "AUTH-001", "AUTH-002", "APP-002", "BIZ-022", "BIZ-023", "BIZ-021"],
+      },
+    },
+    "/api/users/{id}/status": {
+      patch: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Khóa hoặc mở khóa tài khoản nhân sự (SCR-18, UC-33)",
+        operationId: "changeUserStatus",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Đổi trạng thái hoạt động; khi khóa tự động thu hồi toàn bộ phiên đang mở, ghi `audit_logs.USER_STATUS_CHANGED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-022`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/UpdateUserStatusRequest" } },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã cập nhật trạng thái tài khoản.",
+            content: {
+              "application/json": { schema: { type: "object", properties: { user: { type: "object" } } } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-022"],
+      },
+    },
+    "/api/users/{id}/reset-password": {
+      post: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Đặt lại mật khẩu nhân sự (SCR-18, UC-33)",
+        operationId: "resetUserPassword",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Cập nhật mật khẩu băm, đặt lại bộ đếm sai mật khẩu và thu hồi toàn bộ phiên cũ của tài khoản.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/ResetPasswordRequest" } },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đặt lại mật khẩu thành công.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/ResetPasswordResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
+      },
+    },
+    "/api/users/{id}/revoke-sessions": {
+      post: {
+        tags: ["Quản trị tài khoản"],
+        summary: "Thu hồi toàn bộ phiên đang mở của nhân sự (SCR-18, UC-33)",
+        operationId: "revokeUserSessions",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Thu hồi mọi phiên đang mở của tài khoản và ghi `audit_logs.USER_SESSIONS_REVOKED`.",
+          "",
+          "**Mã lỗi:** `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": {
+            description: "Đã thu hồi toàn bộ phiên.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/RevokeSessionsResponse" } },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["AUTH-001", "AUTH-002", "APP-002"],
       },
     },
   },

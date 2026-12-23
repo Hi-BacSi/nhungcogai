@@ -20,6 +20,7 @@ import { createOperatingExpenseRouter } from "./operating-expense.route.js";
 import { createMarketingExpenseRouter } from "./marketing-expense.route.js";
 import { createCareReminderRouter } from "./care-reminder.route.js";
 import { createReportRouter } from "./report.route.js";
+import { createUserRouter } from "./user.route.js";
 
 /**
  * Gắn mọi router con dưới tiền tố `/api` (theo docs/api.md Mục 1.1).
@@ -243,6 +244,17 @@ export function createApiRouter(deps = {}) {
         authn: deps.authn,
         authz: deps.authz,
         reportExportRateLimiter: deps.reportExportRateLimiter,
+      }),
+    );
+  }
+
+  if (deps.userService && deps.authn && deps.authz) {
+    router.use(
+      "/users",
+      createUserRouter({
+        userService: deps.userService,
+        authn: deps.authn,
+        authz: deps.authz,
       }),
     );
   }

@@ -30,7 +30,7 @@
 | UC-01 | Đăng nhập hệ thống | Xác thực & Danh mục | 5 chức vụ (Chủ shop/Admin · Sale & CSKH · Vận hành chi nhánh · Giao hàng · Kế toán) | Đã kiểm thử |
 | UC-02 | Thiết lập và cập nhật sản phẩm, cấu hình combo | Xác thực & Danh mục | Chủ shop (Admin); Sale & CSKH chỉ xem giá bán; Kế toán chỉ xem (gồm giá vốn) | Đã kiểm thử |
 | UC-03 | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
-| UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
+| UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin) | Đã đóng |
 | UC-34 | Xem nhật ký thao tác nhạy cảm | Xác thực & Danh mục | Chủ shop (Admin) — chỉ xem | Đã duyệt |
 | UC-04 | Ghi nhận mẻ nấu và nhập kho theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin); Kế toán chỉ xem | Đã kiểm thử |
 | UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát | Đã kiểm thử |
@@ -162,6 +162,8 @@
 ---
 
 #### UC-33 — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ
+
+> **Chốt thiết kế v1.5 (2026-12-23):** (1) Sidebar dùng nhóm accordion thứ 4 `Hệ thống` chỉ hiển thị với `ADMIN`; (2) Mật khẩu `Admin` nhập tay tối thiểu 8 ký tự kèm nút *Tạo ngẫu nhiên* + *Sao chép* (chưa làm tự đổi mật khẩu cá nhân ở v1.5); (3) Thu hồi phiên `user_sessions`: tự thu hồi ngay khi khóa tài khoản hoặc đặt lại mật khẩu + nút phụ *Thu hồi mọi phiên*, còn đổi chức vụ/phạm vi áp dụng ở request kế tiếp; (4) Tự thao tác của `Admin`: chặn tự khóa chính mình + chặn gỡ/khóa `Admin` cuối cùng (`BIZ-022`), cho sửa thông tin/kiêm nhiệm nhưng bắt buộc ghi `audit_logs` (`E8`).
 
 - **Mã:** `UC-33`
 - **Tên:** Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ

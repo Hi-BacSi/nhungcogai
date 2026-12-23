@@ -8,7 +8,7 @@
  *
  * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
  *
- * Nguồn sự thật: docs/bang-ma-loi.md v1.5 — 36 mã (AUTH 6 · VAL 6 · BIZ 19 ·
+ * Nguồn sự thật: docs/bang-ma-loi.md v1.7 — 40 mã (AUTH 6 · VAL 6 · BIZ 23 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
@@ -199,6 +199,21 @@ export const ERROR_CATALOG = Object.freeze({
     httpStatus: 409,
     message:
       "Khách hàng này đã được chốt số dư thẻ tích điểm ban đầu nên không thể tự cộng điểm từ đơn lịch sử. Vui lòng tắt tùy chọn cộng điểm tích lũy.",
+  },
+  "BIZ-021": {
+    httpStatus: 422,
+    message:
+      "Cấu hình chức vụ chưa hợp lệ: cần chọn ít nhất 1 chức vụ và Vận hành chi nhánh phải thuộc đúng 1 chi nhánh.",
+  },
+  "BIZ-022": {
+    httpStatus: 409,
+    message:
+      "Phải còn ít nhất 1 Chủ shop (Admin) đang hoạt động trong hệ thống.",
+  },
+  "BIZ-023": {
+    httpStatus: 409,
+    message:
+      "Tên đăng nhập hoặc số điện thoại nhân sự đã tồn tại, vui lòng dùng thông tin khác.",
   },
 });
 

@@ -13,6 +13,7 @@ export type NavIconName =
   | "expenses"
   | "care"
   | "customers"
+  | "users"
   | "chevronDown"
   | "chevronRight"
   | "collapseLeft"
@@ -115,6 +116,14 @@ function iconPath(name: NavIconName): ReactNode {
           <path d="M3 20a6 6 0 0 1 12 0" />
           <path d="M16 11a2.5 2.5 0 1 0 0-5" />
           <path d="M21 20a5 5 0 0 0-3-4.5" />
+        </>
+      );
+    case "users":
+      return (
+        <>
+          <circle cx="10" cy="8" r="3.5" />
+          <path d="M3 20a7 7 0 0 1 14 0" />
+          <path d="M17 11h4M19 9v4" />
         </>
       );
     case "chevronDown":

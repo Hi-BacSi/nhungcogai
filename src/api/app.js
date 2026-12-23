@@ -33,6 +33,7 @@ import { createOperatingExpenseRepository } from "./repositories/operating-expen
 import { createMarketingExpenseRepository } from "./repositories/marketing-expense.repository.js";
 import { createCareReminderRepository } from "./repositories/care-reminder.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
+import { createUserRepository } from "./repositories/user.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
 import { createBranchService } from "./services/branch.service.js";
@@ -49,6 +50,7 @@ import { createOperatingExpenseService } from "./services/operating-expense.serv
 import { createMarketingExpenseService } from "./services/marketing-expense.service.js";
 import { createCareReminderService } from "./services/care-reminder.service.js";
 import { createReportService } from "./services/report.service.js";
+import { createUserService } from "./services/user.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
   "dev-test-only-jwt-secret-must-be-replaced-in-env-32-chars";
@@ -123,6 +125,7 @@ export function createApp(deps = {}) {
   const marketingExpenseRepository =
     deps.marketingExpenseRepository ?? createMarketingExpenseRepository();
   const careReminderRepository = deps.careReminderRepository ?? createCareReminderRepository();
+  const userRepository = deps.userRepository ?? createUserRepository();
   const operatingExpenseCashbookRepository =
     deps.cashbookRepository ?? cashbookWriteRepository ?? createCashbookRepository();
   const careReminderWriteService =
@@ -187,6 +190,11 @@ export function createApp(deps = {}) {
     deps.careReminderService ??
     createCareReminderService({ careReminderRepository, auditLogRepository });
   const reportService = createReportService({ reportRepository, auditLogRepository });
+  const userService = createUserService({
+    userRepository,
+    auditLogRepository,
+    passwordRounds: deps.passwordRounds,
+  });
 
   const authn = createAuthnMiddleware({ authService });
   const authz = createAuthz({ auditLogRepository });
@@ -252,6 +260,7 @@ export function createApp(deps = {}) {
     marketingExpenseService,
     careReminderService,
     reportService,
+    userService,
     authn,
     authz,
     loginRateLimiters,

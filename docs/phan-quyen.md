@@ -170,6 +170,19 @@
 |---|---|---|---|---|---|---|
 | `UC-37` | Nhập tay đơn hàng lịch sử (`POST /api/orders/historical` — `SCR-17`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 
+### 2.16 `UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ *(v1.5)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-33` | Xem danh sách tài khoản nhân sự (`GET /api/users` — `SCR-18`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Lấy danh mục chức vụ chuẩn (`GET /api/users/roles` — `SCR-18`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Xem chi tiết tài khoản & bộ quyền (`GET /api/users/:id` — `SCR-18`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Tạo tài khoản nhân sự mới & gán chức vụ (`POST /api/users`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Cập nhật thông tin & phân quyền chức vụ (`PATCH /api/users/:id`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Khóa / mở khóa tài khoản nhân sự (`PATCH /api/users/:id/status`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Đặt lại mật khẩu nhân sự (`POST /api/users/:id/reset-password`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-33` | Thu hồi toàn bộ phiên đang mở của nhân sự (`POST /api/users/:id/revoke-sessions`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
 ---
 
 ## 3. Chi tiết kiểm phạm vi dữ liệu (row-level) & lọc trường nhạy cảm (field-level)
@@ -184,6 +197,7 @@
 - Duy nhất được **hủy đơn đã thu tiền** (`UC-09` E9) và **duyệt ghi đè freeship** (`UC-09` E10) —
   cả hai bắt buộc nhập lý do (`BIZ-010` khi thiếu) và ghi `audit_logs`.
 - Duy nhất được **nhập tay đơn hàng lịch sử** (`UC-37`, `POST /api/orders/historical`) và **hủy đơn hàng lịch sử** (`POST /api/orders/:id/cancel` kèm lý do bắt buộc `BIZ-010`, không hoàn kho FEFO, không ghi bút toán đảo sổ quỹ), ghi `audit_logs.HISTORICAL_ORDER_CREATED` / `ORDER_PAID_CANCELLED`.
+- Duy nhất được **quản trị tài khoản nhân sự và phân quyền** (`UC-33`, `SCR-18`): tạo/cập nhật/khóa-mở khóa tài khoản, đặt lại mật khẩu, thu hồi phiên `user_sessions`, gán multi-role × phạm vi chi nhánh; chặn gỡ chức vụ `ADMIN` cuối cùng, khóa `ADMIN` đang hoạt động cuối cùng hoặc tự khóa chính mình (`409 BIZ-022`); mọi thay đổi (kể cả của chính Admin đang thao tác — `E8`) đều ghi `audit_logs` (`USER_CREATED`, `USER_UPDATED`, `USER_STATUS_CHANGED`, `USER_PASSWORD_RESET`, `USER_SESSIONS_REVOKED`); khóa tài khoản hoặc đặt lại mật khẩu thu hồi ngay toàn bộ phiên đang mở.
 - Trên `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`: luôn lọc `user_sessions.user_id = req.user.id`.
 
 ### 3.2 Sale & CSKH
@@ -301,7 +315,7 @@
 |---|---|
 | Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
-| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..24`, `UC-33`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint và `UC-25`, `UC-26` thuộc Phạm vi v1.2 đã có 6 hàng endpoint |
+| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..24`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint, `UC-25`, `UC-26` thuộc Phạm vi v1.2 đã có 6 hàng endpoint, `UC-35`, `UC-36` thuộc Phạm vi v1.3 đã có 8 hàng endpoint, `UC-37` thuộc Phạm vi v1.4 đã có 1 hàng endpoint và `UC-33` thuộc Phạm vi v1.5 đã có 8 hàng endpoint |
 | Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 10 mục menu chia 3 nhóm (v1.0 7 mục + v1.1 gộp `SCR-11`, `SCR-12` và `SCR-13`+`SCR-14` dưới mục `Chi phí` kèm thanh tab lọc theo quyền); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
 | Khớp bảng mã lỗi v1.3 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006`; lô hết/vượt tồn = `BIZ-014` (`409`); quỹ không đủ = `BIZ-015` (`409`); tổng phân bổ marketing lệch = `BIZ-016` (`422`) |
 
@@ -321,3 +335,4 @@
 | 2026-12-21 | **Bổ sung `UC-26` (v1.2):** thêm 4 hàng quyền (`POST /api/care-reminders/:id/outcomes`, `GET /api/customers/:id/care-history`, `POST /api/customers/:id/care-notes`, `POST /api/customers/:id/resume-care` — 47 → **51 hàng quyền**) và quy tắc kiểm tra đồng thời `care_owner_user_id` + phạm vi chi nhánh cho `Sale & CSKH` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36` — Quản lý khách hàng):** thêm 7 hàng quyền (`GET /api/customers/directory`, `POST /api/customers`, `GET /api/customers/:id`, `PATCH /api/customers/:id`, `POST /api/customers/:id/anonymize`, `GET /api/customers/import-template`, `POST /api/customers/imports` — 51 → **58 hàng quyền**); chốt `Sale & CSKH` xem theo chi nhánh & chỉ sửa khách mình phụ trách, chỉ `ADMIN` đổi người phụ trách / khởi tạo tích điểm / ẩn danh Cách A | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** thêm 1 hàng quyền (`POST /api/orders/historical` — 58 → **59 hàng quyền**); chỉ `ADMIN` được nhập và hủy đơn hàng lịch sử, 4 vai trò còn lại trả `403 AUTH-002` + `AUDIT_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** thêm 8 hàng quyền (`GET /api/users`, `GET /api/users/roles`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status`, `POST /api/users/:id/reset-password`, `POST /api/users/:id/revoke-sessions` — 59 → **67 hàng quyền**); chỉ `ADMIN` được thao tác, 4 vai trò còn lại trả `403 AUTH-002` + `AUTH_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |

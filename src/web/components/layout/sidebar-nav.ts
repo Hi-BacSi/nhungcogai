@@ -11,7 +11,7 @@ export interface SidebarItem {
   matchPosQuery?: boolean;
 }
 
-export type SidebarGroupId = "sales" | "inventory" | "finance";
+export type SidebarGroupId = "sales" | "inventory" | "finance" | "system";
 
 export interface SidebarGroup {
   id: SidebarGroupId;
@@ -26,6 +26,7 @@ export const DEFAULT_GROUP_STATE: Record<SidebarGroupId, boolean> = {
   sales: true,
   inventory: true,
   finance: true,
+  system: true,
 };
 
 export const SIDEBAR_GROUPS: SidebarGroup[] = [
@@ -131,6 +132,19 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
         icon: "expenses",
         roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
         activePaths: ["/chi-phi", "/chi-phi-marketing"],
+      },
+    ],
+  },
+  {
+    id: "system",
+    label: "Hệ thống",
+    items: [
+      {
+        id: "SCR-18",
+        label: "Tài khoản nhân sự",
+        href: "/tai-khoan",
+        icon: "users",
+        roles: ["ADMIN"],
       },
     ],
   },
