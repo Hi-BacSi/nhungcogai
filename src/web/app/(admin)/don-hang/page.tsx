@@ -66,6 +66,8 @@ export default function OrdersListPage() {
   const [draftFrom, setDraftFrom] = useState(weekAgoYmd);
   const [draftTo, setDraftTo] = useState(todayYmd);
   const [draftBranchId, setDraftBranchId] = useState("");
+  const isSingleBranch = (me?.allowed_branches?.length ?? 0) === 1;
+  const lockedBranchId = isSingleBranch ? String(me?.allowed_branches[0]?.id ?? "") : "";
 
   const [appliedFilters, setAppliedFilters] = useState({
     q: "",
@@ -116,7 +118,7 @@ export default function OrdersListPage() {
       q: draftQ.trim(),
       from: draftFrom,
       to: draftTo,
-      branch_id: draftBranchId,
+      branch_id: isSingleBranch ? lockedBranchId : draftBranchId,
       page: 1,
     }));
   }
@@ -125,13 +127,13 @@ export default function OrdersListPage() {
     setDraftQ("");
     setDraftFrom(weekAgoYmd);
     setDraftTo(todayYmd);
-    setDraftBranchId("");
+    setDraftBranchId(isSingleBranch ? lockedBranchId : "");
     setAppliedFilters({
       q: "",
       from: weekAgoYmd,
       to: todayYmd,
       status: "",
-      branch_id: "",
+      branch_id: isSingleBranch ? lockedBranchId : "",
       page: 1,
       limit: 20,
     });
@@ -262,7 +264,8 @@ export default function OrdersListPage() {
             </label>
             <select
               id="filter-branch"
-              value={draftBranchId}
+              value={isSingleBranch ? lockedBranchId : draftBranchId}
+              disabled={isSingleBranch}
               onChange={(e) => setDraftBranchId(e.target.value)}
               className="ncg-touch-target w-full px-3"
               style={{
@@ -272,7 +275,7 @@ export default function OrdersListPage() {
                 fontSize: "16px",
               }}
             >
-              <option value="">Tất cả chi nhánh</option>
+              {!isSingleBranch && <option value="">Tất cả chi nhánh</option>}
               {(me?.allowed_branches ?? []).map((b) => (
                 <option key={String(b.id)} value={String(b.id)}>
                   {b.name} ({b.code})

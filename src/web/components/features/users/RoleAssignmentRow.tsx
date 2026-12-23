@@ -67,6 +67,16 @@ export function RoleAssignmentRow({
         <input type="checkbox" checked={selected} disabled={disabled} onChange={() => onToggle(role)} className="ncg-touch-target" />
         <span>{role.name}</span>
       </label>
+      {selected && role.is_global_scope_required && (
+        <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}>
+          Phạm vi: Toàn hệ thống (mặc định)
+        </p>
+      )}
+      {selected && role.is_single_branch_required && (
+        <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-caption)" }}>
+          Bắt buộc chọn đúng 1 chi nhánh
+        </p>
+      )}
       {selected && !role.is_global_scope_required && !role.is_single_branch_required && (
         <Select id={`scope-${role.code}`} label="Phạm vi" value={scope} disabled={disabled} onChange={(e) => onScopeChange(role, e.target.value as "GLOBAL" | "BRANCH")}>
           <option value="GLOBAL">Toàn hệ thống</option>

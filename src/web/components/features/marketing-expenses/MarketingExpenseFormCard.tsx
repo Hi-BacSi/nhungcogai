@@ -68,9 +68,19 @@ export function MarketingExpenseFormCard({
   const totalNumber = parsePositiveInt(totalInput) ?? 0;
   const allocatedSum = useMemo(() => sumAllocationInputs(allocInputs), [allocInputs]);
   const diff = totalNumber - allocatedSum;
+  const isSingleBranch = branches.length === 1;
 
   function updateAllocation(branchId: string, value: string) {
+    if (isSingleBranch && branchId !== String(branches[0].id)) return;
     setAllocInputs((prev) => ({ ...prev, [branchId]: value }));
+  }
+
+  function handleTotalChange(value: string) {
+    setTotalInput(value);
+    if (isSingleBranch) {
+      const branchKey = String(branches[0].id);
+      setAllocInputs((prev) => ({ ...prev, [branchKey]: value }));
+    }
   }
 
   function validateClient(): { fieldErrors: Record<string, string>; code: string } | null {
@@ -174,6 +184,7 @@ export function MarketingExpenseFormCard({
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       className="ncg-card flex flex-col"
       style={{
         padding: "var(--space-xl)",
@@ -228,13 +239,13 @@ export function MarketingExpenseFormCard({
           requiredMark
           type="number"
           min={1}
-          step={1000}
+          step={1}
           inputMode="numeric"
           placeholder="Ví dụ: 300000"
           value={totalInput}
           disabled={submitting}
           error={fieldErrors.total_amount_vnd ?? null}
-          onChange={(e) => setTotalInput(e.target.value)}
+          onChange={(e) => handleTotalChange(e.target.value)}
         />
 
         <Select
@@ -274,6 +285,7 @@ export function MarketingExpenseFormCard({
         submitting={submitting}
         totalNumber={totalNumber}
         diff={diff}
+        readOnlySingleBranch={isSingleBranch}
         onAllocationChange={updateAllocation}
       />
 

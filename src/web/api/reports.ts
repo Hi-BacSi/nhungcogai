@@ -35,11 +35,8 @@ export interface PnlReportResponse {
     to: string;
   };
   has_transactions: boolean;
-  branches: {
-    SG: PnlBranchBreakdown;
-    BL: PnlBranchBreakdown;
-  };
-  total: PnlBranchBreakdown;
+  branches: Record<string, PnlBranchBreakdown>;
+  total: PnlBranchBreakdown | null;
   warnings: PnlWarning[];
 }
 

@@ -117,8 +117,8 @@ async function buildMarketingHarness() {
           {
             role_code: ROLES.ACCOUNTANT,
             role_name: "Kế toán",
-            scope_type: SCOPE_TYPES.GLOBAL,
-            branch_id: null,
+            scope_type: SCOPE_TYPES.BRANCH,
+            branch_id: 1,
           },
         ],
       },
@@ -315,7 +315,15 @@ async function buildMarketingHarness() {
       });
       return inserted;
     },
-    async listMarketingExpenses({ branchId, category, fromYmd, toYmd, page = 1, limit = 20 }) {
+    async listMarketingExpenses({
+      branchId,
+      category,
+      fromYmd,
+      toYmd,
+      page = 1,
+      limit = 20,
+      restrictToBranch = false,
+    }) {
       const filtered = state.expenses.filter((e) => {
         if (e.deleted_at) return false;
         if (e.expense_date < fromYmd || e.expense_date > toYmd) return false;
@@ -328,14 +336,22 @@ async function buildMarketingHarness() {
         }
         return true;
       });
+      const isRestricted = restrictToBranch === true && branchId != null;
       const data = filtered.slice((page - 1) * limit, page * limit).map((e) => {
         const allocs = state.allocations
-          .filter((a) => a.marketing_expense_id === e.id)
+          .filter(
+            (a) =>
+              a.marketing_expense_id === e.id &&
+              (!isRestricted || a.branch_id === Number(branchId)),
+          )
           .map((a) => {
             const b = state.branches.find((item) => item.id === a.branch_id);
             return { ...a, branch_code: b?.code ?? null, branch_name: b?.name ?? null };
           });
-        return { ...e, allocations: allocs };
+        const totalAmountVnd = isRestricted
+          ? allocs.reduce((acc, item) => acc + item.allocated_amount_vnd, 0)
+          : e.total_amount_vnd;
+        return { ...e, total_amount_vnd: totalAmountVnd, allocations: allocs };
       });
       const byBranchMap = new Map();
       for (const e of filtered) {
@@ -576,14 +592,15 @@ describe("Checklist UC-30 — API Chi phí marketing theo chi nhánh (Integratio
     expect(note501.body.code).toBe("VAL-001");
   });
 
-  it("Chi nhánh phân bổ không tồn tại → 404 APP-002; quỹ không đủ → 409 BIZ-015", async () => {
+  it("Chi nhánh phân bổ không tồn tại → ADMIN nhận 404 APP-002, ACCOUNTANT (SG) gửi BL/không tồn tại nhận 403 AUTH-002; quỹ không đủ → 409 BIZ-015", async () => {
     const { app, seedOpeningBalance, loginAs } = await buildMarketingHarness();
     seedOpeningBalance(1, "CASH", 100000);
+    const admin = await loginAs("admin@local");
     const accountant = await loginAs("ketoan@local");
 
     const missingBranch = await request(app)
       .post("/api/marketing-expenses")
-      .set("Cookie", accountant)
+      .set("Cookie", admin)
       .send({
         category: "ADS",
         expense_date: "2026-12-21",
@@ -593,6 +610,19 @@ describe("Checklist UC-30 — API Chi phí marketing theo chi nhánh (Integratio
       });
     expect(missingBranch.status).toBe(404);
     expect(missingBranch.body.code).toBe("APP-002");
+
+    const accountantMissing = await request(app)
+      .post("/api/marketing-expenses")
+      .set("Cookie", accountant)
+      .send({
+        category: "ADS",
+        expense_date: "2026-12-21",
+        total_amount_vnd: 100000,
+        funding_source: "EXTERNAL_OUT_OF_POCKET",
+        allocations: [{ branch_id: 999, allocated_amount_vnd: 100000 }],
+      });
+    expect(accountantMissing.status).toBe(403);
+    expect(accountantMissing.body.code).toBe("AUTH-002");
 
     const insufficient = await request(app)
       .post("/api/marketing-expenses")
@@ -644,15 +674,16 @@ describe("Checklist UC-30 — API Chi phí marketing theo chi nhánh (Integratio
     ).toHaveLength(1);
   });
 
-  it("Lọc ?branch_id=1 trên khoản chi dùng chung 300.000 đ (SG 200.000 đ, BL 100.000 đ) → tổng 200.000 đ và by_branch chỉ gồm SG", async () => {
+  it("ADMIN tạo khoản chi dùng chung 300.000 đ (SG 200.000 đ, BL 100.000 đ); ACCOUNTANT (SG) lọc ?branch_id=1 chỉ nhận 200.000 đ và không lộ 300.000 đ", async () => {
     const { app, seedOpeningBalance, loginAs } = await buildMarketingHarness();
     seedOpeningBalance(1, "BANK_TRANSFER", 500000);
     seedOpeningBalance(2, "BANK_TRANSFER", 500000);
+    const admin = await loginAs("admin@local");
     const accountant = await loginAs("ketoan@local");
 
     const created = await request(app)
       .post("/api/marketing-expenses")
-      .set("Cookie", accountant)
+      .set("Cookie", admin)
       .send({
         category: "PHOTOGRAPHY",
         expense_date: "2026-12-20",
@@ -675,5 +706,9 @@ describe("Checklist UC-30 — API Chi phí marketing theo chi nhánh (Integratio
     expect(filtered.body.summary.by_branch).toEqual([
       { branch_id: 1, branch_code: "SG", allocated_vnd: 200000 },
     ]);
+    expect(filtered.body.data).toHaveLength(1);
+    expect(filtered.body.data[0].total_amount_vnd).toBe(200000);
+    expect(filtered.body.data[0].allocations).toHaveLength(1);
+    expect(filtered.body.data[0].allocations[0].branch_id).toBe(1);
   });
 });

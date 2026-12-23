@@ -113,7 +113,7 @@ async function buildRbacApp() {
         is_active: true,
         failed_login_attempts: 0,
         locked_until_at: null,
-        assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.GLOBAL, branch_id: null }],
+        assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }],
       },
     ],
   ]);

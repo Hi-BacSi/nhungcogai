@@ -40,7 +40,7 @@ export default function InventoryPage() {
     roleCodes.has("ACCOUNTANT") ||
     roleCodes.has("BRANCH_OPS");
   const isSaleOnly = roleCodes.has("SALE_CSKH") && !showCost;
-  const canPickBranch = roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT");
+  const canPickBranch = roleCodes.has("ADMIN") || (!roleCodes.has("ACCOUNTANT") && branches.length > 1);
   const isReadOnlyAccountant = !canCreate && roleCodes.has("ACCOUNTANT");
 
   const branchLabel =

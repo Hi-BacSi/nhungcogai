@@ -11,6 +11,7 @@ export interface MarketingAllocationInputsProps {
   submitting: boolean;
   totalNumber: number;
   diff: number;
+  readOnlySingleBranch?: boolean;
   onAllocationChange: (branchId: string, value: string) => void;
 }
 
@@ -22,6 +23,7 @@ export function MarketingAllocationInputs({
   submitting,
   totalNumber,
   diff,
+  readOnlySingleBranch = false,
   onAllocationChange,
 }: MarketingAllocationInputsProps) {
   const isMatched = diff === 0 && totalNumber > 0;
@@ -54,11 +56,11 @@ export function MarketingAllocationInputs({
               label={`Phân bổ ${branch.name} (VND)`}
               type="number"
               min={0}
-              step={1000}
+              step={1}
               inputMode="numeric"
               placeholder="0"
               value={val}
-              disabled={submitting}
+              disabled={submitting || readOnlySingleBranch}
               error={fieldErrors[`alloc_${key}`] ?? null}
               onChange={(e) => onAllocationChange(key, e.target.value)}
             />

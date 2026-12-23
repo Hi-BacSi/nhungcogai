@@ -119,7 +119,7 @@ async function buildReportsHarness() {
         failed_login_attempts: 0,
         locked_until_at: null,
         assignments: [
-          { role_code: ROLES.ACCOUNTANT, role_name: "Kế toán", scope_type: SCOPE_TYPES.GLOBAL, branch_id: null },
+          { role_code: ROLES.ACCOUNTANT, role_name: "Kế toán", scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 },
         ],
       },
     ],
@@ -193,17 +193,24 @@ async function buildReportsHarness() {
 
   /** Repo giả lập ngữ nghĩa SQL của `report.repository.js` theo kỳ `from`/`to`. */
   const reportRepository = {
-    async findBranchPnlRows({ fromTs }) {
-      if (state.customRows) return state.customRows;
-      if (fromTs.startsWith("2026-11")) return NOV_ROWS;
-      if (fromTs.startsWith("2024")) return ZERO_ROWS;
-      return DEC_ROWS;
+    async findBranchPnlRows({ fromTs, allowedBranchIds = null }) {
+      let rows;
+      if (state.customRows) rows = state.customRows;
+      else if (fromTs.startsWith("2026-11")) rows = NOV_ROWS;
+      else if (fromTs.startsWith("2024")) rows = ZERO_ROWS;
+      else rows = DEC_ROWS;
+      if (!Array.isArray(allowedBranchIds)) return rows;
+      const allowed = allowedBranchIds.map(Number);
+      return rows.filter((row) => allowed.includes(Number(row.branch_id)));
     },
-    async countUncostedBatches() {
-      return state.uncostedCount;
+    async countUncostedBatches({ allowedBranchIds = null } = {}) {
+      if (!Array.isArray(allowedBranchIds)) return state.uncostedCount;
+      return allowedBranchIds.map(Number).includes(1) ? state.uncostedCount : 0;
     },
-    async countActiveBranchesMissingCoreOpex() {
-      return state.missingCoreOpexCount ?? 0;
+    async countActiveBranchesMissingCoreOpex({ allowedBranchIds = null } = {}) {
+      const count = state.missingCoreOpexCount ?? 0;
+      if (!Array.isArray(allowedBranchIds)) return count;
+      return allowedBranchIds.map(Number).includes(1) ? Math.min(count, 1) : 0;
     },
   };
 
@@ -263,7 +270,7 @@ describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integrat
     expect(res.body.warnings).toEqual([]);
   });
 
-  it("ACCOUNTANT xem được; kỳ tháng 11 trả 45.000 đ; kỳ rỗng trả 0 đ + has_transactions false", async () => {
+  it("ACCOUNTANT (SG) xem được đúng chi nhánh SG với total null; kỳ tháng 11 trả 45.000 đ; kỳ rỗng trả 0 đ + has_transactions false", async () => {
     const { app, loginAs } = await buildReportsHarness();
     const accountant = await loginAs("ketoan@local");
 
@@ -273,13 +280,16 @@ describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integrat
     expect(nov.status).toBe(200);
     expect(nov.body.branches.SG.actual_revenue_vnd).toBe(45000);
     expect(nov.body.branches.SG.net_profit_vnd).toBe(45000);
+    expect(nov.body.branches.BL).toBeUndefined();
+    expect(nov.body.total).toBeNull();
 
     const empty = await request(app)
       .get("/api/reports/pnl?from=2024-01-01&to=2024-01-31")
       .set("Cookie", accountant);
     expect(empty.status).toBe(200);
     expect(empty.body.has_transactions).toBe(false);
-    expect(empty.body.total.net_profit_vnd).toBe(0);
+    expect(empty.body.total).toBeNull();
+    expect(empty.body.branches.SG.net_profit_vnd).toBe(0);
   });
 
   it("Hướng tiêu cực 1: thiếu/sai format, ngày rác 2026-02-30, query thừa → 400 VAL-001", async () => {
@@ -474,22 +484,8 @@ describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integrat
       marketing_cost_vnd: 200000,
       net_profit_vnd: 285000,
     });
-    expect(res.body.branches.BL).toMatchObject({
-      actual_revenue_vnd: 400000,
-      cogs_vnd: 150000,
-      wastage_cost_vnd: 9000,
-      operating_cost_vnd: 50000,
-      marketing_cost_vnd: 100000,
-      net_profit_vnd: 91000,
-    });
-    expect(res.body.total).toMatchObject({
-      actual_revenue_vnd: 1400000,
-      cogs_vnd: 500000,
-      wastage_cost_vnd: 54000,
-      operating_cost_vnd: 170000,
-      marketing_cost_vnd: 300000,
-      net_profit_vnd: 376000,
-    });
+    expect(res.body.branches.BL).toBeUndefined();
+    expect(res.body.total).toBeNull();
     expect(res.body.warnings).toEqual([]);
 
     const csv = await request(app)
@@ -502,7 +498,9 @@ describe("Checklist UC-32 — API Báo cáo Lãi lỗ & Xuất CSV/PDF (Integrat
     expect(text).toContain("45000");
     expect(text).toContain("200000");
     expect(text).toContain("285000");
-    expect(text).toContain("376000");
+    expect(text).not.toContain("376000");
+    expect(text).not.toContain("Bảo Lộc");
+    expect(text).not.toContain("Tổng hợp");
 
     // Khi thiếu chi phí xăng/điện hoặc mẻ nấu → bật cảnh báo E4
     state.missingCoreOpexCount = 1;

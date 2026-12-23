@@ -152,12 +152,14 @@ test.describe("Checklist UC-32 — Báo cáo Lãi lỗ & Xuất CSV/PDF (SCR-09)
       await logout(page);
     }
 
-    // 3. Kế toán: xem đủ 3 khối + xuất CSV & PDF thành công.
+    // 3. Kế toán (gán chi nhánh SG): chỉ thấy khối Sài Gòn, không thấy BL hay Tổng hợp; xuất CSV & PDF thành công.
     await login(page, ACCOUNTANT_USERNAME);
     await page.goto(`${baseUrl}/bao-cao`);
-    await expect(page.getByTestId("pnl-card-TOTAL")).toContainText("60.307 đ", {
+    await expect(page.getByTestId("pnl-card-SG")).toContainText("60.307 đ", {
       timeout: 30000,
     });
+    await expect(page.getByTestId("pnl-card-BL")).toHaveCount(0);
+    await expect(page.getByTestId("pnl-card-TOTAL")).toHaveCount(0);
 
     const csvDownloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Xuất CSV" }).click();
@@ -186,6 +188,6 @@ test.describe("Checklist UC-32 — Báo cáo Lãi lỗ & Xuất CSV/PDF (SCR-09)
     await expect(appAlerts(page).filter({ hasText: "APP-000" })).toBeVisible({
       timeout: 30000,
     });
-    await expect(page.getByTestId("pnl-card-TOTAL")).toContainText("60.307 đ");
+    await expect(page.getByTestId("pnl-card-SG")).toContainText("60.307 đ");
   });
 });

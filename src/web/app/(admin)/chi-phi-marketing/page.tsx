@@ -25,6 +25,8 @@ export default function MarketingExpensesPage() {
     branches,
     canView,
     canCreate,
+    isBranchLocked,
+    lockedBranchId,
     items,
     meta,
     summary,
@@ -135,10 +137,11 @@ export default function MarketingExpensesPage() {
               <Select
                 id="mkt-filter-branch"
                 label="Chi nhánh"
-                value={params.branch_id}
+                value={isBranchLocked ? lockedBranchId : params.branch_id}
+                disabled={isBranchLocked}
                 onChange={(e) => setParams({ branch_id: e.target.value, page: 1 })}
               >
-                <option value="">Tất cả chi nhánh</option>
+                {!isBranchLocked && <option value="">Tất cả chi nhánh</option>}
                 {branches.map((branch) => (
                   <option key={branch.id} value={String(branch.id)}>
                     {branch.name}

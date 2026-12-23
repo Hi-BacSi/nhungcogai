@@ -24,6 +24,7 @@ const SORT_COLUMN_MAP = Object.freeze({
 function buildDeliveriesWhere({
   isGlobal = false,
   branchId = null,
+  accountantBranchIds = null,
   branchOpsBranchIds = null,
   shipperUserId = null,
   shipperBranchIds = null,
@@ -46,6 +47,10 @@ function buildDeliveriesWhere({
 
   if (!isGlobal) {
     const scopeParts = [];
+    const accountantIds = (accountantBranchIds ?? []).map(Number).filter(Number.isInteger);
+    if (accountantIds.length > 0) {
+      scopeParts.push(`(o.branch_id = ANY(${push(accountantIds)}::bigint[]))`);
+    }
     const branchOpsIds = (branchOpsBranchIds ?? []).map(Number).filter(Number.isInteger);
     if (branchOpsIds.length > 0) {
       scopeParts.push(
@@ -137,6 +142,7 @@ export function createDeliveryRepository(deps = {}) {
     async listDeliveries({
       isGlobal = false,
       branchId = null,
+      accountantBranchIds = null,
       branchOpsBranchIds = null,
       shipperUserId = null,
       shipperBranchIds = null,
@@ -154,6 +160,7 @@ export function createDeliveryRepository(deps = {}) {
       const built = buildDeliveriesWhere({
         isGlobal,
         branchId,
+        accountantBranchIds,
         branchOpsBranchIds,
         shipperUserId,
         shipperBranchIds,

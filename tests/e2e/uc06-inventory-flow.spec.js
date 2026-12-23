@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { startE2eEnvironment } from "./e2e-harness.js";
 
+const ADMIN_USERNAME = "admin@nhungcogai.local";
 const BRANCH_OPS_USERNAME = "bep.sg@nhungcogai.local";
 const SALE_USERNAME = "sale.sg@nhungcogai.local";
-const ACCOUNTANT_USERNAME = "ketoan@nhungcogai.local";
 const VALID_PASSWORD = process.env.SEED_DEFAULT_PASSWORD || "MatKhauDev@123";
 
 let envHandle = null;
@@ -142,15 +142,15 @@ test.describe("Checklist UC-06 · Màn hình Tồn kho Tủ lạnh FEFO (E2E)", 
     }
   });
 
-  test("ACCOUNTANT lọc chi nhánh Bảo Lộc: thấy 'Tủ lạnh chưa có lô nào' và Tồn khả dụng 0 hộp (TC-31)", async ({
+  test("ADMIN lọc chi nhánh Bảo Lộc: thấy 'Tủ lạnh chưa có lô nào' và Tồn khả dụng 0 hộp (TC-31)", async ({
     page,
   }) => {
     test.setTimeout(120000);
 
-    await login(page, ACCOUNTANT_USERNAME);
+    await login(page, ADMIN_USERNAME);
     await openInventory(page);
 
-    // Kế toán toàn hệ thống được chọn chi nhánh
+    // Chủ shop chọn được mọi chi nhánh
     const branchSelect = page.locator("#inventory-filter-branch");
     await expect(branchSelect).toBeVisible({ timeout: 30000 });
     await branchSelect.selectOption({ label: "Bảo Lộc" });

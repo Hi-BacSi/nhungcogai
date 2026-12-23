@@ -114,8 +114,8 @@ async function buildCashbookHarness() {
           {
             role_code: ROLES.ACCOUNTANT,
             role_name: "Kế toán",
-            scope_type: SCOPE_TYPES.GLOBAL,
-            branch_id: null,
+            scope_type: SCOPE_TYPES.BRANCH,
+            branch_id: 1,
           },
         ],
       },

@@ -16,7 +16,7 @@ import {
 } from "@/api/marketing-expenses";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 import { toUiErrorState, type UiActionError } from "@/lib/api-error";
-import { getMonthBoundsVn } from "@/lib/date-vn";
+import { getMonthBoundsVn, isValidDateRangeYmd } from "@/lib/date-vn";
 
 export type UiErrorState = UiActionError;
 
@@ -49,6 +49,7 @@ export function useMarketingExpenses(
   });
   const [me, setMe] = useState<MeResponse | null>(null);
   const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [initReady, setInitReady] = useState(false);
   const [initError, setInitError] = useState<UiErrorState | null>(null);
   const [items, setItems] = useState<MarketingExpenseItem[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>(DEFAULT_META);
@@ -81,31 +82,27 @@ export function useMarketingExpenses(
     try {
       const meRes = await getMe({ skipUnauthorizedRedirect: true });
       if (!mountedRef.current) return;
-      setMe(meRes);
 
       const hasRole = (meRes.roles ?? []).some(
         (r) => r.role_code === "ADMIN" || r.role_code === "ACCOUNTANT",
       );
-      if (!hasRole) {
-        setBranches([]);
-        return;
-      }
-
-      try {
-        const branchRes = await fetchBranchesForMarketing();
-        if (!mountedRef.current) return;
-        if (branchRes.data?.length > 0) {
-          setBranches(branchRes.data);
-        } else {
-          setBranches(meRes.allowed_branches ?? []);
+      let nextBranches: BranchOption[] = [];
+      if (hasRole) {
+        try {
+          const branchRes = await fetchBranchesForMarketing();
+          nextBranches = branchRes.data?.length > 0 ? branchRes.data : (meRes.allowed_branches ?? []);
+        } catch {
+          nextBranches = meRes.allowed_branches ?? [];
         }
-      } catch {
-        if (!mountedRef.current) return;
-        setBranches(meRes.allowed_branches ?? []);
       }
+      if (!mountedRef.current) return;
+      setBranches(nextBranches);
+      setMe(meRes);
+      setInitReady(true);
     } catch (err) {
       if (!mountedRef.current) return;
       setInitError(toUiErrorState(err));
+      setInitReady(true);
     }
   }, []);
 
@@ -116,13 +113,16 @@ export function useMarketingExpenses(
   const roleCodes = useMemo(() => new Set((me?.roles ?? []).map((r) => r.role_code)), [me]);
   const canView = roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT");
   const canCreate = canView;
+  const isBranchLocked = Boolean(me && !roleCodes.has("ADMIN") && branches.length === 1);
+  const lockedBranchId = isBranchLocked ? String(branches[0].id) : "";
 
   const refetch = useCallback(async () => {
+    if (!initReady) return;
     if (!me || !canView) {
       setLoading(false);
       return;
     }
-    if (params.from && params.to && params.from > params.to) {
+    if (!isValidDateRangeYmd(params.from, params.to)) {
       setLoading(false);
       setError({
         code: "VAL-005",
@@ -136,7 +136,7 @@ export function useMarketingExpenses(
     setError(null);
     try {
       const apiParams: MarketingExpenseListParams = {
-        branch_id: params.branch_id || null,
+        branch_id: isBranchLocked ? lockedBranchId : params.branch_id || null,
         category: params.category || null,
         from: params.from || null,
         to: params.to || null,
@@ -154,7 +154,7 @@ export function useMarketingExpenses(
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) setLoading(false);
     }
-  }, [me, canView, params.branch_id, params.category, params.from, params.to, params.page, params.limit]);
+  }, [initReady, me, canView, isBranchLocked, lockedBranchId, params.branch_id, params.category, params.from, params.to, params.page, params.limit]);
 
   useEffect(() => {
     void refetch();
@@ -174,6 +174,8 @@ export function useMarketingExpenses(
     branches,
     canView,
     canCreate,
+    isBranchLocked,
+    lockedBranchId,
     items,
     meta,
     summary,

@@ -15,7 +15,7 @@ export interface InventoryFilterBarProps {
   filters: InventoryFilterParams;
   branches: AuthBranchSummary[];
   products: ProductOption[];
-  /** `ADMIN`/`ACCOUNTANT` (phạm vi toàn hệ thống) mới được chọn nhiều chi nhánh. */
+  /** `ADMIN` hoặc tài khoản được gán nhiều chi nhánh mới được chọn nhiều chi nhánh. */
   canPickBranch: boolean;
   disabled?: boolean;
   onFilterChange: (patch: Partial<InventoryFilterParams>) => void;

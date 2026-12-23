@@ -75,7 +75,7 @@
 | `UC-01` | Đăng nhập (`POST /api/auth/login`) | Được | Được | Được | Được | Được |
 | `UC-01` | Đăng xuất (`POST /api/auth/logout`) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 | `UC-01` | Xem phiên & bộ quyền hiện tại (`GET /api/auth/me`) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
-| `UC-01` | Lấy danh sách chi nhánh được phép (`GET /api/branches`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
+| `UC-01` | Lấy danh sách chi nhánh được phép (`GET /api/branches`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 
 ### 2.2 `UC-02` — Sản phẩm & Combo
 
@@ -93,17 +93,17 @@
 
 | Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
 |---|---|---|---|---|---|---|
-| `UC-04` | Xem lịch sử mẻ nấu (`GET /api/batches` — `SCR-03`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
+| `UC-04` | Xem lịch sử mẻ nấu (`GET /api/batches` — `SCR-03`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 | `UC-04` | Ghi nhận mẻ nấu & nhập lô (`POST /api/batches`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
-| `UC-06` | Xem tồn kho tủ lạnh theo lô FEFO (`GET /api/inventory/batches` — `SCR-04`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
+| `UC-06` | Xem tồn kho tủ lạnh theo lô FEFO (`GET /api/inventory/batches` — `SCR-04`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 
 ### 2.4 `UC-09` — Tạo, cập nhật, hủy đơn hàng
 
 | Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
 |---|---|---|---|---|---|---|
 | `UC-09` | Tra cứu khách theo SĐT, lịch sử mua hàng & thẻ tích điểm (`GET /api/customers` — `SCR-06`) | Được | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) |
-| `UC-09` | Xem danh sách đơn hàng (`GET /api/orders` — `SCR-05`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Được |
-| `UC-09` | Xem chi tiết đơn hàng (`GET /api/orders/:id` — `SCR-07`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
+| `UC-09` | Xem danh sách đơn hàng (`GET /api/orders` — `SCR-05`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-09` | Xem chi tiết đơn hàng (`GET /api/orders/:id` — `SCR-07`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 | `UC-09` | Tạo đơn hàng mới (`POST /api/orders` — `SCR-06`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-09` | Bán nhanh tại quầy — tạo đơn `SELF_PICKUP`, xuất kho FEFO và thu tiền trong **1 giao dịch** (`POST /api/orders/counter-sales` — `SCR-10`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
 | `UC-09` | Cập nhật đơn hàng chưa khóa (`PATCH /api/orders/:id`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
@@ -117,7 +117,7 @@
 |---|---|---|---|---|---|---|
 | `UC-14` | Nhận soạn đơn, chống soạn trùng (`POST /api/orders/:id/claim-prep`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
 | `UC-14` | Xuất kho FEFO → Sẵn sàng giao & phân công Shipper (`POST /api/orders/:id/allocate-fefo`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
-| `UC-14` | Xem danh sách đơn giao & chờ thu tiền (`GET /api/deliveries` — `SCR-08`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Được |
+| `UC-14` | Xem danh sách đơn giao & chờ thu tiền (`GET /api/deliveries` — `SCR-08`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 | `UC-14` | Bắt đầu giao (`POST /api/orders/:id/start-delivery`) | Được | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) |
 | `UC-14` | Báo giao thất bại (`POST /api/orders/:id/fail-delivery`) | Được | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) |
 | `UC-14` | Xác nhận nhập hoàn hàng lại tủ (`POST /api/orders/:id/restock` — `RETURN_RESTOCK`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
@@ -132,8 +132,8 @@
 
 | Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
 |---|---|---|---|---|---|---|
-| `UC-32` | Xem báo cáo lãi lỗ Sài Gòn / Bảo Lộc / Tổng (`GET /api/reports/pnl` — `SCR-09`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Được |
-| `UC-32` | Xuất báo cáo lãi lỗ CSV/PDF (`GET /api/reports/pnl/exports`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Được |
+| `UC-32` | Xem báo cáo lãi lỗ Sài Gòn / Bảo Lộc / Tổng (`GET /api/reports/pnl` — `SCR-09`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-32` | Xuất báo cáo lãi lỗ CSV/PDF (`GET /api/reports/pnl/exports`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 
 ### 2.12 `UC-25` — Nhắc gọi khách hàng mua lại *(v1.2)*
 
@@ -285,18 +285,16 @@
 
 ### 3.5 Kế toán
 
-- Phạm vi `GLOBAL`, **chỉ đọc** trên các phân hệ v1.0 và `UC-32`: mọi thao tác ghi/sửa/xóa trên
-  đơn, tồn kho, sản phẩm, báo cáo lãi lỗ (`UC-32` E5) và ghi hao hụt (`UC-07`) trả `AUTH-002`
-  và số liệu không đổi. **Riêng v1.1:** `Kế toán` được **duyệt / từ chối** phiếu chi vận hành
-  (`UC-29`) và **ghi nhận / phân bổ** chi phí marketing (`UC-30`) theo đúng chức năng kế toán;
-  được xem/đối soát `UC-07`, `UC-31` (sổ quỹ, nộp thu hộ), `UC-29`, `UC-30` trên toàn hệ thống.
+- **Phạm vi bắt buộc: đúng 1 chi nhánh duy nhất** (`scope_type = 'BRANCH'`, `is_single_branch_required = true`, `is_global_scope_required = false` — v1.6 `1B`). Mọi endpoint tài chính & đối soát (`UC-32`, `UC-31`, `UC-29`, `UC-30`, `UC-07`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `GET /api/branches`) phải lọc `branch_id = <chi nhánh của chức vụ>`; truyền/xem chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`. Duy nhất `Chủ shop (Admin)` xem số liệu tổng thể nhiều chi nhánh và khối `Tổng hợp` (`2A`).
+- **Chỉ đọc trên các phân hệ v1.0 & `UC-32`:** mọi thao tác ghi/sửa/xóa trên đơn, tồn kho, sản phẩm, báo cáo lãi lỗ (`UC-32` E5) và ghi hao hụt (`UC-07`) trả `AUTH-002` và số liệu không đổi. **Riêng v1.1:** `Kế toán` được **duyệt / từ chối** phiếu chi vận hành (`UC-29` — chỉ phiếu chi thuộc đúng chi nhánh được gán) và **ghi nhận** chi phí marketing (`UC-30` — chỉ khoản chi phân bổ 100% vào chi nhánh mình); được xem/đối soát `UC-07`, `UC-31` (sổ quỹ, nộp thu hộ), `UC-29`, `UC-30` trên đúng 1 chi nhánh được gán (`4A`).
+- **`UC-32` (`SCR-09` — `2A`):** `GET /api/reports/pnl` chỉ trả đúng 1 khối chi nhánh được gán (`branches` lọc theo phạm vi) và **`total: null`** (chặn hoàn toàn khối `Tổng hợp` với `Kế toán`); cảnh báo `E4` chỉ tính trên chi nhánh đó; tệp xuất CSV/PDF (`GET /api/reports/pnl/exports`) chỉ chứa chi nhánh được gán, không có cột/dòng `Tổng hợp`.
+- **`UC-30` (`SCR-14` — `3A` + Bẫy 2):** `Kế toán` chỉ được tạo khoản chi Marketing phân bổ 100% vào chi nhánh mình (gửi bất kỳ phân bổ nào sang chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`); khi gọi `GET /api/marketing-expenses`, chỉ trả và cộng tổng theo phần phân bổ thuộc chi nhánh mình — **tuyệt đối không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh** do `Admin` nhập.
+- **`UC-29`, `UC-31` (v1.1):** duyệt/từ chối phiếu chi vận hành và xem số dư/dòng tiền sổ quỹ đúng 1 chi nhánh được gán; cố duyệt/xem chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`.
+- **`UC-02` (`SCR-02` — `5A`):** giữ nguyên `Được` (chỉ xem) ở `GET /api/products` và `GET /api/products/options` kèm giá vốn tham chiếu (`products.unit_ref_cost_vnd`) vì là dữ liệu dùng chung toàn hệ thống, không gắn `branch_id`.
 - Được xem **đầy đủ giá vốn** (`products.unit_ref_cost_vnd`, `production_batches.ingredient_cost_vnd`,
-  `production_batches.unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`) để đối soát.
+  `production_batches.unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`) để đối soát trong phạm vi chi nhánh.
 - **`UC-25`, `UC-26` (v1.2):** bị chặn hoàn toàn (`AUTH-002`, ghi `audit_logs.AUTH_DENIED`).
-- `GET /api/orders/:id` (**chi tiết đơn**) — **đã chốt ngày 2026-12-14: `Được`**. Kế toán được xem
-  chi tiết từng đơn (kể cả `customer_phone_snapshot` / `delivery_address_snapshot`) để đối soát số
-  liệu [UC-32](usecase/use-case.md) với từng đơn thật; vẫn **chỉ đọc**, mọi thao tác ghi trả
-  `AUTH-002`.
+- `GET /api/orders/:id` (**chi tiết đơn**) — `Kế toán` xem được chi tiết từng đơn **thuộc đúng 1 chi nhánh được gán** (kể cả `customer_phone_snapshot` / `delivery_address_snapshot`) để đối soát số liệu [UC-32](usecase/use-case.md) với từng đơn thật; đơn chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`; vẫn **chỉ đọc**, mọi thao tác ghi trả `AUTH-002`.
 
 ### 3.6 Bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)
 
@@ -336,3 +334,4 @@
 | 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36` — Quản lý khách hàng):** thêm 7 hàng quyền (`GET /api/customers/directory`, `POST /api/customers`, `GET /api/customers/:id`, `PATCH /api/customers/:id`, `POST /api/customers/:id/anonymize`, `GET /api/customers/import-template`, `POST /api/customers/imports` — 51 → **58 hàng quyền**); chốt `Sale & CSKH` xem theo chi nhánh & chỉ sửa khách mình phụ trách, chỉ `ADMIN` đổi người phụ trách / khởi tạo tích điểm / ẩn danh Cách A | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** thêm 1 hàng quyền (`POST /api/orders/historical` — 58 → **59 hàng quyền**); chỉ `ADMIN` được nhập và hủy đơn hàng lịch sử, 4 vai trò còn lại trả `403 AUTH-002` + `AUDIT_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** thêm 8 hàng quyền (`GET /api/users`, `GET /api/users/roles`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status`, `POST /api/users/:id/reset-password`, `POST /api/users/:id/revoke-sessions` — 59 → **67 hàng quyền**); chỉ `ADMIN` được thao tác, 4 vai trò còn lại trả `403 AUTH-002` + `AUTH_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`2A`/`3A`/`4A`/`5A`/`6A`):** đổi cột `Kế toán` từ `Được` → `Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu)` tại `GET /api/branches`, `GET /api/batches`, `GET /api/inventory/batches`, `GET /api/orders`, `GET /api/orders/:id`, `GET /api/deliveries`, `GET /api/reports/pnl`, `GET /api/reports/pnl/exports`; viết lại Mục 3.5 (chặn `Tổng hợp` ở `UC-32`, `UC-30` không lộ `total_amount_vnd` gốc khoản chi đa chi nhánh, giữ `Được` ở `UC-02`) | [ADR 001](adr/001-chon-cong-nghe.md) |
