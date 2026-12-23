@@ -108,6 +108,10 @@ export function useOperatingExpenses(
       setLoading(false);
       return;
     }
+    if (!params.from || !params.to) {
+      setLoading(false);
+      return;
+    }
     if (!isValidDateRangeYmd(params.from, params.to)) {
       setLoading(false);
       setError({
