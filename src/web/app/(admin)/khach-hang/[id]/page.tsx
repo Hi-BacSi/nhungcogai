@@ -22,8 +22,21 @@ export default function CustomerProfilePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const customerId = params?.id ?? "";
-  const { isAdmin, canEdit, data, loading, error, submitting, reload, saveProfile, anonymizeProfile } =
-    useCustomerDetail(customerId);
+  const {
+    me,
+    isAdmin,
+    canEdit,
+    careOwners,
+    careOwnersError,
+    reloadCareOwners,
+    data,
+    loading,
+    error,
+    submitting,
+    reload,
+    saveProfile,
+    anonymizeProfile,
+  } = useCustomerDetail(customerId);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [anonymizeOpen, setAnonymizeOpen] = useState(false);
@@ -108,17 +121,22 @@ export default function CustomerProfilePage() {
           editing={data.customer as CustomerDirectoryItem}
           isAdmin={isAdmin}
           branches={
-            data.customer.primary_branch_id
-              ? [
-                  {
-                    id: data.customer.primary_branch_id,
-                    code: "",
-                    name: data.customer.primary_branch_name ?? "Chi nhánh",
-                    status: "ACTIVE",
-                  },
-                ]
-              : []
+            me?.allowed_branches?.length
+              ? me.allowed_branches
+              : data.customer.primary_branch_id
+                ? [
+                    {
+                      id: data.customer.primary_branch_id,
+                      code: "",
+                      name: data.customer.primary_branch_name ?? "Chi nhánh",
+                      status: "ACTIVE",
+                    },
+                  ]
+                : []
           }
+          careOwners={careOwners}
+          careOwnersError={careOwnersError}
+          onRetryCareOwners={reloadCareOwners}
           submitting={submitting}
           apiError={apiError}
           onSubmit={handleSave}

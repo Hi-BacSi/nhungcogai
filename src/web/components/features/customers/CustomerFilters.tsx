@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { AuthBranchSummary } from "@/api/auth";
+import type { AssignableCareOwner } from "@/api/customers";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -13,12 +14,17 @@ import {
   SOURCE_CHANNEL_OPTIONS,
 } from "@/components/features/customers/customer-utils";
 import type { CustomerFilterState } from "@/hooks/use-customers";
+import type { UiActionError } from "@/lib/api-error";
 
 export interface CustomerFiltersProps {
   params: CustomerFilterState;
   setParams: (updater: (prev: CustomerFilterState) => CustomerFilterState) => void;
   branches: AuthBranchSummary[];
+  careOwners?: AssignableCareOwner[];
+  careOwnersError?: UiActionError | null;
+  onRetryCareOwners?: () => void;
   showBranchSelect: boolean;
+  showCareOwnerSelect?: boolean;
   loading: boolean;
 }
 
@@ -26,7 +32,11 @@ export function CustomerFilters({
   params,
   setParams,
   branches,
+  careOwners = [],
+  careOwnersError = null,
+  onRetryCareOwners,
   showBranchSelect,
+  showCareOwnerSelect = false,
   loading,
 }: CustomerFiltersProps) {
   const [draftQ, setDraftQ] = useState(params.q);
@@ -40,6 +50,7 @@ export function CustomerFilters({
     setParams((prev) => ({
       ...prev,
       branch_id: "",
+      care_owner_user_id: "",
       source_channel: "",
       tag: "",
       care_status: "",
@@ -94,6 +105,42 @@ export function CustomerFilters({
               </option>
             ))}
           </Select>
+        )}
+        {showCareOwnerSelect && (
+          <div className="flex flex-col" style={{ gap: "var(--space-xs)" }}>
+            <Select
+              id="customer-filter-care-owner"
+              label="Người phụ trách"
+              value={params.care_owner_user_id}
+              onChange={(e) => applyFilter({ care_owner_user_id: e.target.value })}
+            >
+              <option value="">Tất cả người phụ trách</option>
+              {careOwners.map((owner) => (
+                <option key={String(owner.id)} value={String(owner.id)}>
+                  {owner.full_name}
+                </option>
+              ))}
+            </Select>
+            {careOwnersError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2"
+                style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}
+              >
+                <span>{careOwnersError.message}</span>
+                {onRetryCareOwners && (
+                  <button
+                    type="button"
+                    onClick={onRetryCareOwners}
+                    className="underline font-medium"
+                    style={{ color: "var(--color-primary)", background: "none", border: "none" }}
+                  >
+                    Tải lại
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
         <Select
           id="customer-filter-source"

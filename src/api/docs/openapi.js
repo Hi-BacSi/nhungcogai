@@ -2983,6 +2983,50 @@ export const openApiDocument = {
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
       },
     },
+    "/api/customers/care-owners": {
+      get: {
+        tags: ["Khách hàng"],
+        summary: "Danh sách nhân sự có thể phụ trách khách hàng (SCR-16, UC-35)",
+        operationId: "listAssignableCareOwners",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Trả danh sách toàn bộ nhân sự có vai trò `ADMIN` hoặc `SALE_CSKH` đang hoạt động (`is_active = true`) phục vụ `Admin` chọn/gán và lọc Người phụ trách trên `SCR-16`.",
+          "",
+          "**Mã lỗi:** `401 AUTH-001`, `403 AUTH-002`.",
+        ),
+        responses: {
+          "200": {
+            description: "Danh sách nhân sự có thể gán phụ trách khách hàng.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["data"],
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        required: ["id", "full_name", "username"],
+                        properties: {
+                          id: { type: "integer", example: 2 },
+                          full_name: { type: "string", example: "Sale X" },
+                          username: { type: "string", example: "sale.x@local" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["AUTH-001", "AUTH-002"],
+      },
+    },
     "/api/customers/import-template": {
       get: {
         tags: ["Khách hàng"],

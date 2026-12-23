@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { AuthBranchSummary } from "@/api/auth";
 import type {
+  AssignableCareOwner,
   CreateCustomerPayload,
   CustomerDirectoryItem,
   SourceChannel,
@@ -19,13 +20,16 @@ import {
   PRESET_CUSTOMER_TAGS,
   SOURCE_CHANNEL_OPTIONS,
 } from "@/components/features/customers/customer-utils";
-import type { MappedApiError } from "@/lib/api-error";
+import type { MappedApiError, UiActionError } from "@/lib/api-error";
 
 export interface CustomerFormModalProps {
   open: boolean;
   editing: CustomerDirectoryItem | null;
   isAdmin: boolean;
   branches: AuthBranchSummary[];
+  careOwners?: AssignableCareOwner[];
+  careOwnersError?: UiActionError | null;
+  onRetryCareOwners?: () => void;
   submitting: boolean;
   apiError: MappedApiError | null;
   onSubmit: (payload: CreateCustomerPayload | UpdateCustomerPayload) => Promise<boolean>;
@@ -43,6 +47,9 @@ export function CustomerFormModal({
   editing,
   isAdmin,
   branches,
+  careOwners = [],
+  careOwnersError = null,
+  onRetryCareOwners,
   submitting,
   apiError,
   onSubmit,
@@ -52,6 +59,7 @@ export function CustomerFormModal({
   const [fullName, setFullName] = useState("");
   const [address, setAddress] = useState("");
   const [branchId, setBranchId] = useState("");
+  const [careOwnerId, setCareOwnerId] = useState("");
   const [sourceChannel, setSourceChannel] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -67,6 +75,7 @@ export function CustomerFormModal({
       setFullName(editing.full_name);
       setAddress(editing.default_address ?? "");
       setBranchId(editing.primary_branch_id ? String(editing.primary_branch_id) : "");
+      setCareOwnerId(editing.care_owner_user_id ? String(editing.care_owner_user_id) : "");
       setSourceChannel(editing.source_channel ?? "");
       setTags(editing.tags ?? []);
       setNote(editing.note ?? "");
@@ -80,6 +89,7 @@ export function CustomerFormModal({
       setAddress("");
       const defaultBranch = branches.find((b) => b.status === "ACTIVE") ?? branches[0];
       setBranchId(defaultBranch ? String(defaultBranch.id) : "");
+      setCareOwnerId("");
       setSourceChannel("");
       setTags([]);
       setNote("");
@@ -94,6 +104,7 @@ export function CustomerFormModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     if (editing) {
       const patch: UpdateCustomerPayload = {
         full_name: fullName.trim(),
@@ -105,6 +116,9 @@ export function CustomerFormModal({
       if (isAdmin) {
         patch.primary_branch_id = branchId ? Number(branchId) : null;
         patch.has_prior_delivery_history = hasPrior;
+        if (careOwnerId) {
+          patch.care_owner_user_id = Number(careOwnerId);
+        }
       }
       const ok = await onSubmit(patch);
       if (ok) onClose();
@@ -120,7 +134,12 @@ export function CustomerFormModal({
       tags,
       note: note.trim() || null,
     };
-    if (isAdmin) base.has_prior_delivery_history = hasPrior;
+    if (isAdmin) {
+      base.has_prior_delivery_history = hasPrior;
+      if (careOwnerId) {
+        base.care_owner_user_id = Number(careOwnerId);
+      }
+    }
     if (isAdmin && openingStamps !== "") {
       base.opening_loyalty_stamps = Number(openingStamps);
       base.opening_loyalty_reason = openingReason.trim() || null;
@@ -213,6 +232,46 @@ export function CustomerFormModal({
               ))}
             </Select>
           </div>
+
+          {isAdmin && (
+            <div className="flex flex-col" style={{ gap: "var(--space-xs)" }}>
+              <Select
+                id="customer-form-care-owner"
+                label="Người phụ trách"
+                value={careOwnerId}
+                onChange={(e) => setCareOwnerId(e.target.value)}
+                error={apiError?.fieldErrors.care_owner_user_id}
+              >
+                <option value="">
+                  {editing ? "Giữ người phụ trách hiện tại" : "Mặc định (tài khoản đang thao tác)"}
+                </option>
+                {careOwners.map((owner) => (
+                  <option key={String(owner.id)} value={String(owner.id)}>
+                    {owner.full_name} ({owner.username})
+                  </option>
+                ))}
+              </Select>
+              {careOwnersError && (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-2"
+                  style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}
+                >
+                  <span>{careOwnersError.message}</span>
+                  {onRetryCareOwners && (
+                    <button
+                      type="button"
+                      onClick={onRetryCareOwners}
+                      className="underline font-medium"
+                      style={{ color: "var(--color-primary)", background: "none", border: "none" }}
+                    >
+                      Tải lại
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <fieldset className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
             <legend className="font-medium" style={{ fontSize: "var(--text-body)" }}>

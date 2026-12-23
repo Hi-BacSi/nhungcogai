@@ -281,6 +281,96 @@ ORDER BY CASE b.code WHEN 'SG' THEN 1 WHEN 'BL' THEN 2 ELSE 3 END, b.id ASC;
 - **Kế hoạch thực thi (EXPLAIN):** _(đối chiếu kỳ rỗng — xem báo cáo `/kiem-truy-van`)_
 - **Thời gian đo được:** `2 ms`, 2 dòng trả về: SG `0 / 0 / 0 / 0 / 0`; BL `0 / 0 / 0 / 0 / 0`.
 
+---
+
+### Q-005 — Báo cáo Lãi lỗ P&L cộng giá vốn đơn lịch sử (`UC-32` + `UC-37`, CTE `hist_cogs`)
+
+- **Dùng ở đâu:** `GET /api/reports/pnl` — `report.repository.js` (`findBranchPnlRows`, CTE `hist_cogs`)
+- **Tần suất:** Theo yêu cầu (mở `SCR-09` / bấm Xem báo cáo / Xuất CSV-PDF)
+- **Mục đích:** Cộng giá vốn `orders.historical_cogs_vnd` của các đơn nhập tay lịch sử (`is_historical = true`, không có `batch_allocations`) vào `cogs_vnd` của `UC-32` theo đúng kỳ phát sinh `order_payments.paid_at` (`[from, to)` giờ UTC+7). CTE `hist_cogs` gom độc lập `GROUP BY o.branch_id` rồi `LEFT JOIN` vào `branches`, sau đó cộng `COALESCE(cogs.cogs_vnd, 0) + COALESCE(hist_cogs.historical_cogs_vnd, 0)` — tránh nhân đôi dòng khi 1 đơn lịch sử có nhiều `order_items`; đơn bị hủy (`status = 'CANCELLED'`) tự bị loại khỏi cả `rev` lẫn `hist_cogs`.
+- **Số đối chiếu thực đo trên PG16 (`001`–`007` + `seed/`, SG, kỳ `12/2026`):**
+  - Trước nhập đơn lịch sử: `actual_revenue_vnd = 105.000 đ`, `cogs_vnd = 44.693 đ`, `net_profit_vnd = 60.307 đ`.
+  - Sau nhập 1 đơn lịch sử 2 `order_items` (`69.000 đ`, `historical_cogs_vnd = 55.000 đ`, `0` `batch_allocations`): `actual_revenue_vnd = 174.000 đ`, `cogs_vnd = 99.693 đ`, `net_profit_vnd = 74.307 đ` (`+69.000 / +55.000 / +14.000`).
+  - Sau hủy đơn lịch sử đó: quay về đúng `105.000 đ / 44.693 đ / 60.307 đ` (lệch `0`).
+
+```sql
+-- Q-005: CTE hist_cogs cộng giá vốn đơn lịch sử vào cogs_vnd của UC-32
+WITH rev AS (
+  SELECT
+    o.branch_id,
+    COALESCE(SUM(op.amount_paid_vnd), 0)::bigint AS actual_revenue_vnd,
+    COUNT(DISTINCT op.id)::int AS payment_count
+  FROM order_payments op
+  INNER JOIN orders o ON o.id = op.order_id
+  WHERE op.deleted_at IS NULL
+    AND o.deleted_at IS NULL
+    AND o.status <> 'CANCELLED'
+    AND op.paid_at >= $1::timestamptz
+    AND op.paid_at <  $2::timestamptz
+  GROUP BY o.branch_id
+),
+cogs AS (
+  SELECT
+    o.branch_id,
+    COALESCE(SUM(
+      CASE ba.allocation_type
+        WHEN 'OUTBOUND' THEN ba.quantity * ba.unit_actual_cost_vnd
+        WHEN 'RETURN_RESTOCK' THEN -(ba.quantity * ba.unit_actual_cost_vnd)
+        ELSE 0
+      END
+    ), 0)::bigint AS cogs_vnd,
+    COUNT(DISTINCT ba.id)::int AS allocation_count
+  FROM batch_allocations ba
+  INNER JOIN order_items oi ON oi.id = ba.order_item_id AND oi.deleted_at IS NULL
+  INNER JOIN orders o ON o.id = oi.order_id
+  WHERE ba.deleted_at IS NULL
+    AND o.deleted_at IS NULL
+    AND o.status <> 'CANCELLED'
+    AND EXISTS (
+      SELECT 1
+      FROM order_payments op
+      WHERE op.order_id = o.id
+        AND op.deleted_at IS NULL
+        AND op.paid_at >= $1::timestamptz
+        AND op.paid_at <  $2::timestamptz
+    )
+  GROUP BY o.branch_id
+),
+hist_cogs AS (
+  SELECT
+    o.branch_id,
+    COALESCE(SUM(o.historical_cogs_vnd), 0)::bigint AS historical_cogs_vnd
+  FROM orders o
+  WHERE o.deleted_at IS NULL
+    AND o.status <> 'CANCELLED'
+    AND o.is_historical = true
+    AND EXISTS (
+      SELECT 1
+      FROM order_payments op
+      WHERE op.order_id = o.id
+        AND op.deleted_at IS NULL
+        AND op.paid_at >= $1::timestamptz
+        AND op.paid_at <  $2::timestamptz
+    )
+  GROUP BY o.branch_id
+)
+SELECT
+  b.code AS branch_code,
+  COALESCE(rev.actual_revenue_vnd, 0)::bigint AS actual_revenue_vnd,
+  (COALESCE(cogs.cogs_vnd, 0) + COALESCE(hist_cogs.historical_cogs_vnd, 0))::bigint AS cogs_vnd,
+  (COALESCE(rev.actual_revenue_vnd, 0) - (COALESCE(cogs.cogs_vnd, 0) + COALESCE(hist_cogs.historical_cogs_vnd, 0)))::bigint AS net_profit_vnd
+FROM branches b
+LEFT JOIN rev ON rev.branch_id = b.id
+LEFT JOIN cogs ON cogs.branch_id = b.id
+LEFT JOIN hist_cogs ON hist_cogs.branch_id = b.id
+WHERE b.deleted_at IS NULL
+ORDER BY CASE b.code WHEN 'SG' THEN 1 WHEN 'BL' THEN 2 ELSE 3 END, b.id ASC;
+```
+
+- **Chỉ mục cần có:** `idx_orders_is_historical` (`(branch_id, is_historical) WHERE deleted_at IS NULL`), `uq_order_payments_order_id_active` (`EXISTS` theo `order_id`), `idx_order_payments_paid_at` (lọc kỳ `paid_at`).
+- **Kế hoạch thực thi (EXPLAIN):** CTE `hist_cogs` quét nhanh `orders` qua `idx_orders_is_historical` rồi bán kết nối `Nested Loop Semi Join` qua `uq_order_payments_order_id_active`.
+- **Thời gian đo được:** `~1–2 ms` trên dữ liệu `seed/` PG16 (lệch `0` trước/sau hủy đơn lịch sử).
+
 ## 2. Bảng chỉ mục
 
 | Chỉ mục | Bảng | Cột | Phục vụ truy vấn | Lý do |
@@ -290,6 +380,7 @@ ORDER BY CASE b.code WHEN 'SG' THEN 1 WHEN 'BL' THEN 2 ELSE 3 END, b.id ASC;
 | `idx_order_items_order_id` | `order_items` | `(order_id) WHERE deleted_at IS NULL` | Q-001, Q-002 | Nối dòng hàng theo đơn để gom `batch_allocations` |
 | `idx_batch_allocations_order_item_id` | `batch_allocations` | `(order_item_id)` | Q-001, Q-002 | Nối nhanh phân bổ lô theo dòng hàng |
 | `idx_orders_branch_status_created` | `orders` | `(branch_id, status, created_at DESC) WHERE deleted_at IS NULL` | Q-001, Q-003, Q-004 | Lọc `branch_id` & `status <> 'CANCELLED'` |
+| `idx_orders_is_historical` | `orders` | `(branch_id, is_historical) WHERE deleted_at IS NULL` | Q-005 | Lọc nhanh đơn lịch sử theo chi nhánh khi gom CTE `hist_cogs` |
 
 ## 3. Lưu ý hiệu năng
 

@@ -156,6 +156,7 @@
 | Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
 |---|---|---|---|---|---|---|
 | `UC-35` | Xem danh sách khách hàng phân trang (`GET /api/customers/directory` — `SCR-16`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Lấy danh sách nhân sự có thể phụ trách khách (`GET /api/customers/care-owners` — `SCR-16`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-35` | Tạo hồ sơ khách hàng mới (`POST /api/customers`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-35` | Xem Hồ sơ khách 360° (`GET /api/customers/:id` — `SCR-16`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-35` | Cập nhật hồ sơ khách hàng (`PATCH /api/customers/:id`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
@@ -219,6 +220,7 @@
   - `POST /api/customers`, `GET /api/customers/import-template`, `POST /api/customers/imports`: `Sale & CSKH` chỉ được tạo/nhập khách vào chi nhánh thuộc phạm vi; **không** được truyền `opening_loyalty_stamps` (`403 AUTH-002` + `AUTH_DENIED`).
   - `PATCH /api/customers/:id`: `Sale & CSKH` chỉ được sửa khách thỏa **đồng thời** `customers.care_owner_user_id === req.user.id` **và** `primary_branch_id` thuộc phạm vi chi nhánh; bị chặn đổi `care_owner_user_id` hoặc `has_prior_delivery_history` (chỉ `ADMIN`, nếu cố gửi → `403 AUTH-002` + `AUTH_DENIED`).
   - `POST /api/customers/:id/anonymize`: chỉ `ADMIN`; `Sale & CSKH` và các vai trò khác → `403 AUTH-002` + `AUTH_DENIED`.
+  - `GET /api/customers/care-owners`: chỉ `ADMIN`; `Sale & CSKH` và các vai trò khác → `403 AUTH-002` + `AUTH_DENIED`.
 - Trên `GET /api/branches`: chỉ trả chi nhánh thuộc phạm vi chức vụ (`AUTH-002` nếu truyền
   `branchId` ngoài phạm vi).
 

@@ -21,6 +21,12 @@ export interface CustomerSuggestion {
   last_order_code: string | null;
 }
 
+export interface AssignableCareOwner {
+  id: number | string;
+  full_name: string;
+  username: string;
+}
+
 export interface CustomerDirectoryItem {
   id: number | string;
   phone: string | null;
@@ -185,6 +191,12 @@ export function fetchCustomerDetail(
   id: number | string,
 ): Promise<CustomerDetailResponse> {
   return apiRequest<CustomerDetailResponse>(`/customers/${id}`, { method: "GET" });
+}
+
+export function fetchAssignableCareOwners(): Promise<{ data: AssignableCareOwner[] }> {
+  return apiRequest<{ data: AssignableCareOwner[] }>("/customers/care-owners", {
+    method: "GET",
+  });
 }
 
 export function createCustomer(payload: CreateCustomerPayload): Promise<{

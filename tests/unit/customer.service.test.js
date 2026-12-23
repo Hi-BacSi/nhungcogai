@@ -65,7 +65,12 @@ function makeHarness(overrides = {}) {
     })),
     findFirstActiveBranch: vi.fn(async () => ({ id: 1, code: "SG", name: "Sài Gòn", status: "ACTIVE" })),
     findActiveUserById: vi.fn(async (id) => ({ id: Number(id), full_name: `User ${id}` })),
-    listAssignableCareOwners: vi.fn(async () => [{ id: 1, full_name: "Admin" }]),
+    findAssignableCareOwnerById: vi.fn(async (id) =>
+      [1, 2, 7, 8].includes(Number(id))
+        ? { id: Number(id), full_name: `User ${id}`, username: `user${id}@local` }
+        : null,
+    ),
+    listAssignableCareOwners: vi.fn(async () => [{ id: 1, full_name: "Admin", username: "admin@local" }]),
     createCustomerFull: vi.fn(async (data) => {
       const row = {
         id: state.nextId++,
@@ -187,6 +192,16 @@ function makeHarness(overrides = {}) {
       for (const r of state.reminders) {
         if (Number(r.customer_id) === Number(id) && r.status === "PENDING") {
           r.status = "CANCELLED";
+          count++;
+        }
+      }
+      return count;
+    }),
+    reassignPendingRemindersByCustomerId: vi.fn(async (id, nextOwner) => {
+      let count = 0;
+      for (const r of state.reminders) {
+        if (Number(r.customer_id) === Number(id) && r.status === "PENDING") {
+          r.assigned_sale_user_id = Number(nextOwner);
           count++;
         }
       }
@@ -688,5 +703,138 @@ describe("Checklist UC-36 · Nhập danh sách & Ẩn danh khách hàng (Unit)",
     await expect(
       service.anonymizeCustomer({ authUser: admin, customerId: 60, payload: { reason: "lần 2" } }),
     ).rejects.toMatchObject({ code: "BIZ-018" });
+  });
+});
+
+describe("Checklist UC-35 — Care Owners (Unit)", () => {
+  it("ADMIN gọi listAssignableCareOwners trả danh sách { data: [{ id, full_name, username }] }", async () => {
+    const { service, state } = makeHarness();
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    const res = await service.listAssignableCareOwners({ authUser: admin });
+    expect(res).toEqual({
+      data: [{ id: 1, full_name: "Admin", username: "admin@local" }],
+    });
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(false);
+  });
+
+  it("SALE_CSKH gọi listAssignableCareOwners bị từ chối AUTH-002 và ghi audit AUTH_DENIED", async () => {
+    const { service, state } = makeHarness();
+    const sale = makeUser(2, ROLES.SALE_CSKH, SCOPE_TYPES.BRANCH, 1);
+
+    await expect(service.listAssignableCareOwners({ authUser: sale })).rejects.toMatchObject({
+      code: "AUTH-002",
+    });
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED)).toBe(true);
+  });
+
+  it("ADMIN đổi care_owner_user_id trong updateCustomer sẽ chuyển lịch nhắc PENDING trong cùng transaction và ghi CUSTOMER_OWNER_CHANGED", async () => {
+    const { service, state, customerRepository } = makeHarness();
+    state.customers.push({
+      id: 70,
+      phone: "0908111270",
+      full_name: "Khách Đổi Phụ Trách",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      tags: [],
+      note: null,
+      is_anonymized: false,
+    });
+    state.reminders.push({ id: 1, customer_id: 70, status: "PENDING", assigned_sale_user_id: 2 });
+    state.reminders.push({ id: 2, customer_id: 70, status: "DONE", assigned_sale_user_id: 2 });
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    const res = await service.updateCustomer({
+      authUser: admin,
+      customerId: 70,
+      payload: { care_owner_user_id: 7 },
+    });
+    expect(res.customer.care_owner_user_id).toBe(7);
+    expect(customerRepository.reassignPendingRemindersByCustomerId).toHaveBeenCalledWith(
+      70,
+      7,
+      expect.objectContaining({ tx: true }),
+    );
+    expect(state.reminders.find((r) => r.id === 1).assigned_sale_user_id).toBe(7);
+    expect(state.reminders.find((r) => r.id === 2).assigned_sale_user_id).toBe(2);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_OWNER_CHANGED)).toBe(true);
+  });
+
+  it("ADMIN giữ nguyên care_owner_user_id thì không gọi chuyển lịch nhắc PENDING", async () => {
+    const { service, state, customerRepository } = makeHarness();
+    state.customers.push({
+      id: 71,
+      phone: "0908111271",
+      full_name: "Khách Giữ Phụ Trách",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      tags: [],
+      note: null,
+      is_anonymized: false,
+    });
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    await service.updateCustomer({
+      authUser: admin,
+      customerId: 71,
+      payload: { care_owner_user_id: 2, note: "Chỉ sửa ghi chú" },
+    });
+    expect(customerRepository.reassignPendingRemindersByCustomerId).not.toHaveBeenCalled();
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_OWNER_CHANGED)).toBe(false);
+  });
+
+  it("Chặn gán care_owner_user_id cho nhân sự không thuộc ADMIN/SALE_CSKH (SHIPPER/BRANCH_OPS/ACCOUNTANT) → APP-002", async () => {
+    const { service } = makeHarness();
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    for (const invalidOwnerId of [3, 4, 5]) {
+      await expect(
+        service.createCustomer({
+          authUser: admin,
+          payload: {
+            phone: `090811129${invalidOwnerId}`,
+            full_name: "Khách Gán Sai Vai Trò",
+            primary_branch_id: 1,
+            care_owner_user_id: invalidOwnerId,
+          },
+        }),
+      ).rejects.toMatchObject({ code: "APP-002" });
+    }
+  });
+
+  it("PATCH care_owner_user_id = null hoặc chuỗi rỗng thì giữ nguyên người phụ trách cũ, không chuyển nhắc PENDING", async () => {
+    const { service, state, customerRepository } = makeHarness();
+    state.customers.push({
+      id: 72,
+      phone: "0908111272",
+      full_name: "Khách Null Patch",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      tags: [],
+      note: null,
+      is_anonymized: false,
+    });
+    state.reminders.push({ id: 9, customer_id: 72, status: "PENDING", assigned_sale_user_id: 2 });
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    const rNull = await service.updateCustomer({
+      authUser: admin,
+      customerId: 72,
+      payload: { care_owner_user_id: null },
+    });
+    expect(rNull.customer.care_owner_user_id).toBe(2);
+
+    const rEmpty = await service.updateCustomer({
+      authUser: admin,
+      customerId: 72,
+      payload: { care_owner_user_id: "" },
+    });
+    expect(rEmpty.customer.care_owner_user_id).toBe(2);
+    expect(customerRepository.reassignPendingRemindersByCustomerId).not.toHaveBeenCalled();
+    expect(state.reminders.find((r) => r.id === 9).assigned_sale_user_id).toBe(2);
+    expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_OWNER_CHANGED)).toBe(false);
   });
 });
