@@ -17,7 +17,7 @@ import {
 } from "@/api/operating-expenses";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 import { toUiErrorState, type UiActionError } from "@/lib/api-error";
-import { getMonthBoundsVn } from "@/lib/date-vn";
+import { getMonthBoundsVn, isValidDateRangeYmd } from "@/lib/date-vn";
 
 export type UiErrorState = UiActionError;
 
@@ -108,7 +108,7 @@ export function useOperatingExpenses(
       setLoading(false);
       return;
     }
-    if (params.from && params.to && params.from > params.to) {
+    if (!isValidDateRangeYmd(params.from, params.to)) {
       setLoading(false);
       setError({
         code: "VAL-005",

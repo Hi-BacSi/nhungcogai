@@ -388,6 +388,13 @@ export function createOperatingExpenseService({
         forUpdate: true,
       });
       if (!expense) throw new AppError("APP-002");
+      await assertAccessWithAudit(
+        authUser,
+        EXPENSE_REVIEW_ROLES,
+        expense.branch_id,
+        expense.id,
+        "Không đủ quyền duyệt phiếu chi ngoài phạm vi chi nhánh (UC-29 E6)",
+      );
       if (expense.status !== "PENDING_APPROVAL") {
         throw new AppError("BIZ-015", [{ field: "status", issue: "ALREADY_PROCESSED" }]);
       }
@@ -459,6 +466,13 @@ export function createOperatingExpenseService({
         forUpdate: true,
       });
       if (!expense) throw new AppError("APP-002");
+      await assertAccessWithAudit(
+        authUser,
+        EXPENSE_REVIEW_ROLES,
+        expense.branch_id,
+        expense.id,
+        "Không đủ quyền từ chối phiếu chi ngoài phạm vi chi nhánh (UC-29 E6)",
+      );
       if (expense.status !== "PENDING_APPROVAL") {
         throw new AppError("BIZ-015", [{ field: "status", issue: "ALREADY_PROCESSED" }]);
       }

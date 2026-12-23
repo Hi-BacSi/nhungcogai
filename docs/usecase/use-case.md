@@ -30,10 +30,10 @@
 | UC-01 | Đăng nhập hệ thống | Xác thực & Danh mục | 5 chức vụ (Chủ shop/Admin · Sale & CSKH · Vận hành chi nhánh · Giao hàng · Kế toán) | Đã kiểm thử |
 | UC-02 | Thiết lập và cập nhật sản phẩm, cấu hình combo | Xác thực & Danh mục | Chủ shop (Admin); Sale & CSKH chỉ xem giá bán; Kế toán chỉ xem (gồm giá vốn) | Đã kiểm thử |
 | UC-03 | Cập nhật thông tin và trạng thái hoạt động chi nhánh | Xác thực & Danh mục | Chủ shop (Admin) | Đã duyệt |
-| UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin) | Đã đóng |
+| UC-33 | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ | Xác thực & Danh mục | Chủ shop (Admin); Kế toán bắt buộc 1 chi nhánh (v1.6) | Đã đóng |
 | UC-34 | Xem nhật ký thao tác nhạy cảm | Xác thực & Danh mục | Chủ shop (Admin) — chỉ xem | Đã duyệt |
-| UC-04 | Ghi nhận mẻ nấu và nhập kho theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin); Kế toán chỉ xem | Đã kiểm thử |
-| UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát | Đã kiểm thử |
+| UC-04 | Ghi nhận mẻ nấu và nhập kho theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin); Kế toán chỉ xem (1 chi nhánh — v1.6) | Đã kiểm thử |
+| UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát (1 chi nhánh — v1.6) | Đã kiểm thử |
 | UC-07 | Ghi nhận hao hụt và xuất không thu tiền | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin) | Đã duyệt |
 | UC-08 | Cảnh báo lô hàng sắp hoặc đã quá hạn | Sản xuất & Tồn kho tủ lạnh | Hệ thống Thời gian → Vận hành chi nhánh (Bếp & Kho) | Đã duyệt |
 | UC-09 | Tạo, cập nhật và hủy đơn hàng | Đơn hàng & Giao hàng | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã kiểm thử |
@@ -51,10 +51,10 @@
 | UC-26 | Cập nhật kết quả chăm sóc khách hàng | Chăm sóc khách hàng | Sale & CSKH phụ trách khách; Chủ shop (Admin) | Đã duyệt |
 | UC-35 | Quản lý hồ sơ và danh sách khách hàng | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền; Sale & CSKH xem trong chi nhánh & sửa khách mình phụ trách | Đã đóng |
 | UC-36 | Nhập danh sách khách hàng sẵn có và ẩn danh khách hàng (Cách A) | Chăm sóc khách hàng | Chủ shop (Admin) toàn quyền (ẩn danh chỉ Admin); Sale & CSKH nhập danh sách trong chi nhánh | Đã đóng |
-| UC-29 | Ghi nhận chi phí vận hành chi nhánh | Tài chính & Báo cáo | Vận hành chi nhánh lập phiếu chi; Kế toán duyệt & phân bổ | Đã duyệt |
-| UC-30 | Ghi nhận chi phí marketing theo chi nhánh | Tài chính & Báo cáo | Kế toán; Chủ shop (Admin) toàn quyền | Đã duyệt |
-| UC-31 | Theo dõi thu chi quỹ chi nhánh | Tài chính & Báo cáo | Kế toán đối soát; Vận hành chi nhánh (1 chi nhánh); Giao hàng nộp tiền thu hộ | Đã duyệt |
-| UC-32 | Xem báo cáo lãi lỗ theo chi nhánh và tổng | Tài chính & Báo cáo | Chủ shop (Admin); Kế toán (chỉ xem & xuất) | Đã kiểm thử |
+| UC-29 | Ghi nhận chi phí vận hành chi nhánh | Tài chính & Báo cáo | Vận hành chi nhánh lập phiếu chi; Kế toán duyệt (1 chi nhánh — v1.6) | Đã duyệt |
+| UC-30 | Ghi nhận chi phí marketing theo chi nhánh | Tài chính & Báo cáo | Kế toán (1 chi nhánh đơn — v1.6); Chủ shop (Admin) toàn quyền (kể cả đa chi nhánh) | Đã duyệt |
+| UC-31 | Theo dõi thu chi quỹ chi nhánh | Tài chính & Báo cáo | Kế toán đối soát (1 chi nhánh — v1.6); Vận hành chi nhánh (1 chi nhánh); Giao hàng nộp tiền thu hộ | Đã duyệt |
+| UC-32 | Xem báo cáo lãi lỗ theo chi nhánh và tổng | Tài chính & Báo cáo | Chủ shop (Admin); Kế toán chỉ xem & xuất 1 chi nhánh (chặn khối Tổng hợp — v1.6) | Đã kiểm thử |
 
 > **Trạng thái:** Nháp → Đã duyệt → Đã triển khai → Đã kiểm thử
 >
@@ -174,7 +174,7 @@
   1. `Chủ shop (Admin)` mở màn hình Tài khoản nhân sự.
   2. Tạo tài khoản mới hoặc chọn một tài khoản đang có, nhập thông tin định danh (họ tên, số điện thoại/email đăng nhập, trạng thái hoạt động).
   3. Gán một hoặc nhiều chức vụ cho tài khoản (multi-role): `Chủ shop (Admin)`, `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)`, `Kế toán`.
-  4. Với từng chức vụ đã gán, chọn phạm vi chi nhánh: `Toàn hệ thống` (mặc định và bắt buộc với `Chủ shop (Admin)` và `Kế toán`) hoặc `Chỉ chi nhánh được gán` — Sài Gòn / Bảo Lộc. Chức vụ `Vận hành chi nhánh (Bếp & Kho)` bắt buộc đúng 1 chi nhánh; `Giao hàng (Shipper nội bộ)` gán theo chi nhánh làm việc.
+  4. Với từng chức vụ đã gán, chọn phạm vi chi nhánh: `Toàn hệ thống` (mặc định và bắt buộc với `Chủ shop (Admin)`) hoặc `Chỉ chi nhánh được gán` — Sài Gòn / Bảo Lộc. Chức vụ `Vận hành chi nhánh (Bếp & Kho)` và `Kế toán` (v1.6 — `1B`) bắt buộc **đúng 1 chi nhánh** (`BRANCH`, cấm `GLOBAL` hoặc nhiều chi nhánh); `Giao hàng (Shipper nội bộ)` gán theo chi nhánh làm việc.
   5. Hệ thống kiểm tra ràng buộc, lưu cấu hình quyền và áp dụng ngay cho phiên đăng nhập kế tiếp của tài khoản bị ảnh hưởng.
   6. Hệ thống tự động ghi vào nhật ký thao tác nhạy cảm (`UC-34`) cho mỗi thay đổi quyền: người thao tác, thời điểm, tài khoản bị tác động, chức vụ/phạm vi trước và sau.
   7. Khi nhân sự nghỉ hoặc đổi việc, `Chủ shop (Admin)` thu hồi chức vụ hoặc khóa tài khoản; dữ liệu nghiệp vụ do tài khoản đó tạo ra (đơn, mẻ nấu, phiếu chi) vẫn giữ nguyên để bảo toàn sổ sách.
@@ -183,7 +183,7 @@
   - **E2 (Tại bước 2 — Thiếu họ tên hoặc thông tin đăng nhập):** Hệ thống chặn lưu và hiển thị lỗi tại từng trường còn trống.
   - **E3 (Tại bước 2 — Số điện thoại hoặc email đăng nhập sai định dạng):** Hệ thống chặn lưu và hiển thị lỗi định dạng tại trường số điện thoại hoặc email đăng nhập vừa nhập.
   - **E4 (Tại bước 3 — Không chọn chức vụ nào):** Hệ thống chặn lưu và hiển thị yêu cầu chọn ít nhất 1 chức vụ.
-  - **E5 (Tại bước 4 — Gán `Vận hành chi nhánh` mà bỏ trống hoặc gán nhiều hơn 1 chi nhánh):** Hệ thống báo lỗi ràng buộc `"Chức vụ Vận hành chi nhánh phải thuộc đúng 1 chi nhánh"` và không cho lưu, tránh việc một người vận hành nhìn được tủ lạnh của cả hai chi nhánh.
+  - **E5 (Tại bước 4 — Gán `Vận hành chi nhánh` hoặc `Kế toán` mà bỏ trống, chọn `Toàn hệ thống` hay gán nhiều hơn 1 chi nhánh):** Hệ thống báo lỗi ràng buộc (`422 BIZ-021`) `"Chức vụ ... phải thuộc đúng 1 chi nhánh"` và không cho lưu, tránh việc một người vận hành hoặc kế toán nhìn được dữ liệu của chi nhánh khác.
   - **E6 (Tại bước 4 — Gỡ chức vụ `Chủ shop (Admin)` cuối cùng của hệ thống):** Hệ thống chặn thao tác và hiển thị cảnh báo `"Phải còn ít nhất 1 Chủ shop (Admin)"` để không tự khóa quyền quản trị của toàn hệ thống.
   - **E7 (Tại bước 2 — Trùng tài khoản/số điện thoại đăng nhập):** Hệ thống báo lỗi trùng định danh và yêu cầu dùng thông tin đăng nhập khác.
   - **E8 (Tại bước 6 — Tự nâng quyền cho chính mình ngoài ý muốn):** Mọi thay đổi quyền, kể cả của chính `Chủ shop (Admin)` đang thao tác, đều bắt buộc ghi nhật ký thao tác nhạy cảm và không thể sửa hoặc xóa, để các founder còn lại đối chiếu khi chia lợi nhuận.
@@ -228,7 +228,7 @@
 - **Mã:** `UC-04`
 - **Tên:** Ghi nhận mẻ nấu và nhập kho theo lô
 - **Vai trò:**
-  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — phạm vi bắt buộc 1 chi nhánh (Sài Gòn hoặc Bảo Lộc khi khai trương). `Chủ shop (Admin)` — toàn quyền mọi chi nhánh. `Kế toán` — chỉ xem/đối soát giá vốn mẻ, không tạo.
+  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — phạm vi bắt buộc 1 chi nhánh (Sài Gòn hoặc Bảo Lộc khi khai trương). `Chủ shop (Admin)` — toàn quyền mọi chi nhánh. `Kế toán` — chỉ xem/đối soát giá vốn mẻ **của đúng 1 chi nhánh được gán** (v1.6 — `1B`/`4A`), không tạo.
   - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — không tạo mẻ nấu, không truy cập.
 - **Luồng chính:**
   1. Sau khi nấu xong một mẻ (hiện Sài Gòn nấu 3–4 mẻ/tuần, mỗi mẻ 63–64 hộp), người mang chức vụ `Vận hành chi nhánh (Bếp & Kho)` chọn sản phẩm, nhập ngày nấu, số lượng hộp thành phẩm thực tế, tổng số tiền mua nguyên liệu của mẻ (hiện mua lắt nhắt ở Bách Hóa Xanh khoảng 250.000 VND/mẻ), nguồn tiền chi (mặc định rút từ quỹ riêng/tiền bán hàng của chi nhánh) và ghi chú nơi mua.
@@ -241,7 +241,7 @@
   - **E3 (Tại bước 1 — Bỏ trống chi phí nguyên liệu hoặc nhập 0 VND):** Hệ thống không cho lưu mẻ, hiển thị yêu cầu nhập chi phí nguyên liệu để không bị lệch sổ lãi lỗ.
   - **E4 (Tại bước 1 — Số tiền chi vượt quá số dư quỹ hiện tại của chi nhánh):** Hệ thống hiển thị cảnh báo số dư quỹ không đủ và yêu cầu chọn nguồn tiền khác hoặc xác nhận ghi nhận khoản chi riêng ngoài quỹ.
   - **E5 (Tại bước 1 — Số tiền lớn bất thường so với định mức tham chiếu 4.500 VND/hộp):** Hệ thống hiển thị cảnh báo xác nhận để tránh gõ dư số 0 hoặc nhập nhầm chi phí nhiều mẻ vào 1 mẻ.
-  - **E6 (Tại bước 1 — Chức vụ hoặc phạm vi không hợp lệ):** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` hoặc `Kế toán` gọi chức năng ghi mẻ nấu → hệ thống từ chối kèm mã `AUTH-002`; tài khoản `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố tạo mẻ cho Bảo Lộc → cùng mã `AUTH-002` và mẻ không được tạo.
+  - **E6 (Tại bước 1 — Chức vụ hoặc phạm vi không hợp lệ):** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` hoặc `Kế toán` gọi chức năng ghi mẻ nấu → hệ thống từ chối kèm mã `AUTH-002`; tài khoản `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố tạo mẻ cho Bảo Lộc hoặc `Kế toán` chi nhánh Sài Gòn cố xem mẻ nấu Bảo Lộc → cùng mã `AUTH-002` + `audit_logs.AUTH_DENIED` và dữ liệu không thay đổi.
 - **Tiêu chí chấp nhận:**
   - **TC-23:** Khi `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn ghi nhận mẻ 64 hộp sữa chua nếp cẩm ngày 12/12 kèm chi phí nguyên liệu 250.000 VND thì hệ thống tạo lô mới có hạn dùng 21/12, cộng 64 hộp vào tủ lạnh Sài Gòn, chi tiết lô hiển thị giá vốn `3.906 VND/hộp`, và quỹ Sài Gòn phát sinh 1 dòng chi 250.000 VND.
   - **TC-24:** Khi `Vận hành chi nhánh (Bếp & Kho)` bỏ trống chi phí nguyên liệu khi lưu mẻ nấu thì hệ thống không tạo lô, hiển thị yêu cầu nhập chi phí nguyên liệu và tủ lạnh Sài Gòn vẫn giữ nguyên số hộp trước đó.
@@ -256,7 +256,7 @@
 - **Mã:** `UC-06`
 - **Tên:** Theo dõi tồn kho tủ lạnh theo lô
 - **Vai trò:**
-  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — thao tác đầy đủ trên tủ lạnh đúng 1 chi nhánh. `Chủ shop (Admin)` — toàn quyền, xem gộp và tách riêng cả hai chi nhánh. `Sale & CSKH` — chỉ xem tổng số hộp khả dụng. `Kế toán` — chỉ xem/đối soát tồn kho và hao hụt theo giá vốn.
+  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — thao tác đầy đủ trên tủ lạnh đúng 1 chi nhánh. `Chủ shop (Admin)` — toàn quyền, xem gộp và tách riêng cả hai chi nhánh. `Sale & CSKH` — chỉ xem tổng số hộp khả dụng. `Kế toán` — chỉ xem/đối soát tồn kho và hao hụt theo giá vốn **trên đúng 1 chi nhánh được gán** (v1.6 — `4A`).
   - **Từ chối:** `Giao hàng (Shipper nội bộ)` — không truy cập. `Sale & CSKH`, `Kế toán` bị chặn mọi thao tác chỉnh sửa.
 - **Luồng chính:**
   1. `Vận hành chi nhánh (Bếp & Kho)`, `Sale & CSKH`, `Kế toán` hoặc `Chủ shop (Admin)` mở màn hình Tồn kho tủ lạnh; hệ thống giới hạn dữ liệu theo phạm vi chi nhánh của chức vụ đang dùng.
@@ -280,7 +280,7 @@
 - **Mã:** `UC-07`
 - **Tên:** Ghi nhận hao hụt và xuất không thu tiền
 - **Vai trò:**
-  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — đúng 1 chi nhánh. `Chủ shop (Admin)` — toàn quyền. `Kế toán` — chỉ xem/đối soát giá trị hao hụt.
+  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — đúng 1 chi nhánh. `Chủ shop (Admin)` — toàn quyền. `Kế toán` — chỉ xem/đối soát giá trị hao hụt **trên đúng 1 chi nhánh được gán** (v1.6 — `4A`), cố xem/ghi hao hụt chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`.
   - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — không truy cập. `Kế toán` bị chặn mọi thao tác ghi.
 - **Luồng chính:**
   1. Khi có hộp rời tủ mà không bán thu tiền, `Vận hành chi nhánh (Bếp & Kho)` chọn lô hàng cần xuất và nhập số lượng hộp.
@@ -333,7 +333,7 @@
 - **Mã:** `UC-09`
 - **Tên:** Tạo, cập nhật và hủy đơn hàng
 - **Vai trò:**
-  - **Được phép:** `Sale & CSKH` — tạo/sửa/hủy đơn trong phạm vi chi nhánh được gán, hoặc toàn hệ thống nếu trực Zalo/Page chung. `Chủ shop (Admin)` — toàn quyền, và là **chức vụ duy nhất** được hủy đơn đã thu tiền và duyệt ghi đè freeship đơn đầu. `Vận hành chi nhánh (Bếp & Kho)` — chỉ xem và nhận soạn. `Giao hàng (Shipper nội bộ)` — chỉ xem đơn được phân công. `Kế toán` — chỉ xem.
+  - **Được phép:** `Sale & CSKH` — tạo/sửa/hủy đơn trong phạm vi chi nhánh được gán, hoặc toàn hệ thống nếu trực Zalo/Page chung. `Chủ shop (Admin)` — toàn quyền, và là **chức vụ duy nhất** được hủy đơn đã thu tiền và duyệt ghi đè freeship đơn đầu. `Vận hành chi nhánh (Bếp & Kho)` — chỉ xem và nhận soạn. `Giao hàng (Shipper nội bộ)` — chỉ xem đơn được phân công. `Kế toán` — chỉ xem đơn **trên đúng 1 chi nhánh được gán** (v1.6 — `4A`), cố xem đơn chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`.
     - **Riêng nhánh bán tại quầy (`SCR-10`):** chỉ `Chủ shop (Admin)` hoặc tài khoản **kiêm đồng thời** `Sale & CSKH` + `Vận hành chi nhánh (Bếp & Kho)` tại đúng chi nhánh đang mở mới được dùng màn hình này; thiếu 1 trong 2 vai trò → chặn `AUTH-002`. Lý do: `Thu tiền & Xuất tủ ngay` vừa bán vừa xuất kho FEFO.
   - **Từ chối:** `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)`, `Kế toán` bị chặn tạo/sửa/hủy đơn; `Sale & CSKH` bị chặn khi chọn chi nhánh ngoài phạm vi.
 - **Luồng chính:**
@@ -419,7 +419,7 @@
 - **Tên:** Soạn và giao đơn hàng
 - **Vai trò:**
   - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — thực hiện **bước 1–4** (nhận soạn, xuất kho theo lô FEFO, đóng gói, phân công giao) tại đúng 1 chi nhánh. `Giao hàng (Shipper nội bộ)` — thực hiện **bước 5** (nhận đơn được phân công, cập nhật trạng thái giao) tại chi nhánh. `Chủ shop (Admin)` — toàn quyền cả hai phần việc.
-  - **Từ chối:** `Sale & CSKH` và `Kế toán` — chỉ xem, bị chặn bấm `Nhận soạn đơn` và xuất kho; `Giao hàng` bị chặn xem/cập nhật đơn không được phân công; `Vận hành chi nhánh` bị chặn thao tác đơn của chi nhánh khác.
+  - **Từ chối:** `Sale & CSKH` và `Kế toán` — chỉ xem đơn giao đúng 1 chi nhánh được gán (v1.6 — `4A`), bị chặn bấm `Nhận soạn đơn` và xuất kho; `Giao hàng` bị chặn xem/cập nhật đơn không được phân công; `Vận hành chi nhánh` bị chặn thao tác đơn của chi nhánh khác.
 - **Luồng chính:**
   1. `Vận hành chi nhánh (Bếp & Kho)` xem danh sách đơn `Chờ soạn` của chi nhánh mình và bấm `Nhận soạn đơn` (gán đích danh người đang soạn để chống 2 người soạn trùng).
   2. Chuẩn bị đủ số hộp (gồm cả hộp tặng kèm combo và **hộp tặng Thẻ tích điểm**); hệ thống đề xuất trừ tồn theo nguyên tắc hết hạn trước xuất trước (FEFO) từ các lô còn hạn của chi nhánh: lấy lô hết hạn gần nhất trước, nếu lô đó không đủ thì tự động chia xuất tiếp từ lô kế tiếp còn hạn. Hệ thống cập nhật giảm số tồn từng lô và lưu vết lịch sử xuất (đơn nào lấy bao nhiêu hộp từ lô nào) để tính đúng giá vốn thực tế.
@@ -814,7 +814,7 @@
 - **Mã:** `UC-29`
 - **Tên:** Ghi nhận chi phí vận hành chi nhánh
 - **Vai trò:**
-  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — lập phiếu chi trong đúng 1 chi nhánh (nguyên liệu, xăng ship, điện tủ lạnh...). `Kế toán` — duyệt và từ chối phiếu chi trên toàn hệ thống (tách riêng từng chi nhánh). `Chủ shop (Admin)` — toàn quyền.
+  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — lập phiếu chi trong đúng 1 chi nhánh (nguyên liệu, xăng ship, điện tủ lạnh...). `Kế toán` — duyệt và từ chối phiếu chi **trên đúng 1 chi nhánh được gán** (v1.6 — `1B`/`4A`); cố duyệt/từ chối/xem phiếu chi của chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`. `Chủ shop (Admin)` — toàn quyền, duyệt/từ chối mọi chi nhánh.
   - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — không truy cập; `Vận hành chi nhánh (Bếp & Kho)` bị chặn duyệt/từ chối phiếu chi; `Vận hành chi nhánh` bị chặn lập phiếu chi cho chi nhánh khác.
 - **Luồng chính:**
   1. `Vận hành chi nhánh (Bếp & Kho)` mở màn hình Chi phí chi nhánh và tạo khoản chi mới (phiếu chi).
@@ -827,7 +827,7 @@
   - **E3 (Tại bước 3 — Số tiền chi vượt quá số dư quỹ hiện tại của chi nhánh):** Hệ thống hiển thị cảnh báo số dư quỹ không đủ và yêu cầu chọn nguồn tiền khác trước khi lưu.
   - **E4 (Tại bước 4 — `Kế toán` từ chối phiếu chi nhưng bỏ trống lý do):** Hệ thống chặn xác nhận từ chối và yêu cầu nhập lý do.
   - **E5 (Tại bước 1 — `Vận hành chi nhánh (Bếp & Kho)` lập phiếu chi cho chi nhánh ngoài phạm vi):** Hệ thống từ chối kèm mã `AUTH-002` và phiếu chi không được tạo.
-  - **E6 (Tại bước 4 — Duyệt/từ chối phiếu chi bởi chức vụ không có quyền):** `Vận hành chi nhánh (Bếp & Kho)`, `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` cố duyệt/từ chối → hệ thống từ chối kèm mã `AUTH-002`; chỉ `Kế toán` và `Chủ shop (Admin)` được duyệt.
+  - **E6 (Tại bước 4 — Duyệt/từ chối phiếu chi bởi chức vụ không có quyền hoặc sai chi nhánh):** `Vận hành chi nhánh (Bếp & Kho)`, `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` cố duyệt/từ chối, hoặc `Kế toán` chi nhánh Sài Gòn cố duyệt/từ chối phiếu chi Bảo Lộc → hệ thống từ chối kèm mã `AUTH-002` + `audit_logs.AUTH_DENIED`; chỉ `Kế toán` (đúng chi nhánh) và `Chủ shop (Admin)` được duyệt.
   - **E7 (Tại bước 1 — Cuối tháng, chi nhánh chưa có phiếu chi nào thuộc danh mục `Tiền điện tủ lạnh` hoặc `Tiền xăng tự đi ship`):** Đầu màn hình Chi phí chi nhánh hiển thị thông báo cảnh báo `Tháng này chưa ghi nhận chi phí điện/xăng`.
 - **Tiêu chí chấp nhận:**
   - **TC-115:** Khi `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn lập phiếu chi `Tiền xăng tự đi ship` 150.000 VND và `Kế toán` duyệt thì số dư quỹ Sài Gòn giảm đúng 150.000 VND và tổng chi phí vận hành Sài Gòn tăng đúng 150.000 VND.
@@ -843,11 +843,11 @@
 - **Mã:** `UC-30`
 - **Tên:** Ghi nhận chi phí marketing theo chi nhánh
 - **Vai trò:**
-  - **Được phép:** `Kế toán` — ghi nhận, duyệt và phân bổ chi phí marketing theo chi nhánh trên toàn hệ thống. `Chủ shop (Admin)` — toàn quyền, bao gồm nhập chi phí marketing phát sinh từ hoạt động của mình.
+  - **Được phép:** `Kế toán` — xem và ghi nhận chi phí marketing **trên đúng 1 chi nhánh được gán** (v1.6 — `1B`/`3A`): chỉ tạo khoản chi phân bổ **100% vào chi nhánh mình**; khi xem danh sách chỉ thấy và cộng tổng theo phần phân bổ thuộc chi nhánh mình, **tuyệt đối không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh** (Bẫy 2). `Chủ shop (Admin)` — toàn quyền, là người nhập các khoản chi phân bổ đa chi nhánh hoặc chứa chi nhánh ngoài phạm vi `Kế toán`.
   - **Từ chối:** `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)` — không truy cập.
   - *(Ghi chú tương lai: nếu thuê nhân sự Marketing ngoài nhóm founder, có thể bổ sung chức vụ phụ chỉ được nhập chi phí marketing theo chi nhánh và xem chỉ số đơn hàng/khách mới — không xem lãi lỗ tổng.)*
 - **Luồng chính:**
-  1. `Kế toán` (hoặc `Chủ shop (Admin)`) mở màn hình Chi phí Marketing và tạo khoản chi mới.
+  1. `Kế toán` (chỉ 1 chi nhánh được gán) hoặc `Chủ shop (Admin)` mở màn hình Chi phí Marketing và tạo khoản chi mới. Khi `Kế toán` tạo khoản chi có bất kỳ phân bổ nào sang chi nhánh ngoài phạm vi (kể cả phân bổ đa chi nhánh) → `403 AUTH-002` + `audit_logs.AUTH_DENIED`.
   2. Chọn hạng mục: `Chạy quảng cáo`, `In tem nhãn`, `Làm bao bì`, `Chụp ảnh sản phẩm`, hoặc `Marketing khác`.
   3. Chọn chi nhánh chịu chi phí (nhập trực tiếp vào Sài Gòn hoặc Bảo Lộc; nếu là chi phí dùng chung thì nhập số tiền phân bổ cho từng chi nhánh), nhập ngày chi, số tiền và lưu.
   4. Hệ thống cộng khoản chi vào chi phí marketing của đúng chi nhánh đã chọn ở bước 3 để tính lãi lỗ thực tế và ghi nhật ký thao tác nhạy cảm cho khoản chi.
@@ -855,6 +855,7 @@
   - **E1 (Tại bước 2 — Chưa chọn hạng mục chi phí):** Hệ thống chặn lưu và hiển thị lỗi tại trường hạng mục.
   - **E2 (Tại bước 3 — Số tiền để trống, bằng 0 hoặc số âm):** Hệ thống chặn lưu và hiển thị lỗi tại trường số tiền.
   - **E3 (Tại bước 3 — Chưa chọn chi nhánh phân bổ, hoặc tổng số tiền phân bổ cho các chi nhánh không bằng tổng khoản chi):** Hệ thống chặn lưu và hiển thị số tiền chênh lệch cần phân bổ đủ để báo cáo lãi lỗ riêng từng chi nhánh không bị thiếu chi phí marketing.
+  - **E4a (Tại bước 1 — `Kế toán` gửi phân bổ chứa chi nhánh ngoài phạm vi):** Kế toán chi nhánh Sài Gòn cố tạo khoản chi có phân bổ sang Bảo Lộc hoặc tạo khoản chi đa chi nhánh → hệ thống từ chối kèm mã `AUTH-002` + `audit_logs.AUTH_DENIED` và không lưu khoản chi; khi `Kế toán` gọi danh sách `GET /api/marketing-expenses` chỉ nhận phần phân bổ thuộc chi nhánh mình (không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh do `Admin` nhập).
   - **E4 (Tại bước 1 — Chức vụ không có quyền):** `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Giao hàng (Shipper nội bộ)` cố mở chức năng này → hệ thống từ chối kèm mã `AUTH-002` và menu không hiển thị.
 - **Tiêu chí chấp nhận:**
   - **TC-120:** Khi `Kế toán` nhập khoản `In tem nhãn` 300.000 VND cho chi nhánh Sài Gòn thì tổng chi phí marketing của báo cáo lãi lỗ Sài Gòn tăng đúng 300.000 VND, còn số liệu Bảo Lộc không thay đổi.
@@ -868,7 +869,7 @@
 - **Mã:** `UC-31`
 - **Tên:** Theo dõi thu chi quỹ chi nhánh
 - **Vai trò:**
-  - **Được phép:** `Kế toán` — xem và đối soát quỹ trên toàn hệ thống, tách riêng từng chi nhánh. `Chủ shop (Admin)` — toàn quyền. `Vận hành chi nhánh (Bếp & Kho)` — xem quỹ của đúng chi nhánh mình. `Giao hàng (Shipper nội bộ)` — chỉ tạo phiếu nộp tiền thu hộ và xem các khoản thu hộ của chính mình.
+  - **Được phép:** `Kế toán` — xem và đối soát quỹ **trên đúng 1 chi nhánh được gán** (v1.6 — `1B`/`4A`), cố mở/xem quỹ hay nộp thu hộ của chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`. `Chủ shop (Admin)` — toàn quyền (mọi chi nhánh). `Vận hành chi nhánh (Bếp & Kho)` — xem quỹ của đúng chi nhánh mình. `Giao hàng (Shipper nội bộ)` — chỉ tạo phiếu nộp tiền thu hộ và xem các khoản thu hộ của chính mình.
   - **Từ chối:** `Sale & CSKH` — không truy cập. `Giao hàng (Shipper nội bộ)` bị chặn xem tổng số dư quỹ, chi phí chi nhánh và khoản thu hộ của shipper khác. Việc duyệt phiếu chi **không thuộc UC này** mà chỉ thực hiện tại `UC-29`.
 - **Luồng chính:**
   1. `Kế toán`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Chủ shop (Admin)` mở màn hình Quỹ chi nhánh và chọn khoảng thời gian (ngày / tuần / tháng).
@@ -883,7 +884,7 @@
   - **E3 (Tại bước 3 — Số tiền nộp để trống, bằng 0 hoặc số âm):** Hệ thống chặn lưu và hiển thị lỗi tại trường số tiền nộp.
   - **E4 (Tại bước 3 — Số tiền nộp lệch so với tổng tiền các đơn đã thu):** Hệ thống hiển thị giá trị chênh lệch và yêu cầu nhập ghi chú giải trình trước khi ghi nhận.
   - **E5 (Tại bước 3 — `Giao hàng (Shipper nội bộ)` nộp tiền cho chi nhánh không phải chi nhánh làm việc):** Hệ thống từ chối kèm mã `AUTH-002` và số dư quỹ không thay đổi.
-  - **E6 (Tại bước 1–2 — Vượt phạm vi chi nhánh hoặc chức vụ không có quyền):** `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố mở quỹ Bảo Lộc, hoặc `Sale & CSKH` cố mở sổ quỹ → hệ thống từ chối kèm mã `AUTH-002`.
+  - **E6 (Tại bước 1–2 — Vượt phạm vi chi nhánh hoặc chức vụ không có quyền):** `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố mở quỹ Bảo Lộc, `Kế toán` chi nhánh Sài Gòn cố mở quỹ Bảo Lộc, hoặc `Sale & CSKH` cố mở sổ quỹ → hệ thống từ chối kèm mã `AUTH-002` (+ `audit_logs.AUTH_DENIED` với `Kế toán`).
   - **E7 (Tại bước 1 — Cố sửa tay số dư quỹ):** Màn hình không có chức năng sửa trực tiếp số dư; mọi điều chỉnh phải qua bút toán có chứng từ (`UC-04`, `UC-29`, `UC-30`) và đều được ghi vào nhật ký thao tác nhạy cảm; yêu cầu sửa trực tiếp bị từ chối kèm mã `AUTH-002`.
   - **E8 (Tại bước 2 — `Giao hàng (Shipper nội bộ)` cố xem tổng số dư quỹ, chi phí chi nhánh hoặc khoản thu hộ của shipper khác):** Hệ thống không hiển thị các thông tin đó và trả thông báo không đủ quyền kèm mã `AUTH-002`.
 - **Tiêu chí chấp nhận:**
@@ -901,18 +902,18 @@
 - **Mã:** `UC-32`
 - **Tên:** Xem báo cáo lãi lỗ theo chi nhánh và tổng
 - **Vai trò:**
-  - **Được phép:** `Chủ shop (Admin)` — toàn quyền, phạm vi `Toàn hệ thống`: cả 5 founder ngang quyền đều xem được báo cáo lãi lỗ tách riêng Sài Gòn/Bảo Lộc và tổng, làm cơ sở chia lợi nhuận. `Kế toán` — chỉ xem và xuất báo cáo (không sửa số liệu), phạm vi `Toàn hệ thống`.
+  - **Được phép:** `Chủ shop (Admin)` — toàn quyền, phạm vi `Toàn hệ thống`: cả 5 founder ngang quyền đều xem được báo cáo lãi lỗ tách riêng Sài Gòn/Bảo Lộc và `Tổng hợp` toàn hệ thống, làm cơ sở chia lợi nhuận. `Kế toán` — chỉ xem và xuất báo cáo (không sửa số liệu) **trên đúng 1 chi nhánh được gán** (v1.6 — `1B`/`2A`); **chặn hoàn toàn khối `Tổng hợp`** (`total: null` ở JSON và bỏ cột/dòng `Tổng hợp` trong CSV/PDF), truyền/xem chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`; cảnh báo `E4` chỉ tính trên đúng chi nhánh đó.
   - **Từ chối:** `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)`, `Giao hàng (Shipper nội bộ)` — không truy cập.
 - **Luồng chính:**
   1. `Chủ shop (Admin)` hoặc `Kế toán` mở màn hình Báo cáo Lãi Lỗ và chọn kỳ báo cáo (tuần / tháng / khoảng ngày tùy chọn).
-  2. Hệ thống tự động tổng hợp và hiển thị 3 phần số liệu tách biệt: `Chi nhánh Sài Gòn`, `Chi nhánh Bảo Lộc` và `Tổng hợp toàn hệ thống`.
+  2. Hệ thống tự động tổng hợp và hiển thị 3 phần số liệu tách biệt với `Chủ shop (Admin)`: `Chi nhánh Sài Gòn`, `Chi nhánh Bảo Lộc` và `Tổng hợp toàn hệ thống`. Với `Kế toán`, hệ thống chỉ hiển thị khối `Chi nhánh` được gán duy nhất (ẩn hoàn toàn khối `Tổng hợp` và chi nhánh khác).
   3. Mỗi phần số liệu bóc tách rõ ràng các cấu phần:
      - **Doanh thu thực thu** (đơn lẻ sau giảm giá người quen + doanh thu gói tháng; bao gồm cả đơn hàng lịch sử `UC-37` ghi nhận theo `order_payments.paid_at` đúng ngày quá khứ).
      - **Chi phí nguyên liệu / Giá vốn hàng bán** (bao gồm giá vốn hộp tặng kèm combo ghi nhận từ `UC-09`, **giá vốn hộp tặng Thẻ tích điểm** ghi nhận trên `orders`/`order_items` tại `UC-09` — tính theo chi nhánh xuất hàng — hộp hao hụt/xuất không thu tiền `UC-07`, và giá vốn đơn hàng lịch sử lấy từ `orders.historical_cogs_vnd` nếu có).
      - **Chi phí vận hành** (xăng ship, điện tủ lạnh, phí ship shop chịu — `UC-29`, `UC-18`).
      - **Chi phí marketing** phân bổ cho chi nhánh (`UC-30`).
      - **Lợi nhuận ròng** (`Doanh thu - Tổng chi phí`) làm cơ sở chia lợi nhuận cho 5 founder.
-  4. `Kế toán` có thể xuất báo cáo (tệp bảng tính/PDF) để lưu trữ và đối chiếu; mọi lần xuất báo cáo đều ghi nhận người xuất và thời điểm.
+  4. `Kế toán` có thể xuất báo cáo (tệp bảng tính/PDF) **chỉ chứa đúng chi nhánh được gán, không có cột/dòng `Tổng hợp`** để lưu trữ và đối chiếu; mọi lần xuất báo cáo đều ghi nhận người xuất và thời điểm.
 - **Luồng ngoại lệ:**
   - **E1 (Tại bước 1 — Chức vụ không có quyền truy cập):** `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Giao hàng (Shipper nội bộ)` cố mở màn hình báo cáo → hệ thống từ chối kèm mã `AUTH-002`, ẩn hoàn toàn menu và không trả về bất kỳ số liệu lợi nhuận nào.
   - **E2 (Tại bước 1 — Khoảng ngày không hợp lệ, ngày bắt đầu sau ngày kết thúc):** Hệ thống báo lỗi và yêu cầu chọn lại kỳ báo cáo hợp lệ.
@@ -922,7 +923,7 @@
   - **E6 (Tại bước 4 — Xuất báo cáo gặp lỗi):** Hệ thống hiển thị thông báo xuất báo cáo thất bại, đề nghị thử lại và giữ nguyên số liệu trên màn hình.
 - **Tiêu chí chấp nhận:**
   - **TC-129:** Khi `Chủ shop (Admin)` chọn xem báo cáo tháng 12 thì màn hình hiển thị 3 phần số liệu tách biệt cho `Sài Gòn`, `Bảo Lộc` và `Tổng hợp`, trong đó giá trị `Lợi nhuận ròng` ở mỗi phần bằng `Doanh thu thực thu - (Giá vốn hàng bán gồm hộp tặng + Hao hụt + Chi phí vận hành + Chi phí marketing)`.
-  - **TC-130:** Khi `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Giao hàng (Shipper nội bộ)` cố mở trực tiếp đường dẫn Báo cáo lãi lỗ thì hệ thống từ chối kèm mã `AUTH-002` và không hiển thị số liệu lợi nhuận nào; trong khi `Kế toán` xem và xuất được đầy đủ 3 phần số liệu.
+  - **TC-130:** Khi `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Giao hàng (Shipper nội bộ)` cố mở trực tiếp đường dẫn Báo cáo lãi lỗ thì hệ thống từ chối kèm mã `AUTH-002` và không hiển thị số liệu lợi nhuận nào; `Chủ shop (Admin)` xem và xuất được đầy đủ 3 phần số liệu; `Kế toán` chỉ xem/xuất được đúng 1 chi nhánh được gán với `total: null` (không có khối/cột `Tổng hợp`); nếu `Kế toán` cố đọc số liệu chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`.
   - **TC-131:** Khi chọn kỳ báo cáo có ngày bắt đầu sau ngày kết thúc thì hệ thống hiển thị lỗi và không tải báo cáo.
   - **TC-132:** Khi chọn một kỳ báo cáo không có giao dịch nào thì màn hình hiển thị các chỉ tiêu bằng `0` kèm thông báo `"Kỳ báo cáo chưa có giao dịch"`.
   - **TC-133:** Khi `Kế toán` bấm xuất báo cáo nhưng tác vụ xuất gặp lỗi thì màn hình hiển thị thông báo xuất thất bại, đề nghị thử lại và số liệu trên màn hình không thay đổi.

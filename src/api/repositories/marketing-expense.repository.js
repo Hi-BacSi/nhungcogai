@@ -15,9 +15,35 @@ const MARKETING_SORT_COLUMN_MAP = Object.freeze({
 
 const BRANCH_ORDER_SQL = "CASE b.code WHEN 'SG' THEN 1 WHEN 'BL' THEN 2 ELSE 3 END";
 
-function buildMarketingListQueries({ base, branchId, sortBy, sortDir, limit, offset }) {
+function buildMarketingListQueries({
+  base,
+  branchId,
+  sortBy,
+  sortDir,
+  limit,
+  offset,
+  restrictToBranch = false,
+}) {
   const whereSql = `WHERE ${base.conditions.join(" AND ")}`;
-  const sortCol = MARKETING_SORT_COLUMN_MAP[sortBy] ?? "me.expense_date";
+  const isRestricted = restrictToBranch && branchId != null;
+  const branchParam = isRestricted ? `$${base.params.length}` : null;
+  const allocBranchFilter = isRestricted ? `AND mea.branch_id = ${branchParam}` : "";
+  const totalExpr = isRestricted
+    ? `COALESCE(
+         (
+           SELECT SUM(mea2.allocated_amount_vnd)
+           FROM marketing_expense_allocations mea2
+           WHERE mea2.marketing_expense_id = me.id
+             AND mea2.deleted_at IS NULL
+             AND mea2.branch_id = ${branchParam}
+         ),
+         0
+       )::bigint`
+    : "me.total_amount_vnd";
+  const sortCol =
+    isRestricted && sortBy === "total_amount_vnd"
+      ? totalExpr
+      : (MARKETING_SORT_COLUMN_MAP[sortBy] ?? "me.expense_date");
   const dir = sortDir === "ASC" ? "ASC" : "DESC";
   const countSql = `
     SELECT COUNT(*)::int AS total,
@@ -32,7 +58,7 @@ function buildMarketingListQueries({ base, branchId, sortBy, sortDir, limit, off
            cu.full_name AS created_by_name,
            me.category,
            me.expense_date::text AS expense_date,
-           me.total_amount_vnd,
+           ${totalExpr} AS total_amount_vnd,
            me.funding_source,
            me.payment_channel,
            me.note,
@@ -55,6 +81,7 @@ function buildMarketingListQueries({ base, branchId, sortBy, sortDir, limit, off
                JOIN branches b ON b.id = mea.branch_id
                WHERE mea.marketing_expense_id = me.id
                  AND mea.deleted_at IS NULL
+                 ${allocBranchFilter}
              ),
              '[]'::json
            ) AS allocations
@@ -254,6 +281,7 @@ export function createMarketingExpenseRepository(deps = {}) {
       sortDir = "DESC",
       page = 1,
       limit = 20,
+      restrictToBranch = false,
     }) {
       const pool = requirePool();
       const base = buildListWhere({ branchId, category, fromYmd, toYmd });
@@ -265,6 +293,7 @@ export function createMarketingExpenseRepository(deps = {}) {
           sortDir,
           limit,
           offset: (page - 1) * limit,
+          restrictToBranch,
         });
 
       const [countRes, listRes, byBranchRes] = await Promise.all([

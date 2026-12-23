@@ -17,6 +17,7 @@
 > | **ĐỢT NÂNG CẤP v1.3 (Should)** | Bổ sung `UC-35` và `UC-36` vào đợt v1.3 để hoàn thiện phân hệ Quản lý khách hàng (hồ sơ mở rộng, nhập danh sách sẵn có, ẩn danh Cách A) | **2** |
 > | **ĐỢT NÂNG CẤP v1.4 (Should)** | Bổ sung `UC-37` vào đợt v1.4 để nhập tay đơn hàng lịch sử Notion (~2 tuần gần đây) vào lưu vết tra cứu khách, báo cáo lãi lỗ `UC-32` đúng ngày quá khứ và thẻ tích điểm | **1** |
 > | **ĐỢT NÂNG CẤP v1.5 (Could → v1.5)** | Chuyển `UC-33` vào đợt v1.5 để cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (multi-role × chi nhánh) | **1** |
+> | **ĐỢT NÂNG CẤP v1.6 (Thu hẹp tài chính)** | Thu hẹp phân hệ tài chính & đối soát theo đúng 1 chi nhánh cho `ACCOUNTANT` (`1B–6A`), chỉ `ADMIN` xem tổng thể nhiều chi nhánh & khối `Tổng hợp` | **Không thêm UC mới (xuyên 11 UC hiện có)** |
 > | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.5, xếp theo thứ tự ưu tiên | **9** |
 > | **KHÔNG LÀM (Won't)** | Không làm trong phạm vi hiện tại, có điều kiện xem lại | **1** |
 >
@@ -169,10 +170,27 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 ---
 
+## 1G. Phạm vi v1.6 — Thu hẹp phân hệ tài chính & đối soát theo chi nhánh
+
+> **Chốt phạm vi:** 2026-12-23 — Chủ dự án duyệt **Mức 3 (Thay đổi lớn / Xuyên phân hệ)** với bộ quyết định `1B, 2A, 3A, 4A, 5A, 6A` (Câu 7 tự động khóa cứng 1 chi nhánh theo `1B`). Không thêm Use Case hay màn hình mới; cập nhật nối tiếp 10 tệp `docs/` và tạo Migration `009` tương thích ngược.
+
+| Hạng mục | Quyết định đã chốt | Phạm vi ảnh hưởng |
+|---|---|---|
+| **1B — Phạm vi `ACCOUNTANT`** | Bắt buộc **đúng 1 chi nhánh** (`scope_type = 'BRANCH'`, `is_global_scope_required = false`, `is_single_branch_required = true`) | `UC-33` / `SCR-18` (radio 1 chi nhánh), `roles`/`user_branch_roles` |
+| **2A — `SCR-09` (`UC-32`) & xuất CSV/PDF** | Chặn hoàn toàn khối `Tổng hợp` (`total: null`), chỉ trả đúng 1 chi nhánh được gán; cảnh báo `E4` lọc theo chi nhánh; chỉ `ADMIN` thấy nhiều chi nhánh + `Tổng hợp` | `UC-32`, `SCR-09` |
+| **3A — `UC-30` Marketing đa chi nhánh** | `ACCOUNTANT` chỉ xem/ghi khoản chi phân bổ 100% vào chi nhánh mình; phân bổ đa chi nhánh giao riêng `ADMIN`; không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh | `UC-30`, `SCR-14` |
+| **4A — 6 màn hình đối soát & `/api/branches`** | Thu hẹp đồng bộ 100% theo đúng 1 chi nhánh được gán | `SCR-03`, `SCR-04`, `SCR-05`, `SCR-07`, `SCR-08`, `SCR-11`, `GET /api/branches`, `UC-01`, `UC-04`, `UC-06`, `UC-07`, `UC-09`, `UC-14` |
+| **5A — `UC-02` Danh mục SP** | Giữ `ACCOUNTANT` chỉ xem `GET /api/products` & `GET /api/products/options` (kèm giá vốn tham chiếu) | `UC-02`, `SCR-02` |
+| **6A — Chuyển đổi dữ liệu cũ** | Migration `009` chuyển dòng `ACCOUNTANT / GLOBAL` đang hoạt động sang `BRANCH / SG` (idempotent Staging & Production); cập nhật `seed/001_auth_seed.js` | `009_v1_6_accountant_branch_scope.{up,down}.sql`, `seed/` |
+
+- **Ràng buộc cắt gọn v1.6:** chỉ thu hẹp quyền tài chính/đối soát cho `ACCOUNTANT`; giữ nguyên `ADMIN` toàn quyền và 3 vai trò vận hành khác; không sửa migration `001`–`008`; không thêm bảng/cột/cột lỗi mới; giữ nguyên `ADR 001`, `ADR 002` và `kien-truc.md`.
+
+---
+
 ## 2. Ngoài phạm vi BẢN ĐẦU — BẢN SAU còn lại (Should / Could)
 
 Toàn bộ 9 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
-**Phạm vi v1.1** ở Mục 1B, `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C, `UC-35`, `UC-36` vào **Phạm vi v1.3** ở Mục 1D, `UC-37` vào **Phạm vi v1.4** ở Mục 1E và `UC-33` vào **Phạm vi v1.5** ở Mục 1F) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
+**Phạm vi v1.1** ở Mục 1B, `UC-25`, `UC-26` sang **Phạm vi v1.2** ở Mục 1C, `UC-35`, `UC-36` vào **Phạm vi v1.3** ở Mục 1D, `UC-37` vào **Phạm vi v1.4** ở Mục 1E, `UC-33` vào **Phạm vi v1.5** ở Mục 1F và thu hẹp tài chính vào **Phạm vi v1.6** ở Mục 1G) đã được chuyển sang [danh-sach-no.md](danh-sach-no.md) để theo dõi
 theo đúng thứ tự ưu tiên.
 
 ### 2.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
@@ -272,7 +290,7 @@ flowchart LR
 | 2 — Nghiệp vụ | Hiểu rõ bài toán | Phỏng vấn, use case, phạm vi | Use case và phạm vi 3 nhóm được duyệt |
 | 3 — Thiết kế | Có bản thiết kế để code | Kiến trúc, DB, UI cho 8 use case Bản đầu | Thiết kế được duyệt |
 | 4 — Triển khai Bản đầu | Có phần mềm chạy trọn vòng nghiệp vụ | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` | **Đạt (v1.0.0 — 2026-12-21):** test xanh, chạy ổn định trên Production `https://app.nhungcogai.com` |
-| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đã phát hành Production); **Đợt v1.4:** `UC-37` (đã phát hành Production `v1.4.0`/`v1.4.1`); **Đợt v1.5:** `UC-33` (đã đóng 2026-12-23, `npm test` 457/457, Playwright 42/42); **Bản sau còn lại:** 9 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
+| 5 — Bản sau | Bổ sung chi phí, sổ quỹ, gói tháng, chăm sóc khách, quản lý khách hàng, quản trị | **Đợt v1.1:** `UC-07`, `UC-31`, `UC-29`, `UC-30` + cập nhật `UC-32` (đóng `TD-002`); **Đợt v1.2:** `UC-25`, `UC-26` (đã phát hành PR `#36`); **Đợt v1.3:** `UC-35`, `UC-36` (đã phát hành Production); **Đợt v1.4:** `UC-37` (đã phát hành Production `v1.4.0`/`v1.4.1`); **Đợt v1.5:** `UC-33` (đã đóng 2026-12-23, `npm test` 457/457, Playwright 42/42); **Đợt v1.6:** Thu hẹp phân hệ tài chính & đối soát theo chi nhánh cho `ACCOUNTANT` (`1B–6A`, Migration `009`); **Bản sau còn lại:** 9 UC theo [danh-sach-no.md](danh-sach-no.md) | Từng use case đóng nợ khi có bằng chứng (commit, test) |
 | 6 — Vận hành | Chạy ổn định | Deploy, giám sát, sao lưu | _..._ |
 
 ---

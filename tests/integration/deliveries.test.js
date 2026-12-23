@@ -95,7 +95,7 @@ async function buildDeliveriesHarness(options = {}) {
         failed_login_attempts: 0,
         locked_until_at: null,
         assignments: [
-          { role_code: ROLES.ACCOUNTANT, role_name: "Kế toán", scope_type: SCOPE_TYPES.GLOBAL, branch_id: null },
+          { role_code: ROLES.ACCOUNTANT, role_name: "Kế toán", scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 },
         ],
       },
     ],

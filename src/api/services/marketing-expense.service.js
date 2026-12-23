@@ -268,11 +268,12 @@ export function createMarketingExpenseService({
       limit = 20,
     } = query;
 
-    await assertMarketingAccess(authUser, { branchId });
+    const scope = await assertMarketingAccess(authUser, { branchId });
+    const effectiveBranchId = scope.isGlobal ? (branchId ?? null) : Number(scope.branchIds[0]);
     const { from, to } = normalizeMarketingExpenseDateRange(rawFrom, rawTo, now());
 
     const result = await marketingExpenseRepository.listMarketingExpenses({
-      branchId: branchId ?? null,
+      branchId: effectiveBranchId,
       category: category ?? null,
       fromYmd: from,
       toYmd: to,
@@ -280,6 +281,7 @@ export function createMarketingExpenseService({
       sortDir,
       page,
       limit,
+      restrictToBranch: !scope.isGlobal,
     });
 
     return {
@@ -374,6 +376,13 @@ export function createMarketingExpenseService({
 
     const { today } = getMonthBounds(now());
     const validated = validateCreatePayload(payload, today);
+
+    for (const alloc of validated.allocations) {
+      await assertMarketingAccess(authUser, {
+        branchId: alloc.branch_id,
+        reason: "Không đủ quyền phân bổ chi phí marketing cho chi nhánh ngoài phạm vi (UC-30 E4a)",
+      });
+    }
 
     return marketingExpenseRepository.withTransaction(async (client) => {
       const branchIds = validated.allocations.map((item) => item.branch_id);

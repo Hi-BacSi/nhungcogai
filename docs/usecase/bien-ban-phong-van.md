@@ -714,3 +714,22 @@ Không phát sinh Use Case mới; vẫn thuộc `UC-09` (tìm/tạo hồ sơ kh�
 
 **Ảnh hưởng hồ sơ:** không thêm UC, không thêm bảng, không thêm mã lỗi; chỉ đổi điều kiện
 `BIZ-012` và siết `customers.loyalty_stamp_count` về dải `0..4`.
+
+
+---
+
+## Cập nhật thu hẹp phạm vi Kế toán theo chi nhánh — 2026-12-23
+
+**Bối cảnh:** Yêu cầu bổ sung/thay đổi từ Chủ dự án: thu hẹp phân hệ tài chính (**Báo cáo lãi lỗ `UC-32`**, **Sổ quỹ `UC-31`**, **Chi phí vận hành `UC-29`**, **Chi phí Marketing `UC-30`** và các quyền/màn hình đối soát liên quan) phân quyền theo từng chi nhánh được gán; **chỉ duy nhất Chủ shop (`ADMIN`)** được xem số liệu tổng thể nhiều chi nhánh và khối `Tổng hợp` toàn hệ thống.
+
+**Quyết định đã chốt (Chủ dự án — 2026-12-23, đợt `v1.6`, Mức 3):**
+
+1. **`1B` — Phạm vi `Kế toán (ACCOUNTANT)` trên `SCR-18`:** Bắt buộc **đúng 1 chi nhánh duy nhất** (`scope_type = 'BRANCH'`; `is_global_scope_required = false`, `is_single_branch_required = true`), giống `Vận hành chi nhánh`. Không được gán `GLOBAL` hay nhiều chi nhánh.
+2. **`2A` — Khối `Tổng hợp` trên `SCR-09` (`UC-32`) và tệp xuất CSV/PDF:** Chặn hoàn toàn khối `Tổng hợp` (`total: null`) với `Kế toán` (kể cả khi có nhiều chi nhánh); chỉ trả đúng 1 chi nhánh được gán ở cả JSON lẫn CSV/PDF; cảnh báo `E4` chỉ tính trên chi nhánh đó. Chỉ `Chủ shop (Admin)` thấy đủ chi nhánh và `Tổng hợp`.
+3. **`3A` — Chi phí Marketing phân bổ đa chi nhánh (`UC-30`, `SCR-14`):** `Kế toán` chỉ xem và ghi nhận khoản chi phân bổ 100% vào chi nhánh mình. Khoản chi phân bổ đa chi nhánh hoặc chứa chi nhánh ngoài phạm vi giao riêng `Chủ shop (Admin)` nhập. Khi `Kế toán` xem danh sách, chỉ trả và cộng tổng theo phần phân bổ thuộc chi nhánh mình — **tuyệt đối không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh**.
+4. **`4A` — 6 màn hình đối soát & `/api/branches`:** Thu hẹp đồng bộ 100% theo đúng 1 chi nhánh được gán trên `SCR-03`, `SCR-04`, `SCR-05`, `SCR-07`, `SCR-08`, `SCR-11` và `GET /api/branches`. Cố truy cập ngoài phạm vi → `403 AUTH-002` + `audit_logs.AUTH_DENIED`.
+5. **`5A` — Danh mục Sản phẩm & Combo (`UC-02`, `SCR-02`):** Giữ `Kế toán` chỉ xem `GET /api/products` và `GET /api/products/options` (kèm giá vốn tham chiếu).
+6. **`6A` — Chuyển đổi dữ liệu `user_branch_roles` cũ (`GLOBAL`) trong Migration `009`:** Tự động chuyển mọi dòng `ACCOUNTANT / GLOBAL` đang hoạt động sang `BRANCH / SG`; cập nhật `seed/001_auth_seed.js` sang `BRANCH / SG`.
+7. **Câu 7 — Lọc chi nhánh `SCR-12` & `SCR-13`:** Tự động khóa cứng đúng 1 chi nhánh theo `1B` (không có tùy chọn "Tất cả chi nhánh").
+
+**Ảnh hưởng hồ sơ:** không thêm Use Case mới; cập nhật nối tiếp 10 tệp `docs/`, tạo Migration `009_v1_6_accountant_branch_scope.{up,down}.sql` tương thích ngược, giữ nguyên `ADR 001`, `ADR 002` và `kien-truc.md`.

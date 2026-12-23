@@ -28,7 +28,7 @@ async function buildPaymentsHarness() {
     ["2", { id: 2, username: "sale.sg@local", full_name: "Sale SG", assignments: [{ role_code: ROLES.SALE_CSKH, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }] }],
     ["3", { id: 3, username: "bep.sg@local", full_name: "Bếp SG", assignments: [{ role_code: ROLES.BRANCH_OPS, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }] }],
     ["4", { id: 4, username: "shipper.sg@local", full_name: "Shipper SG", assignments: [{ role_code: ROLES.SHIPPER, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }] }],
-    ["5", { id: 5, username: "ketoan@local", full_name: "Kế toán", assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.GLOBAL, branch_id: null }] }],
+    ["5", { id: 5, username: "ketoan@local", full_name: "Kế toán", assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }] }],
     ["8", { id: 8, username: "bep.bl@local", full_name: "Bếp BL", assignments: [{ role_code: ROLES.BRANCH_OPS, scope_type: SCOPE_TYPES.BRANCH, branch_id: 2 }] }],
     ["9", { id: 9, username: "shipper2.sg@local", full_name: "Shipper Phụ SG", assignments: [{ role_code: ROLES.SHIPPER, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }] }],
     [

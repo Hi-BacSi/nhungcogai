@@ -161,7 +161,7 @@ async function buildInventoryHarness() {
         failed_login_attempts: 0,
         locked_until_at: null,
         assignments: [
-          { role_code: ROLES.ACCOUNTANT, role_name: "Kế toán", scope_type: SCOPE_TYPES.GLOBAL, branch_id: null },
+          { role_code: ROLES.ACCOUNTANT, role_name: "Kế toán", scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 },
         ],
       },
     ],
@@ -405,8 +405,8 @@ describe("Checklist UC-06 · API Tồn kho Tủ lạnh FEFO (Integration)", () =
     });
   });
 
-  it("lọc chip ?status=SAP_HET_HAN chỉ đổi danh sách, summary giữ nguyên; lọc chi nhánh BL về 0 (TC-31)", async () => {
-    const { app, loginAs } = await buildInventoryHarness();
+  it("lọc chip ?status=SAP_HET_HAN chỉ đổi danh sách, summary giữ nguyên; ACCOUNTANT (SG) lọc chi nhánh BL bị chặn 403 AUTH-002 (v1.6)", async () => {
+    const { app, state, loginAs } = await buildInventoryHarness();
     const admin = await loginAs("admin@local");
     const accountant = await loginAs("ketoan@local");
 
@@ -425,14 +425,10 @@ describe("Checklist UC-06 · API Tồn kho Tủ lạnh FEFO (Integration)", () =
     const bl = await request(app)
       .get("/api/inventory/batches?branch_id=2")
       .set("Cookie", accountant);
-    expect(bl.status).toBe(200);
-    expect(bl.body.data).toEqual([]);
-    expect(bl.body.meta).toEqual({ page: 1, limit: 20, total: 0, total_pages: 0 });
-    expect(bl.body.summary).toEqual({
-      available_quantity: 0,
-      expiring_soon_quantity: 0,
-      expired_quantity: 0,
-    });
+    expect(bl.status).toBe(403);
+    expect(bl.body.code).toBe("AUTH-002");
+    const denied = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED);
+    expect(denied.length).toBeGreaterThanOrEqual(1);
 
     // Lọc theo chi nhánh SG + q mã lô + khoảng ngày (≤366 ngày) + sắp xếp batch_code DESC
     const today = formatLocalDateYmd(new Date());

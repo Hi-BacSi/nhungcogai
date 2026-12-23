@@ -30,8 +30,12 @@ function BreakdownCell({
   );
 }
 
-/** Bảng bóc tách chi tiết 7 cấu phần lãi lỗ (`Chỉ đọc`) cho 5 founder đối chiếu. */
+/** Bảng bóc tách chi tiết 7 cấu phần lãi lỗ (`Chỉ đọc`) cho từng chi nhánh trong phạm vi. */
 export function PnlBreakdownTable({ report }: PnlBreakdownTableProps) {
+  const branchBlocks = Object.values(report.branches ?? {});
+  const showTotal = report.total != null;
+  const scopeBadge = showTotal ? "Chỉ đọc — 5 founder" : "Chỉ đọc — theo chi nhánh";
+
   return (
     <section
       className="ncg-card overflow-x-auto"
@@ -52,7 +56,7 @@ export function PnlBreakdownTable({ report }: PnlBreakdownTableProps) {
             color: "var(--color-text-muted)",
           }}
         >
-          Chỉ đọc — 5 founder
+          {scopeBadge}
         </span>
       </div>
 
@@ -60,9 +64,12 @@ export function PnlBreakdownTable({ report }: PnlBreakdownTableProps) {
         <thead>
           <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
             <th className="px-3 py-2 text-left font-semibold">Chỉ tiêu</th>
-            <th className="px-3 py-2 text-right font-semibold">Sài Gòn</th>
-            <th className="px-3 py-2 text-right font-semibold">Bảo Lộc</th>
-            <th className="px-3 py-2 text-right font-semibold">Tổng hợp</th>
+            {branchBlocks.map((block) => (
+              <th key={block.branch_code || block.branch_name} className="px-3 py-2 text-right font-semibold">
+                {block.branch_name || block.branch_code}
+              </th>
+            ))}
+            {showTotal && <th className="px-3 py-2 text-right font-semibold">Tổng hợp</th>}
           </tr>
         </thead>
         <tbody>
@@ -81,9 +88,17 @@ export function PnlBreakdownTable({ report }: PnlBreakdownTableProps) {
               >
                 {row.label}
               </th>
-              <BreakdownCell block={report.branches.SG} field={row.key} highlight={row.highlight} />
-              <BreakdownCell block={report.branches.BL} field={row.key} highlight={row.highlight} />
-              <BreakdownCell block={report.total} field={row.key} highlight={row.highlight} />
+              {branchBlocks.map((block) => (
+                <BreakdownCell
+                  key={block.branch_code || block.branch_name}
+                  block={block}
+                  field={row.key}
+                  highlight={row.highlight}
+                />
+              ))}
+              {showTotal && report.total && (
+                <BreakdownCell block={report.total} field={row.key} highlight={row.highlight} />
+              )}
             </tr>
           ))}
         </tbody>

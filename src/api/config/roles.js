@@ -24,7 +24,7 @@ export const SCOPE_TYPES = Object.freeze({
 /** Ràng buộc phạm vi bắt buộc cho từng chức vụ theo docs/phan-quyen.md. */
 export const ROLE_SCOPE_RULES = Object.freeze({
   [ROLES.ADMIN]: { requireGlobal: true, requireSingleBranch: false },
-  [ROLES.ACCOUNTANT]: { requireGlobal: true, requireSingleBranch: false },
+  [ROLES.ACCOUNTANT]: { requireGlobal: false, requireSingleBranch: true },
   [ROLES.BRANCH_OPS]: { requireGlobal: false, requireSingleBranch: true },
   [ROLES.SALE_CSKH]: { requireGlobal: false, requireSingleBranch: false },
   [ROLES.SHIPPER]: { requireGlobal: false, requireSingleBranch: false },

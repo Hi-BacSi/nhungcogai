@@ -58,19 +58,19 @@ const ROLES_TEXT = {
   productsOptions:
     "`ADMIN`, `SALE_CSKH`, `BRANCH_OPS`, `ACCOUNTANT` — **`SHIPPER` không được gọi** (`403 AUTH-002`). `unit_ref_cost_vnd` chỉ trả cho `ADMIN`/`BRANCH_OPS`/`ACCOUNTANT`, ẩn hoàn toàn với `SALE_CSKH`.",
   batchesRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` — (`403 AUTH-002`).",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` — (`403 AUTH-002`).",
   batchesCreate:
     "`ADMIN` (chi nhánh đang hoạt động) · `BRANCH_OPS` CN (khóa cứng chi nhánh theo phiên) · còn lại `403 AUTH-002`.",
   inventoryRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN (đã che giá vốn) · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `SALE_CSKH` CN (đã che giá vốn) · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
   productsRead:
     "`ADMIN`, `SALE_CSKH` (đã che giá vốn), `ACCOUNTANT` · `BRANCH_OPS` `SHIPPER` — (`403 AUTH-002`).",
   productsManage: "`ADMIN` Được · còn lại `403 AUTH-002`.",
   customers: "`ADMIN`, `SALE_CSKH` · còn lại `403 AUTH-002`.",
   orderRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` — (`403 AUTH-002`).",
   orderDetail:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` Của mình.",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `SALE_CSKH` CN · `BRANCH_OPS` CN · `SHIPPER` Của mình.",
   orderWrite: "`ADMIN` Được · `SALE_CSKH` CN · còn lại `403 AUTH-002`.",
   counterSale:
     "`ADMIN` Được · tài khoản **kiêm đồng thời** `SALE_CSKH` + `BRANCH_OPS` cùng 1 chi nhánh · vai trò đơn lẻ `403 AUTH-002`.",
@@ -80,25 +80,25 @@ const ROLES_TEXT = {
   cancelPaid:
     "**Chỉ** `ADMIN` + bắt buộc `reason` · còn lại `403 AUTH-002` (nhánh `PAID`).",
   pnlRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · còn lại `403 AUTH-002`.",
+    "`ADMIN` Được (3 khối + Tổng hợp) · `ACCOUNTANT` CN (1 chi nhánh, chỉ đọc, `total: null` — chặn Tổng hợp) · còn lại `403 AUTH-002`.",
   lossRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được (chỉ đọc) · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh, chỉ đọc) · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
   lossWrite:
     "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
   cashbookRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `BRANCH_OPS` CN · `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
   codRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · `SHIPPER` Của mình · `SALE_CSKH` `403 AUTH-002`.",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `BRANCH_OPS` CN · `SHIPPER` Của mình · `SALE_CSKH` `403 AUTH-002`.",
   codWrite:
     "`ADMIN` Được · `SHIPPER` Của mình (chi nhánh làm việc) · còn lại `403 AUTH-002`.",
   operatingExpenseRead:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · `BRANCH_OPS` CN · còn lại `403 AUTH-002`.",
   operatingExpenseCreate:
     "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
   operatingExpenseReview:
-    "`ADMIN` Được · `ACCOUNTANT` Được · còn lại `403 AUTH-002`.",
+    "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · còn lại `403 AUTH-002`.",
   marketingExpense:
-    "`ADMIN` Được · `ACCOUNTANT` Được · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403 AUTH-002`.",
+    "`ADMIN` Được (mọi chi nhánh + đa chi nhánh) · `ACCOUNTANT` CN (1 chi nhánh duy nhất; chỉ thấy phần phân bổ CN mình, không lộ `total_amount_vnd` gốc) · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403 AUTH-002`.",
   careReminder:
     "`ADMIN` Được · `SALE_CSKH` Của mình (phạm vi CN) · còn lại `403 AUTH-002`.",
 };
@@ -2289,7 +2289,11 @@ export const openApiDocument = {
               BL: { $ref: "#/components/schemas/PnlBranchBreakdown" },
             },
           },
-          total: { $ref: "#/components/schemas/PnlBranchBreakdown" },
+          total: {
+            allOf: [{ $ref: "#/components/schemas/PnlBranchBreakdown" }],
+            nullable: true,
+            description: "Khối Tổng hợp toàn hệ thống — chỉ `ADMIN`; `ACCOUNTANT` nhận `null` (v1.6 2A).",
+          },
           warnings: {
             type: "array",
             items: { $ref: "#/components/schemas/PnlWarning" },
@@ -2607,7 +2611,7 @@ export const openApiDocument = {
         security: [{ cookieAuth: [] }],
         description: describeWithRoles(
           ROLES_TEXT.authAny,
-          "`ADMIN`/`ACCOUNTANT` thấy mọi chi nhánh; `SALE_CSKH`/`BRANCH_OPS`/`SHIPPER` chỉ thấy chi nhánh trong phạm vi của mình.",
+          "`ADMIN` thấy mọi chi nhánh; `ACCOUNTANT` (v1.6 1B/4A) chỉ thấy đúng 1 chi nhánh được gán; `SALE_CSKH`/`BRANCH_OPS`/`SHIPPER` chỉ thấy chi nhánh trong phạm vi của mình.",
           "",
           "**Tham số nhận:** `branch_id`, `status` (nhiều giá trị, phân tách dấu phẩy), `sort` (`code`, `name`, `created_at`), `fields`, `page`, `limit`. Route **không** nhận `q`.",
         ),
@@ -4952,7 +4956,7 @@ export const openApiDocument = {
         security: [{ cookieAuth: [] }],
         description: describeWithRoles(
           ROLES_TEXT.marketingExpense,
-          "Danh sách khoản chi marketing có lọc theo chi nhánh, hạng mục, khoảng ngày; trả kèm `summary.total_amount_vnd` và `summary.by_branch`.",
+          "Danh sách khoản chi marketing có lọc theo chi nhánh, hạng mục, khoảng ngày; trả kèm `summary.total_amount_vnd` và `summary.by_branch`. Với `ACCOUNTANT` (v1.6 3A + Bẫy 2): chỉ trả phần phân bổ thuộc chi nhánh được gán và `total_amount_vnd` từng dòng là phần của chi nhánh đó — không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh.",
           "",
           "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `422 VAL-005`.",
         ),

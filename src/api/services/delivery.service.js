@@ -203,15 +203,18 @@ export function planFefoAllocations(items, batches) {
   };
 }
 
-/** Lấy phạm vi chi nhánh theo từng chức vụ (BRANCH_OPS và SHIPPER tách riêng). */
+/** Lấy phạm vi chi nhánh theo từng chức vụ (BRANCH_OPS, ACCOUNTANT và SHIPPER tách riêng). */
 function resolveDeliveryScope(authUser) {
   const generalScope = resolveAllowedBranchIds(authUser, [ROLES.ADMIN, ROLES.ACCOUNTANT]);
   const branchOpsScope = resolveAllowedBranchIds(authUser, [ROLES.BRANCH_OPS]);
   const shipperScope = resolveAllowedBranchIds(authUser, [ROLES.SHIPPER]);
   const hasShipper = hasAnyRole(authUser, [ROLES.SHIPPER]);
   const isGlobal = generalScope.isGlobal;
+  const accountantBranchIds =
+    generalScope.hasAccess && !generalScope.isGlobal ? generalScope.branchIds : [];
   const scope = {
     isGlobal,
+    accountantBranchIds,
     branchOpsBranchIds: branchOpsScope.hasAccess ? branchOpsScope.branchIds : [],
     shipperBranchIds: hasShipper
       ? shipperScope.isGlobal
@@ -221,7 +224,7 @@ function resolveDeliveryScope(authUser) {
     shipperUserId: hasShipper ? authUser.id : null,
     hasShipper,
   };
-  if (!isGlobal && !branchOpsScope.hasAccess && !hasShipper) {
+  if (!isGlobal && accountantBranchIds.length === 0 && !branchOpsScope.hasAccess && !hasShipper) {
     throw new AppError("AUTH-002");
   }
   return scope;
@@ -250,6 +253,7 @@ async function assertBranchFilterAllowed({ authUser, scope, branchId, logAuthDen
   if (branchId == null) return;
   const allowed =
     scope.isGlobal ||
+    scope.accountantBranchIds.includes(String(branchId)) ||
     scope.branchOpsBranchIds.includes(String(branchId)) ||
     (scope.hasShipper &&
       (scope.shipperBranchIds == null || scope.shipperBranchIds.includes(String(branchId))));
@@ -505,6 +509,7 @@ export function createDeliveryService({ deliveryRepository, auditLogRepository =
       const { rows, total } = await deliveryRepository.listDeliveries({
         isGlobal: scope.isGlobal,
         branchId: query.branchId ?? null,
+        accountantBranchIds: scope.accountantBranchIds,
         branchOpsBranchIds: scope.branchOpsBranchIds,
         shipperUserId: scope.shipperUserId,
         shipperBranchIds: scope.shipperBranchIds,

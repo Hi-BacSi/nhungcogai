@@ -58,8 +58,8 @@ const SEED_ROLES = [
   {
     code: "ACCOUNTANT",
     name: "Kế toán",
-    isSingleBranchRequired: false,
-    isGlobalScopeRequired: true,
+    isSingleBranchRequired: true,
+    isGlobalScopeRequired: false,
   },
 ];
 
@@ -97,7 +97,7 @@ const SEED_USERS = [
     fullName: "Võ Ngọc Lan",
     phone: "0901000005",
     isActive: true,
-    assignments: [{ roleCode: "ACCOUNTANT", scopeType: "GLOBAL", branchCode: null }],
+    assignments: [{ roleCode: "ACCOUNTANT", scopeType: "BRANCH", branchCode: "SG" }],
   },
   {
     username: "founder.sg@nhungcogai.local",

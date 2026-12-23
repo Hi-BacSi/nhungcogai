@@ -63,3 +63,16 @@ export function getMonthBoundsVn(now = new Date()): { monthStart: string; today:
   const today = todayYmdVn(now);
   return { monthStart: `${today.slice(0, 7)}-01`, today };
 }
+
+/** Kiểm tra khoảng ngày lọc hợp lệ: `from <= to` và không vượt quá 366 ngày. */
+export function isValidDateRangeYmd(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  maxDays = 366,
+): boolean {
+  if (!from || !to) return true;
+  const fromMs = Date.parse(`${from}T00:00:00Z`);
+  const toMs = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs > toMs) return false;
+  return Math.round((toMs - fromMs) / 86400000) <= maxDays;
+}

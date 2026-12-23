@@ -13,8 +13,8 @@ import { AppError } from "../loi.js";
 /**
  * Kiểm tra cấu trúc phân quyền của một tài khoản có hợp lệ theo `UC-01` E5 hay không:
  *  - Phải có ít nhất 1 dòng `user_branch_roles` đang hoạt động.
- *  - `ADMIN` / `ACCOUNTANT` bắt buộc `scope_type = 'GLOBAL'`.
- *  - `BRANCH_OPS` bắt buộc `scope_type = 'BRANCH'` và đúng 1 chi nhánh.
+ *  - `ADMIN` bắt buộc `scope_type = 'GLOBAL'`.
+ *  - `BRANCH_OPS` và `ACCOUNTANT` (v1.6) bắt buộc `scope_type = 'BRANCH'` và đúng 1 chi nhánh.
  *  - Mọi bản ghi `BRANCH` phải có `branch_id`.
  * @param {Array<{ role_code: string, scope_type: string, branch_id: number | string | null }>} assignments
  */
@@ -23,7 +23,7 @@ export function validateUserRoleAssignments(assignments) {
     return false;
   }
 
-  let branchOpsCount = 0;
+  const singleBranchCounts = new Map();
 
   for (const item of assignments) {
     if (!ALL_ROLES.includes(item.role_code)) {
@@ -47,13 +47,14 @@ export function validateUserRoleAssignments(assignments) {
       if (item.scope_type !== SCOPE_TYPES.BRANCH || item.branch_id == null) {
         return false;
       }
-      branchOpsCount += 1;
+      singleBranchCounts.set(item.role_code, (singleBranchCounts.get(item.role_code) ?? 0) + 1);
     }
   }
 
-  // Theo UC-04 E6 & phan-quyen.md Mục 3.3: Vận hành chi nhánh chỉ gắn đúng 1 chi nhánh.
-  if (branchOpsCount > 1) {
-    return false;
+  // Theo UC-04 E6, phan-quyen.md 3.3 & v1.6 1B: mỗi chức vụ requireSingleBranch (BRANCH_OPS, ACCOUNTANT)
+  // chỉ được gắn đúng 1 chi nhánh, nhưng tài khoản kiêm nhiệm cả hai vai trò vẫn hợp lệ.
+  for (const count of singleBranchCounts.values()) {
+    if (count > 1) return false;
   }
 
   return true;

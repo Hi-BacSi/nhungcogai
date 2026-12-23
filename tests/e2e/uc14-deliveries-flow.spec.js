@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { startE2eEnvironment } from "./e2e-harness.js";
 
+const ADMIN_USERNAME = "admin@nhungcogai.local";
 const BRANCH_OPS_USERNAME = "bep.sg@nhungcogai.local";
 const SHIPPER_USERNAME = "shipper.sg@nhungcogai.local";
-const ACCOUNTANT_USERNAME = "ketoan@nhungcogai.local";
 const VALID_PASSWORD = process.env.SEED_DEFAULT_PASSWORD || "MatKhauDev@123";
 
 let envHandle = null;
@@ -185,9 +185,9 @@ test.describe("Checklist UC-14 · Luồng Soạn, Xuất FEFO, Giao hàng & Hoà
     expect(mainText).not.toContain("0909444555");
     expect(mainText).not.toContain("0909***555");
 
-    // 2) ACCOUNTANT vào /giao-hang, lọc chi nhánh Bảo Lộc → không có đơn nào.
+    // 2) ADMIN vào /giao-hang, lọc chi nhánh Bảo Lộc → không có đơn nào.
     await logout(page);
-    await login(page, ACCOUNTANT_USERNAME);
+    await login(page, ADMIN_USERNAME);
     await page.goto(`${baseUrl}/giao-hang`);
     await expect(page.getByRole("heading", { name: "Đơn giao & Thu tiền" })).toBeVisible({
       timeout: 30000,

@@ -23,7 +23,7 @@ async function buildUsersAppHarness() {
     { id: 2, code: "SALE_CSKH", name: "Sale & CSKH", is_single_branch_required: false, is_global_scope_required: false },
     { id: 3, code: "BRANCH_OPS", name: "Vận hành chi nhánh (Bếp & Kho)", is_single_branch_required: true, is_global_scope_required: false },
     { id: 4, code: "SHIPPER", name: "Giao hàng (Shipper nội bộ)", is_single_branch_required: false, is_global_scope_required: false },
-    { id: 5, code: "ACCOUNTANT", name: "Kế toán", is_single_branch_required: false, is_global_scope_required: true },
+    { id: 5, code: "ACCOUNTANT", name: "Kế toán", is_single_branch_required: true, is_global_scope_required: false },
   ];
 
   const users = new Map();
@@ -38,8 +38,8 @@ async function buildUsersAppHarness() {
     return [{
       role_code: role.code,
       role_name: role.name,
-      scope_type: roleCode === "ADMIN" || roleCode === "ACCOUNTANT" ? "GLOBAL" : "BRANCH",
-      branch_id: roleCode === "ADMIN" || roleCode === "ACCOUNTANT" ? null : branchId,
+      scope_type: roleCode === "ADMIN" ? "GLOBAL" : "BRANCH",
+      branch_id: roleCode === "ADMIN" ? null : branchId,
       branch_code: branch?.code ?? null,
       branch_name: branch?.name ?? null,
     }];
@@ -65,7 +65,7 @@ async function buildUsersAppHarness() {
   seedUser({ id: 2, username: "sale.sg@nhungcogai.local", full_name: "Sale SG", phone: "0901000002", assignments: makeAssignments("SALE_CSKH", 1) });
   seedUser({ id: 3, username: "bep.sg@nhungcogai.local", full_name: "Bếp SG", phone: "0901000003", assignments: makeAssignments("BRANCH_OPS", 1) });
   seedUser({ id: 4, username: "shipper.sg@nhungcogai.local", full_name: "Shipper SG", phone: "0901000004", assignments: makeAssignments("SHIPPER", 1) });
-  seedUser({ id: 5, username: "ketoan@nhungcogai.local", full_name: "Kế toán", phone: "0901000005", assignments: makeAssignments("ACCOUNTANT") });
+  seedUser({ id: 5, username: "ketoan@nhungcogai.local", full_name: "Kế toán", phone: "0901000005", assignments: makeAssignments("ACCOUNTANT", 1) });
 
   // Xếp hàng transaction tuần tự mô phỏng khóa FOR UPDATE / xung đột đồng thời trên PostgreSQL thật.
   let txQueue = Promise.resolve();

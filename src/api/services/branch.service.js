@@ -2,8 +2,8 @@
  * services/branch.service.js — Nghiệp vụ lấy danh sách chi nhánh theo phạm vi quyền (UC-01).
  *
  * Đối chiếu docs/phan-quyen.md Mục 2.1 & 3:
- *  - ADMIN, ACCOUNTANT: được xem mọi chi nhánh.
- *  - SALE_CSKH, BRANCH_OPS, SHIPPER: chỉ xem các chi nhánh trong phạm vi của mình;
+ *  - ADMIN: được xem mọi chi nhánh.
+ *  - ACCOUNTANT (v1.6 1B/4A), SALE_CSKH, BRANCH_OPS, SHIPPER: chỉ xem các chi nhánh trong phạm vi của mình;
  *    truyền `branch_id` ngoài phạm vi → ném `AppError("AUTH-002")` (403).
  */
 

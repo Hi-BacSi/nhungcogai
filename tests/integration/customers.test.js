@@ -80,7 +80,7 @@ async function buildCustomersHarness() {
         id: 5,
         username: "ketoan@local",
         full_name: "Kế toán",
-        assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.GLOBAL, branch_id: null }],
+        assignments: [{ role_code: ROLES.ACCOUNTANT, scope_type: SCOPE_TYPES.BRANCH, branch_id: 1 }],
       },
     ],
     [

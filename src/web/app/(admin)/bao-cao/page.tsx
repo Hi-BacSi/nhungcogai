@@ -47,7 +47,7 @@ export default function PnlReportPage() {
           Báo cáo Lãi lỗ theo chi nhánh
         </h1>
         <p style={{ color: "var(--color-text-muted)", fontSize: "var(--text-body)" }}>
-          Số liệu chỉ đọc để 5 founder đối chiếu và chia lợi nhuận.
+          Số liệu chỉ đọc để đối chiếu lãi lỗ theo phạm vi chi nhánh được gán.
         </p>
       </div>
 

@@ -43,7 +43,7 @@ mình; chỉ 2 bạn marketing được xem lợi nhuận tổng). Thay vào đ�
 | 2 | **Sale & CSKH** | Theo chi nhánh được gán (hoặc toàn hệ thống nếu trực Zalo/Page chung) | Lên đơn combo 5/10/20 (freeship đơn đầu); quản lý gói tháng 4 tuần (dời tuần, thêm hộp, bảo lưu); nhắc mua lại theo 3 mốc (4–5 ngày / 7 ngày / 2–3 ngày); ghi nhận phản hồi `chua quá` / `ngọt quá`; nhắc gia hạn trước tuần thứ 4. Chỉ **xem** tồn kho khả dụng để biết có đủ hàng hẹn giao. |
 | 3 | **Vận hành chi nhánh (Bếp & Kho)** | **Bắt buộc 1 chi nhánh** (SG chỉ thấy SG, BL chỉ thấy BL) | Nhập mẻ nấu mới (số hộp, hạn 9 ngày); ghi nhận xuất hao hụt (quá hạn 9 ngày, tặng thử, nội bộ ăn); nhận soạn đơn (chống soạn trùng); báo sẵn sàng giao / khách tự ghé lấy; lập phiếu chi mua nguyên liệu (Bách Hóa Xanh) từ quỹ chi nhánh. |
 | 4 | **Giao hàng (Shipper nội bộ)** | Chỉ các đơn được phân công tại chi nhánh | Xem thông tin giao nhận (tên, SĐT, địa chỉ, giờ giao, ghi chú, số tiền cần thu gồm cả tiền lẻ thêm hộp gói tháng); cập nhật trạng thái giao; xác nhận đã thu tiền mặt/chuyển khoản để nộp quỹ. |
-| 5 | **Kế toán** | Toàn hệ thống (tách riêng từng chi nhánh) | Đối soát doanh thu (tiền mặt/CK, tiền thu trước gói tháng); duyệt & phân bổ chi phí (nguyên liệu, xăng ship, điện tủ lạnh, phí vận chuyển ngoài, chi phí marketing phân bổ theo chi nhánh); đối chiếu hao hụt & hộp tặng theo giá vốn; xem và xuất báo cáo lãi lỗ. |
+| 5 | **Kế toán** | **Bắt buộc 1 chi nhánh** *(chốt 2026-12-23 — `1B`)* | Đối soát doanh thu (tiền mặt/CK, tiền thu trước gói tháng); duyệt & phân bổ chi phí (nguyên liệu, xăng ship, điện tủ lạnh, chi phí marketing phân bổ theo chi nhánh — phân bổ đa chi nhánh giao riêng `Admin`); đối chiếu hao hụt & hộp tặng theo giá vốn; xem và xuất báo cáo lãi lỗ **đúng 1 chi nhánh được gán** (chặn khối `Tổng hợp` ở `UC-32`, chỉ `Admin` xem tổng thể nhiều chi nhánh); giữ chỉ xem danh mục SP `UC-02`. |
 
 > **Nếu sau này thuê nhân sự Marketing ngoài nhóm founder:** bổ sung vai trò phụ — chỉ
 > được nhập chi phí marketing theo chi nhánh và xem chỉ số đơn hàng/khách mới, **không**
@@ -60,10 +60,10 @@ phạm vi việc) · **Chỉ xem** · **—** (Không truy cập)*
 | **Giảm giá ngoại lệ** *(bạn của founder)* | Được phép | — *(hoặc giới hạn trần)* | — | — | Chỉ xem |
 | **Gói tháng 4 tuần** *(dời tuần, thêm hộp, bảo lưu)* | Toàn quyền | Thao tác | Chỉ xem lịch giao | Chỉ xem phần thu lẻ | Chỉ xem / Đối soát |
 | **Khách hàng & Lịch nhắc mua lại** | Toàn quyền | Toàn quyền | — | Chỉ xem thông tin giao | — |
-| **Tồn kho tủ lạnh, Mẻ nấu & Hao hụt** | Toàn quyền | Chỉ xem số lượng | Thao tác *(1 chi nhánh)* | — | Chỉ xem / Đối soát |
-| **Giao nhận & Mã vận đơn** | Toàn quyền | Thao tác *(tạo vận đơn)* | Thao tác *(bàn giao)* | Thao tác *(cập nhật giao/thu)* | Chỉ xem *(phí ship)* |
-| **Quỹ chi nhánh & Phiếu chi** *(nguyên liệu, xăng, điện, MKT)* | Toàn quyền | — | Tạo phiếu chi *(1 chi nhánh)* | Nộp tiền thu hộ | Toàn quyền / Duyệt |
-| **Báo cáo doanh thu & Lãi lỗ** *(SG / BL / Tổng)* | Toàn quyền | — | — | — | Chỉ xem & Xuất |
+| **Tồn kho tủ lạnh, Mẻ nấu & Hao hụt** | Toàn quyền | Chỉ xem số lượng | Thao tác *(1 chi nhánh)* | — | Chỉ xem / Đối soát *(1 chi nhánh)* |
+| **Giao nhận & Mã vận đơn** | Toàn quyền | Thao tác *(tạo vận đơn)* | Thao tác *(bàn giao)* | Thao tác *(cập nhật giao/thu)* | Chỉ xem *(phí ship, 1 chi nhánh)* |
+| **Quỹ chi nhánh & Phiếu chi** *(nguyên liệu, xăng, điện, MKT)* | Toàn quyền | — | Tạo phiếu chi *(1 chi nhánh)* | Nộp tiền thu hộ | Duyệt / Đối soát *(1 chi nhánh)* |
+| **Báo cáo doanh thu & Lãi lỗ** *(SG / BL / Tổng)* | Toàn quyền | — | — | — | Chỉ xem & Xuất *(1 chi nhánh, không có Tổng hợp)* |
 | **Sản phẩm, Bảng giá, Giá vốn & Combo** | Toàn quyền | Chỉ xem giá bán | — | — | Chỉ xem *(gồm giá vốn)* |
 | **Quản lý chi nhánh & Tài khoản/Phân quyền** | Toàn quyền | — | — | — | — |
 

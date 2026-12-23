@@ -161,13 +161,13 @@ test.describe("Checklist Cổng 4 — Một vòng bán hàng liên hoàn 8 UC Mu
     expect(baselinePnl.period.from).toBe(firstDayOfMonthVnYmd());
     expect(baselinePnl.period.to).toBe(todayVnYmd());
 
-    // Đủ 3 khối số liệu + cảnh báo E4 luôn hiện (chi phí Bản sau chưa có).
+    // Kế toán gán SG chỉ thấy khối Sài Gòn, không có khối BL hay Tổng hợp.
     expect(baselinePnl.branches).toHaveProperty("SG");
-    expect(baselinePnl.branches).toHaveProperty("BL");
-    expect(baselinePnl.total).toBeTruthy();
+    expect(baselinePnl.branches).not.toHaveProperty("BL");
+    expect(baselinePnl.total).toBeNull();
     expect(baselinePnl.warnings.map((w) => w.code)).toContain("E4");
 
-    for (const block of [baselinePnl.branches.SG, baselinePnl.branches.BL, baselinePnl.total]) {
+    for (const block of [baselinePnl.branches.SG]) {
       expect(Number.isInteger(block.actual_revenue_vnd)).toBe(true);
       expect(Number.isInteger(block.cogs_vnd)).toBe(true);
       // Lãi ròng = Doanh thu thực thu − (Giá vốn + hao hụt + vận hành + marketing).
@@ -485,14 +485,9 @@ test.describe("Checklist Cổng 4 — Một vòng bán hàng liên hoàn 8 UC Mu
       afterPnl.branches.SG.net_profit_vnd - baselinePnl.branches.SG.net_profit_vnd;
     expect(netDelta).toBe(revenueDelta - cogsDelta);
 
-    // Khối Tổng hợp cũng khớp tuyệt đối (Bảo Lộc chưa khai trương = 0).
-    expect(
-      afterPnl.total.actual_revenue_vnd - baselinePnl.total.actual_revenue_vnd,
-    ).toBe(revenueDelta);
-    expect(afterPnl.total.cogs_vnd - baselinePnl.total.cogs_vnd).toBe(cogsDelta);
-    expect(afterPnl.total.net_profit_vnd - baselinePnl.total.net_profit_vnd).toBe(netDelta);
-    expect(afterPnl.branches.BL.actual_revenue_vnd).toBe(0);
-    expect(afterPnl.branches.BL.cogs_vnd).toBe(0);
+    // ACCOUNTANT (SG) nhận total === null và không thấy dữ liệu BL.
+    expect(afterPnl.total).toBeNull();
+    expect(afterPnl.branches.BL).toBeUndefined();
 
     // --- 2. Đối chiếu trên giao diện SCR-09 ---
     const sgCard = page.getByTestId("pnl-card-SG");
@@ -505,12 +500,8 @@ test.describe("Checklist Cổng 4 — Một vòng bán hàng liên hoàn 8 UC Mu
     await expect(sgCogsRow).toContainText(vnd(afterPnl.branches.SG.cogs_vnd));
     await expect(sgCard).toContainText(vnd(afterPnl.branches.SG.net_profit_vnd));
 
-    const totalCard = page.getByTestId("pnl-card-TOTAL");
-    await expect(totalCard).toBeVisible();
-    await expect(
-      totalCard.locator("dl > div").filter({ hasText: "Doanh thu thực thu" }),
-    ).toContainText(vnd(afterPnl.total.actual_revenue_vnd));
-    await expect(totalCard).toContainText(vnd(afterPnl.total.net_profit_vnd));
+    await expect(page.getByTestId("pnl-card-TOTAL")).toHaveCount(0);
+    await expect(page.getByTestId("pnl-card-BL")).toHaveCount(0);
 
     // Bảng bóc tách vẫn có dòng Lợi nhuận ròng.
     await expect(page.getByRole("row", { name: /Lợi nhuận ròng/ })).toBeVisible();

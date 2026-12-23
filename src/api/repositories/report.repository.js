@@ -151,6 +151,7 @@ const BRANCH_PNL_QUERY = `
   LEFT JOIN opex ON opex.branch_id = b.id
   LEFT JOIN mkt ON mkt.branch_id = b.id
   WHERE b.deleted_at IS NULL
+    AND ($5::bigint[] IS NULL OR b.id = ANY($5::bigint[]))
   ORDER BY ${BRANCH_ORDER_SQL}, b.id ASC
 `;
 
@@ -167,9 +168,18 @@ export function createReportRepository(deps = {}) {
      * và marketing phân bổ trong kỳ `[fromYmd, toYmd]` theo giờ Việt Nam UTC+7.
      * @param {{ fromTs: string, toTs: string, fromYmd: string, toYmd: string }} params
      */
-    async findBranchPnlRows({ fromTs, toTs, fromYmd, toYmd }) {
+    async findBranchPnlRows({ fromTs, toTs, fromYmd, toYmd, allowedBranchIds = null }) {
       const pool = requirePool();
-      const { rows } = await pool.query(BRANCH_PNL_QUERY, [fromTs, toTs, fromYmd, toYmd]);
+      const branchFilter = Array.isArray(allowedBranchIds)
+        ? allowedBranchIds.map(Number)
+        : null;
+      const { rows } = await pool.query(BRANCH_PNL_QUERY, [
+        fromTs,
+        toTs,
+        fromYmd,
+        toYmd,
+        branchFilter,
+      ]);
       return rows.map((row) => ({
         branch_id: Number(row.branch_id),
         branch_code: row.branch_code,
@@ -192,16 +202,20 @@ export function createReportRepository(deps = {}) {
      * Đếm mẻ nấu trong kỳ có chi phí nguyên liệu thiếu hoặc <= 0 (phục vụ cảnh báo E4).
      * @param {{ fromYmd: string, toYmd: string }} params
      */
-    async countUncostedBatches({ fromYmd, toYmd }) {
+    async countUncostedBatches({ fromYmd, toYmd, allowedBranchIds = null }) {
       const pool = requirePool();
+      const branchFilter = Array.isArray(allowedBranchIds)
+        ? allowedBranchIds.map(Number)
+        : null;
       const { rows } = await pool.query(
         `SELECT COUNT(*)::int AS count
            FROM production_batches
           WHERE deleted_at IS NULL
             AND cooked_date >= $1::date
             AND cooked_date <= $2::date
-            AND (ingredient_cost_vnd IS NULL OR ingredient_cost_vnd <= 0)`,
-        [fromYmd, toYmd],
+            AND (ingredient_cost_vnd IS NULL OR ingredient_cost_vnd <= 0)
+            AND ($3::bigint[] IS NULL OR branch_id = ANY($3::bigint[]))`,
+        [fromYmd, toYmd, branchFilter],
       );
       return Number(rows[0]?.count ?? 0);
     },
@@ -211,13 +225,17 @@ export function createReportRepository(deps = {}) {
      * cho xăng ship HOẶC điện tủ lạnh trong kỳ `[fromYmd, toYmd]` (phục vụ cảnh báo E4).
      * @param {{ fromYmd: string, toYmd: string }} params
      */
-    async countActiveBranchesMissingCoreOpex({ fromYmd, toYmd }) {
+    async countActiveBranchesMissingCoreOpex({ fromYmd, toYmd, allowedBranchIds = null }) {
       const pool = requirePool();
+      const branchFilter = Array.isArray(allowedBranchIds)
+        ? allowedBranchIds.map(Number)
+        : null;
       const { rows } = await pool.query(
         `SELECT COUNT(*)::int AS count
            FROM branches b
           WHERE b.deleted_at IS NULL
             AND b.status = 'ACTIVE'
+            AND ($3::bigint[] IS NULL OR b.id = ANY($3::bigint[]))
             AND (
               NOT EXISTS (
                 SELECT 1
@@ -240,7 +258,7 @@ export function createReportRepository(deps = {}) {
                    AND oe.expense_date <= $2::date
               )
             )`,
-        [fromYmd, toYmd],
+        [fromYmd, toYmd, branchFilter],
       );
       return Number(rows[0]?.count ?? 0);
     },

@@ -121,8 +121,8 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `code` | `TEXT` | Không | — | Mã chức vụ: `ADMIN` · `SALE_CSKH` · `BRANCH_OPS` · `SHIPPER` · `ACCOUNTANT` |
 | `name` | `TEXT` | Không | — | Tên tiếng Việt hiển thị |
-| `is_single_branch_required` | `BOOLEAN` | Không | `false` | `true` với `BRANCH_OPS` (bắt buộc đúng 1 chi nhánh) |
-| `is_global_scope_required` | `BOOLEAN` | Không | `false` | `true` với `ADMIN`, `ACCOUNTANT` |
+| `is_single_branch_required` | `BOOLEAN` | Không | `false` | `true` với `BRANCH_OPS` và `ACCOUNTANT` *(v1.6 — chốt `1B`)* (bắt buộc đúng 1 chi nhánh) |
+| `is_global_scope_required` | `BOOLEAN` | Không | `false` | `true` chỉ còn với `ADMIN` *(v1.6: `ACCOUNTANT` chuyển sang `false`)* |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
@@ -844,6 +844,18 @@ erDiagram
 
 ---
 
+## 5F. Kế hoạch file migration mới cho v1.6 (`009_v1_6_accountant_branch_scope`, không sửa `001`–`008`)
+
+> **Ràng buộc tương thích ngược:** giữ nguyên tuyệt đối `001`–`008`. Migration `009` không thêm bảng/cột mới (vẫn **24 bảng**, 35 mã `audit_logs`); chỉ cập nhật cờ trên bảng `roles` và chuyển đổi an toàn dữ liệu `user_branch_roles` hiện có của `ACCOUNTANT` (`GLOBAL → BRANCH / SG`) theo quyết định `1B`, `6A`.
+
+- **Tệp `src/api/db/migrations/009_v1_6_accountant_branch_scope.up.sql` (idempotent cho cả Staging lẫn Production):**
+  1. `UPDATE roles SET is_global_scope_required = false, is_single_branch_required = true, updated_at = NOW() WHERE code = 'ACCOUNTANT' AND deleted_at IS NULL;`
+  2. Chuyển các dòng `user_branch_roles` đang hoạt động (`deleted_at IS NULL AND is_active = true`) có `role_id` là `ACCOUNTANT` và `scope_type = 'GLOBAL'` sang `scope_type = 'BRANCH'`, `branch_id` là chi nhánh `SG` (`ACTIVE`); xử lý tránh trùng `uq_user_branch_roles_assignment_active` nếu người dùng đã có sẵn dòng `ACCOUNTANT / SG`.
+- **Tệp `src/api/db/migrations/009_v1_6_accountant_branch_scope.down.sql`:** hoàn tác cờ `roles` của `ACCOUNTANT` về `is_global_scope_required = true, is_single_branch_required = false`; khôi phục an toàn bản ghi tương ứng.
+- **Kiểm chứng:** chạy `up → down → up` trên PostgreSQL 16 tạm (`8 → 9 → 8 → 9` migration), xác nhận `roles.ACCOUNTANT` có `is_single_branch_required = true, is_global_scope_required = false` và dòng `ketoan` chuyển sang `BRANCH / SG`.
+
+---
+
 ## 6. Quyết định thiết kế đã chốt (2026-12-13, bổ sung 2026-12-14)
 
 > Các quyết định kỹ thuật sau đã được Chủ dự án xác nhận ngày 2026-12-13 làm chuẩn viết migration SQL ở Giai đoạn 4.
@@ -883,3 +895,5 @@ erDiagram
 | 2026-12-22 | **Nâng lên v1.3 (`UC-35`, `UC-36`):** mở rộng `customers` thêm 8 cột (`primary_branch_id`, `source_channel`, `tags`, `note`, `has_prior_delivery_history`, `is_anonymized`, `anonymized_at`, `anonymized_reason`), nới `phone` khi ẩn danh; nới `customer_loyalty_ledgers.order_id` cho `OPENING_BALANCE` và `care_reminders.source_order_id` cho nhắc đầu tiên thủ công; mở rộng `ck_audit_logs_action_type` lên **29 mã**; vẫn **24 bảng**, tạo `006_v1_3_customer_management.{up,down}.sql` thuần bổ sung | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** bổ sung `orders.is_historical` + `orders.historical_cogs_vnd` + 2 `ck_orders_historical_*` + `idx_orders_is_historical`, nới `ck_orders_delivery_requires_address`/`ck_orders_delivery_requires_customer` cho `is_historical = true`; mở rộng `ck_audit_logs_action_type` 29 → **30 mã** (`HISTORICAL_ORDER_CREATED`); vẫn **24 bảng**, tạo `007_v1_4_historical_orders.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** không thêm bảng/cột mới (vẫn **24 bảng**, dùng sẵn `users`, `roles`, `user_branch_roles`, `user_sessions`); mở rộng `ck_audit_logs_action_type` 30 → **35 mã** (`USER_CREATED`, `USER_UPDATED`, `USER_STATUS_CHANGED`, `USER_PASSWORD_RESET`, `USER_SESSIONS_REVOKED`); tạo `008_v1_5_user_management.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`6A`):** cập nhật `roles` (`ACCOUNTANT`: `is_global_scope_required = false`, `is_single_branch_required = true`); chuyển các dòng `user_branch_roles` đang hoạt động có `ACCOUNTANT / GLOBAL` sang `BRANCH / SG`; vẫn **24 bảng**, tạo `009_v1_6_accountant_branch_scope.{up,down}.sql` idempotent tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`6A`):** cập nhật `roles` (`ACCOUNTANT`: `is_global_scope_required = false`, `is_single_branch_required = true`); chuyển các dòng `user_branch_roles` đang hoạt động có `ACCOUNTANT / GLOBAL` sang `BRANCH / SG`; vẫn **24 bảng**, tạo `009_v1_6_accountant_branch_scope.{up,down}.sql` idempotent tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |

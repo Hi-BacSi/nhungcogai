@@ -83,20 +83,27 @@ function PnlBranchCard({ title, block }: Omit<CardConfig, "key">) {
   );
 }
 
-/** 3 thẻ KPI song song: `Chi nhánh Sài Gòn`, `Chi nhánh Bảo Lộc`, `Tổng hợp toàn hệ thống`. */
+/** Thẻ KPI theo quyền: các chi nhánh trong phạm vi + khối `Tổng hợp` chỉ khi có quyền (`ADMIN`). */
 export function PnlBranchCards({ report }: PnlBranchCardsProps) {
-  const cards: CardConfig[] = [
-    { key: "SG", title: "Chi nhánh Sài Gòn", block: report.branches.SG },
-    { key: "BL", title: "Chi nhánh Bảo Lộc", block: report.branches.BL },
-    {
+  const branchBlocks = Object.values(report.branches ?? {});
+  const cards: CardConfig[] = branchBlocks.map((block) => ({
+    key: block.branch_code || "BRANCH",
+    title: `Chi nhánh ${block.branch_name || block.branch_code}`,
+    block,
+  }));
+  if (report.total != null) {
+    cards.push({
       key: "TOTAL",
       title: "Tổng hợp toàn hệ thống",
       block: { ...report.total, branch_code: "TOTAL" },
-    },
-  ];
+    });
+  }
+
+  const gridClass =
+    cards.length <= 1 ? "grid grid-cols-1 gap-4 max-w-xl" : "grid grid-cols-1 gap-4 md:grid-cols-3";
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div className={gridClass}>
       {cards.map((card) => (
         <PnlBranchCard key={card.key} title={card.title} block={card.block} />
       ))}

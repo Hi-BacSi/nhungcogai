@@ -14,7 +14,7 @@
 | **Sale & CSKH** | Chi nhánh gán / Toàn hệ thống | Tạo/sửa/hủy đơn, quản lý gói tháng, nhắc mua lại; chỉ xem tồn khả dụng & giá bán. |
 | **Vận hành chi nhánh (Bếp & Kho)** | Bắt buộc 1 chi nhánh | Nhập mẻ nấu, xem tủ lạnh FEFO, ghi hao hụt, nhận soạn đơn, lập phiếu chi; ẩn SĐT/địa chỉ đầy đủ khách. |
 | **Giao hàng (Shipper nội bộ)** | Đơn được giao tại chi nhánh | Giao xe máy (cập nhật 4G/5G trên iOS), cập nhật trạng thái giao, xác nhận thu tiền mặt/CK nộp quỹ. |
-| **Kế toán** | Toàn hệ thống (tách chi nhánh) | Đối soát doanh thu/quỹ/hao hụt, duyệt chi phí vận hành & marketing, xem/xuất lãi lỗ. |
+| **Kế toán** | Bắt buộc 1 chi nhánh | Đối soát doanh thu/quỹ/hao hụt và 6 màn hình đối soát đúng chi nhánh được gán, duyệt chi phí vận hành và xem/ghi chi phí Marketing đơn chi nhánh, xem/xuất lãi lỗ đúng chi nhánh (chặn khối `Tổng hợp`, chỉ `Admin` xem tổng thể). |
 
 ## 2. Ba điểm đau cốt lõi (kèm số liệu thực tế)
 
@@ -79,7 +79,15 @@
 |---|---|---|
 | **v1.5 — Bước 1** | `UC-33` | Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (`SCR-18` `/tai-khoan`, riêng `Admin`): tạo/cập nhật/khóa-mở khóa tài khoản nhân sự, đặt lại mật khẩu, thu hồi phiên `user_sessions`, gán nhiều chức vụ kèm phạm vi chi nhánh (`GLOBAL` hoặc `BRANCH`, bắt buộc đúng 1 chi nhánh cho `Vận hành chi nhánh`), chặn gỡ/khóa `Admin` cuối cùng (`BIZ-022`), ghi log nền `audit_logs` cho mọi thay đổi quyền (`UC-34`). |
 
-**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (10 Use Case còn lại ngoài v1.0, v1.1, v1.2, v1.3, v1.4 & v1.5):**
+### Đợt nâng cấp v1.6 — Thu hẹp phân hệ tài chính & đối soát theo chi nhánh (2026-12-23)
+
+> **Chốt ngày 2026-12-23:** Phân loại **Mức 3 (Thay đổi lớn / Xuyên phân hệ)**; thu hẹp phân hệ tài chính (`UC-32`, `UC-31`, `UC-29`, `UC-30`) và các màn hình đối soát (`SCR-03`, `SCR-04`, `SCR-05`, `SCR-07`, `SCR-08`, `SCR-11`, `GET /api/branches`) phân quyền theo đúng 1 chi nhánh được gán cho `Kế toán (ACCOUNTANT)` (`1B`, `4A`). Chỉ duy nhất `Chủ shop (Admin)` xem số liệu tổng thể nhiều chi nhánh và khối `Tổng hợp` (`2A`); `Kế toán` xem/ghi chi phí Marketing đơn chi nhánh (phân bổ đa chi nhánh giao riêng `Admin`, không lộ `total_amount_vnd` gốc — `3A`); vẫn chỉ xem danh mục SP `UC-02` (`5A`); Migration `009` chuyển các dòng `ACCOUNTANT / GLOBAL` cũ sang `BRANCH / SG` (`6A`).
+
+| Đợt | Thứ tự | Nội dung khép vòng & Màn hình |
+|---|---|---|
+| **v1.6 — Thu hẹp tài chính** | `UC-01`, `UC-32`, `UC-31`, `UC-29`, `UC-30`, `UC-33` + đối soát `UC-04/06/07/09/14` | Đổi quy tắc phạm vi `ACCOUNTANT` sang bắt buộc 1 chi nhánh (radio 1 chi nhánh trên `SCR-18`, Migration `009` + cập nhật seed); ẩn khối/cột `Tổng hợp` và lọc đúng 1 chi nhánh trên `SCR-09` cùng file xuất CSV/PDF; thu hẹp `SCR-12`, `SCR-13`, `SCR-14` và 6 màn hình đối soát theo chi nhánh; chặn vượt phạm vi bằng `403 AUTH-002` + `audit_logs.AUTH_DENIED`. |
+
+**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (10 Use Case còn lại ngoài v1.0, v1.1, v1.2, v1.3, v1.4, v1.5 & v1.6):**
 - **BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4):** cụm Gói tháng 4 tuần (`UC-19`, `UC-21`, `UC-22`, `UC-24`).
 - **BẢN SAU — Could (5 UC, ưu tiên 7–11):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), bật/tắt chi nhánh (`UC-03`).
 - **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
@@ -92,7 +100,7 @@
 4. **Soạn, Giao & Thu tiền (`UC-14` → `UC-16` · `SCR-07..08`):** Bếp nhận soạn (chống soạn trùng), tự trừ kho FEFO gồm cả hộp tặng combo và hộp tặng tích điểm để lưu vết giá vốn → giao xe máy nội bộ hoặc khách ghé lấy → xác nhận thực thu tiền mặt/CK chốt đơn `Hoàn tất` và **chốt lần tích** — đây là thời điểm duy nhất số dư thẻ đổi: đơn thường có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền → `+1` lần (tối đa `4/5`); **đơn thứ 5** → cặp `EARN (+1)` + `REDEEM (-5)` để thẻ về `0/5`.
    > **Nhánh bán trực tiếp tại quầy (`SCR-10`):** khách đứng mua ngay không đi qua chuỗi trên — người đứng quầy bấm **1 nút `Thu tiền & Xuất tủ ngay`** để hệ thống chạy trọn gói trong 1 giao dịch: tạo đơn `SELF_PICKUP` → trừ kho FEFO (gồm hộp tặng) → chốt `Đã thanh toán` & `Hoàn tất` → chốt lần tích nếu có SĐT và ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền (đơn thường `+1` lần; đơn thứ 5 ghi `+1`/`-5` để thẻ về `0/5`, kèm 2 hũ tặng trong đơn). Khách **vãng lai không SĐT** vẫn bán được (`customer_id = NULL`) — không tích điểm, không ảnh hưởng `Freeship đơn đầu`.
    > **`Freeship đơn đầu`:** chỉ xét đơn `Hoàn tất` **giao tận nơi** (`INTERNAL_BIKE`); khách từng mua tại quầy/ghé lấy, hôm nay đặt ship lần đầu **vẫn được freeship**.
-5. **Chốt lãi lỗ (`UC-32` · `SCR-09`):** Admin/Kế toán mở báo cáo tách riêng Sài Gòn / Bảo Lộc / Tổng tính `Doanh thu thực thu (UC-16) − Giá vốn & nguyên liệu (UC-04, UC-09, UC-14)` **gồm cả giá vốn hộp tặng combo và hộp tặng Thẻ tích điểm** (kèm cảnh báo chi phí Bản sau đang bằng `0`) để 5 founder chia lợi nhuận.
+5. **Chốt lãi lỗ (`UC-32` · `SCR-09`):** `Admin` mở báo cáo đủ `Sài Gòn / Bảo Lộc / Tổng hợp`; `Kế toán` chỉ xem/xuất đúng 1 chi nhánh được gán (chặn khối `Tổng hợp`) tính `Doanh thu thực thu (UC-16) − Giá vốn & nguyên liệu (UC-04, UC-09, UC-14)` **gồm cả giá vốn hộp tặng combo và hộp tặng Thẻ tích điểm** (kèm cảnh báo chi phí Bản sau đang bằng `0`) để 5 founder chia lợi nhuận.
 
 ## 5. Bản đồ liên kết tài liệu dự án
 
