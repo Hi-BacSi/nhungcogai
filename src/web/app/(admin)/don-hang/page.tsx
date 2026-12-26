@@ -16,6 +16,7 @@ import { MoneyText } from "../../../components/ui/MoneyText";
 import { Pagination } from "../../../components/ui/Pagination";
 import { StateView } from "../../../components/ui/StateView";
 import { useOrders } from "../../../hooks/use-orders";
+import { formatIsoDateVn } from "../../../lib/date-vn";
 
 const LOCKED_STATUSES = new Set(["COMPLETED", "CANCELLED", "DELIVERING"]);
 
@@ -347,7 +348,9 @@ export default function OrdersListPage() {
                             fontSize: "var(--text-caption)",
                           }}
                         >
-                          {formatDateTimeVn(order.created_at)}
+                          {order.is_historical
+                            ? `Ngày mua: ${formatIsoDateVn(order.paid_at ?? order.delivery_scheduled_at ?? order.created_at)}`
+                            : formatDateTimeVn(order.created_at)}
                         </p>
                       </td>
 

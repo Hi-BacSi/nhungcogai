@@ -366,7 +366,11 @@ export function createOrderService({
       customer: customerCtx.customer,
       applyLoyalty,
     });
-    const orderCode = await orderRepository.generateOrderCode(branch.code, new Date(), client);
+    const orderCode = await orderRepository.generateOrderCode(
+      branch.code,
+      new Date(validated.paidAtIso),
+      client,
+    );
     return { branch, customerCtx, ...computed, orderCode };
   }
 

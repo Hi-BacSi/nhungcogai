@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `v1.7` đã merge vào `main` (`df56fda`); nhánh `fix/v1.7.1-danh-muc-nguyen-lieu` hoàn tất bản vá khối Danh mục nguyên liệu trên `SCR-19` (chỉ `ADMIN`, không sửa DB/migration), sửa 3 điểm review, ghi nợ `TD-036`; `npm test` 521/521 xanh, E2E 52/52 xanh, build 22/22 trang (chưa push).
-- **Việc tiếp theo:** chờ Chủ dự án duyệt `git status`/`git log -1` rồi `git push` mở PR `v1.7.1` vào `main`; sau merge/deploy tiếp tục dọn nhóm nợ `TD-*` (`TD-035`, `TD-036`).
-- **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright chạy ngoài sandbox; không chạy `npm run build` khi `next dev` bật; DB tạm phải xoá sau kiểm chứng; không hardcode ngày tuyệt đối trong test so với hôm nay.
+- **Đang dừng ở đâu:** `v1.7` (`df56fda`) và `v1.7.1` (`09a8d58`, tag `v1.7.1`) đã merge `main`; nhánh `fix/uc37-don-lich-su-ngay-mua` hoàn tất hiển thị/lọc/sắp xếp đơn lịch sử theo `paid_at` + mã đơn theo `paid_date` trên `SCR-05` (không sửa DB/migration), sửa 2 điểm review, ghi nợ `TD-037`, `npm test` 525/525 xanh, E2E 54/54 xanh, build 22/22 trang (2 commit, chưa push).
+- **Việc tiếp theo:** chờ Chủ dự án duyệt `git status`/`git log -2` rồi `git push -u origin fix/uc37-don-lich-su-ngay-mua` mở PR vào `main`; sau merge/deploy tiếp tục dọn nhóm nợ `TD-035`–`TD-037`.
+- **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright và `git commit`/`git checkout` chạy ngoài sandbox; không chạy `npm run build` khi `next dev` bật; DB/container tạm phải xoá sau kiểm chứng; không hardcode ngày tuyệt đối trong test so với hôm nay.
