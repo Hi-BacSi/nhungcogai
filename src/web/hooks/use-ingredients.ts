@@ -157,7 +157,8 @@ export function useIngredients() {
   const { submitting, runAction } = useActionRunner();
   const lockedBranchId = findLockedBranch(reference.me);
   const roleSet = useMemo(() => new Set((reference.me?.roles ?? []).map((r) => r.role_code)), [reference.me]);
-  const canWrite = roleSet.has("ADMIN") || roleSet.has("BRANCH_OPS");
+  const isAdmin = roleSet.has("ADMIN");
+  const canWrite = isAdmin || roleSet.has("BRANCH_OPS");
   const canView = canWrite || roleSet.has("ACCOUNTANT");
 
   const refetch = useCallback(async () => {
@@ -173,7 +174,7 @@ export function useIngredients() {
     reloadReference: reference.reload,
     receipts, receiptMeta, stock, loading, error,
     params: { ...params, branch_id: lockedBranchId || params.branch_id },
-    setParams, canWrite, canView, submitting, refetch, ...actions,
+    setParams, isAdmin, canWrite, canView, submitting, refetch, ...actions,
   };
 }
 

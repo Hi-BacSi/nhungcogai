@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { IngredientAdjustForm } from "@/components/features/ingredients/IngredientAdjustForm";
+import { IngredientCatalogSection } from "@/components/features/ingredients/IngredientCatalogSection";
 import { IngredientReceiptForm } from "@/components/features/ingredients/IngredientReceiptForm";
 import { IngredientReceiptsTable, IngredientStockTable } from "@/components/features/ingredients/IngredientTables";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Pagination } from "@/components/ui/Pagination";
+import { Select } from "@/components/ui/Select";
 import { StateView } from "@/components/ui/StateView";
 import { useIngredients } from "@/hooks/use-ingredients";
 
@@ -21,8 +23,8 @@ export default function IngredientsPage() {
   const state = useIngredients();
   const {
     me, ingredients, stock, receipts, receiptMeta, loading, error, initError,
-    params, setParams, canWrite, canView, submitting, refetch, reloadReference,
-    submitCreateReceipt, submitAdjustStock,
+    params, setParams, isAdmin, canWrite, canView, submitting, refetch, reloadReference,
+    submitCreateIngredient, submitUpdateIngredient, submitCreateReceipt, submitAdjustStock,
   } = state;
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -58,11 +60,22 @@ export default function IngredientsPage() {
       )}
       {notice && <Alert variant="success" message={notice} />}
 
+      {me && isAdmin && (
+        <IngredientCatalogSection
+          ingredients={ingredients}
+          submitting={submitting}
+          onCreate={submitCreateIngredient}
+          onUpdate={submitUpdateIngredient}
+          onSuccess={(msg) => { setNotice(msg); }}
+        />
+      )}
+
       {me && canWrite && (
         <>
           <IngredientReceiptForm
             branches={me.allowed_branches as Array<{ id: number | string; code: string; name: string; status: string }>}
             ingredients={ingredients}
+            isAdmin={isAdmin}
             isBranchLocked={isBranchLocked}
             lockedBranchId={lockedBranchId}
             submitting={submitting}
@@ -72,6 +85,7 @@ export default function IngredientsPage() {
           <IngredientAdjustForm
             stock={stock}
             ingredients={ingredients}
+            isAdmin={isAdmin}
             isBranchLocked={isBranchLocked}
             lockedBranchId={lockedBranchId}
             submitting={submitting}
@@ -83,22 +97,18 @@ export default function IngredientsPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         {!isBranchLocked && (
-          <div className="w-40">
-            <label htmlFor="flt-branch" className="font-medium" style={{ color: "var(--color-text)", fontSize: "var(--text-body)" }}>
-              Chi nhánh
-            </label>
-            <select
+          <div className="w-48">
+            <Select
               id="flt-branch"
+              label="Chi nhánh"
               value={params.branch_id}
               onChange={(e) => setParams({ branch_id: e.target.value, page: 1 })}
-              className="w-full rounded border p-2 text-sm"
-              style={{ borderColor: "var(--color-border)", backgroundColor: "var(--color-bg)" }}
             >
               <option value="">Tất cả chi nhánh</option>
               {(me?.allowed_branches ?? []).map((b) => (
                 <option key={b.id} value={String(b.id)}>{b.name}</option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
         <Input id="flt-from" label="Từ ngày" type="date" value={params.from} onChange={(e) => setParams({ from: e.target.value, page: 1 })} />

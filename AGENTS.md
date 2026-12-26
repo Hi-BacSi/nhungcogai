@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** nhánh `feat/v1.7-kho-nguyen-lieu-dinh-muc-cong-thuc` đã commit riêng `feat(v1.7): kho nguyen lieu va dinh muc cong thuc theo chi nhanh` (dựa `main` `8804ef7`, chưa push); xong trọn đợt `v1.7` (`docs/`, `Migration 010` + `seed/004`, `UC-38` `SCR-19`, `UC-39` `SCR-20`, Chặng 4 `UC-04` FIFO `SCR-03` + `UC-31`/`UC-32`, Verify 5.0b, sửa 3 điểm review, nợ ghi `TD-035`); `npm test` 517/517 xanh, E2E 47/47 xanh, build 22/22 trang.
-- **Việc tiếp theo:** chờ Chủ dự án duyệt `git status`/`git log -1` rồi `git push` mở PR `v1.7` vào `main`; sau merge/deploy cập nhật Mục 6 và dọn `TD-035` cùng nhóm `TD-*`.
+- **Đang dừng ở đâu:** `v1.7` đã merge vào `main` (`df56fda`); nhánh `fix/v1.7.1-danh-muc-nguyen-lieu` hoàn tất bản vá khối Danh mục nguyên liệu trên `SCR-19` (chỉ `ADMIN`, không sửa DB/migration), sửa 3 điểm review, ghi nợ `TD-036`; `npm test` 521/521 xanh, E2E 52/52 xanh, build 22/22 trang (chưa push).
+- **Việc tiếp theo:** chờ Chủ dự án duyệt `git status`/`git log -1` rồi `git push` mở PR `v1.7.1` vào `main`; sau merge/deploy tiếp tục dọn nhóm nợ `TD-*` (`TD-035`, `TD-036`).
 - **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright chạy ngoài sandbox; không chạy `npm run build` khi `next dev` bật; DB tạm phải xoá sau kiểm chứng; không hardcode ngày tuyệt đối trong test so với hôm nay.
