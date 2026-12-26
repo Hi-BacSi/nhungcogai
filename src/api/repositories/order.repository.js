@@ -8,9 +8,14 @@
  */
 
 import { getPool } from "../db/pool.js";
+import { addDaysToYmd, formatLocalDateYmd } from "../lib/date-vn.js";
+
+const EFFECTIVE_ORDER_TIME_SQL =
+  "CASE WHEN o.is_historical THEN COALESCE(op.paid_at, o.created_at) ELSE o.created_at END";
 
 const SORT_COLUMN_MAP = Object.freeze({
-  created_at: "o.created_at",
+  created_at: EFFECTIVE_ORDER_TIME_SQL,
+  paid_at: "op.paid_at",
   order_code: "o.order_code",
   delivery_scheduled_at: "o.delivery_scheduled_at",
   total_payable_vnd: "o.total_payable_vnd",
@@ -142,19 +147,23 @@ export function createOrderRepository(deps = {}) {
         );
       }
 
-      // Cửa sổ ngày mặc định 7 ngày (docs/api.md dòng 210); tính sẵn ở service nên ở đây luôn có.
-      values.push(from);
-      where.push(`o.created_at >= $${values.length}::date`);
-      values.push(to);
-      where.push(`o.created_at < ($${values.length}::date + INTERVAL '1 day')`);
+      // Cửa sổ ngày mặc định 7 ngày (docs/api.md dòng 210); đơn lịch sử lọc theo `paid_at` (UTC+7), đơn thường theo `created_at`.
+      values.push(`${from}T00:00:00+07:00`);
+      where.push(`${EFFECTIVE_ORDER_TIME_SQL} >= $${values.length}::timestamptz`);
+      values.push(`${addDaysToYmd(to, 1)}T00:00:00+07:00`);
+      where.push(`${EFFECTIVE_ORDER_TIME_SQL} < $${values.length}::timestamptz`);
 
       const whereSql = where.join(" AND ");
-      const orderCol = SORT_COLUMN_MAP[sortBy] ?? "o.created_at";
+      const orderCol = SORT_COLUMN_MAP[sortBy] ?? EFFECTIVE_ORDER_TIME_SQL;
       const orderDirection = sortDir === "DESC" ? "DESC" : "ASC";
+      const nullsOrder = sortBy === "paid_at" ? " NULLS LAST" : "";
       const offset = (page - 1) * limit;
 
       const countRes = await pool.query(
-        `SELECT COUNT(*)::int AS total FROM orders o WHERE ${whereSql}`,
+        `SELECT COUNT(*)::int AS total
+         FROM orders o
+         LEFT JOIN order_payments op ON op.order_id = o.id AND op.deleted_at IS NULL
+         WHERE ${whereSql}`,
         values,
       );
 
@@ -170,9 +179,11 @@ export function createOrderRepository(deps = {}) {
                 picker.full_name AS picker_name,
                 item_agg.items_summary,
                 item_agg.total_quantity,
+                op.paid_at,
                 o.created_at, o.updated_at
          FROM orders o
          JOIN branches b ON b.id = o.branch_id
+         LEFT JOIN order_payments op ON op.order_id = o.id AND op.deleted_at IS NULL
          LEFT JOIN users picker ON picker.id = o.assigned_picker_user_id AND picker.deleted_at IS NULL
          LEFT JOIN LATERAL (
            SELECT COALESCE(
@@ -184,7 +195,7 @@ export function createOrderRepository(deps = {}) {
            WHERE oi.order_id = o.id AND oi.deleted_at IS NULL
          ) item_agg ON true
          WHERE ${whereSql}
-         ORDER BY ${orderCol} ${orderDirection}, o.id DESC
+         ORDER BY ${orderCol} ${orderDirection}${nullsOrder}, o.id DESC
          LIMIT $${listValues.length - 1} OFFSET $${listValues.length}`,
         listValues,
       );
@@ -441,13 +452,19 @@ export function createOrderRepository(deps = {}) {
     /** Sinh mã đơn dạng `ORD-<mã chi nhánh>-<YYYYMMDD>-<số thứ tự trong ngày>`. */
     async generateOrderCode(branchCode, at = new Date(), client = null) {
       const runner = client ?? requirePool();
-      const datePart = at.toISOString().slice(0, 10).replace(/-/g, "");
+      const dateYmd = typeof at === "string" ? at.slice(0, 10) : formatLocalDateYmd(at);
+      const datePart = dateYmd.replace(/-/g, "");
+      const lockKey = `order_code:${branchCode}:${datePart}`;
+      await runner.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey]);
+
       const prefix = `ORD-${branchCode}-${datePart}-`;
       const { rows } = await runner.query(
-        `SELECT COUNT(*)::int AS used FROM orders WHERE order_code LIKE $1`,
+        `SELECT COALESCE(MAX(CAST(substring(order_code FROM '-([0-9]+)$') AS int)), 0)::int AS max_seq
+         FROM orders
+         WHERE order_code LIKE $1`,
         [`${prefix}%`],
       );
-      const next = (rows[0]?.used ?? 0) + 1;
+      const next = (rows[0]?.max_seq ?? 0) + 1;
       return `${prefix}${String(next).padStart(3, "0")}`;
     },
 

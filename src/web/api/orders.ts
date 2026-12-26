@@ -30,6 +30,7 @@ export interface OrderSummary {
   picker_name?: string | null;
   items_summary?: string;
   total_quantity?: number;
+  paid_at?: string | null;
   created_at: string;
   updated_at: string;
 }

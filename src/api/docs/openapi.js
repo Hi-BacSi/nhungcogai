@@ -1028,6 +1028,7 @@ export const openApiDocument = {
           note: { type: "string", nullable: true },
           assigned_picker_user_id: { type: "integer", nullable: true, example: 2 },
           assigned_shipper_user_id: { type: "integer", nullable: true, example: null },
+          paid_at: { type: "string", format: "date-time", nullable: true },
           created_at: { type: "string", format: "date-time" },
           updated_at: { type: "string", format: "date-time" },
           items_summary: {
@@ -3490,15 +3491,15 @@ export const openApiDocument = {
         security: [{ cookieAuth: [] }],
         description: describeWithRoles(
           ROLES_TEXT.orderRead,
-          "**Mặc định khoảng ngày:** `from` = hôm nay − 7 ngày, `to` = hôm nay. Vượt 366 ngày → `422 VAL-005`.",
+          "**Mặc định khoảng ngày:** `from` = hôm nay − 7 ngày, `to` = hôm nay. Vượt 366 ngày → `422 VAL-005`. Đơn lịch sử (`is_historical = true`) lọc theo `paid_at` (ngày lịch `UTC+7`) và sắp xếp mặc định theo `paid_at`; đơn thường giữ `created_at`.",
           "",
-          "**Mỗi dòng trả về** có thêm 3 trường tổng hợp của `SCR-05`: `items_summary`, `total_quantity`, `picker_name`.",
+          "**Mỗi dòng trả về** có thêm 3 trường tổng hợp của `SCR-05`: `items_summary`, `total_quantity`, `picker_name`, cùng `paid_at` (nullable, từ `order_payments.paid_at`).",
           "",
           "**Che PII:** `BRANCH_OPS` đơn lẻ bị che `customer_phone_snapshot` (dạng `0912***678`) và rút gọn `delivery_address_snapshot`.",
           "",
-          "**`sort` hợp lệ:** `created_at`, `order_code`, `delivery_scheduled_at`, `total_payable_vnd`, `status`.",
+          "**`sort` hợp lệ:** `created_at`, `paid_at`, `order_code`, `delivery_scheduled_at`, `total_payable_vnd`, `status`.",
           "",
-          "**`fields` hợp lệ:** `id`, `order_code`, `branch_id`, `branch_code`, `customer_id`, `customer_name_snapshot`, `customer_phone_snapshot`, `delivery_address_snapshot`, `delivery_method`, `status`, `payment_status`, `delivery_scheduled_at`, `subtotal_vnd`, `shipping_fee_customer_vnd`, `total_payable_vnd`, `is_first_order_freeship`, `note`, `assigned_picker_user_id`, `assigned_shipper_user_id`, `created_at`, `updated_at`, `picker_name`, `items_summary`, `total_quantity`.",
+          "**`fields` hợp lệ:** `id`, `order_code`, `branch_id`, `branch_code`, `customer_id`, `customer_name_snapshot`, `customer_phone_snapshot`, `delivery_address_snapshot`, `delivery_method`, `status`, `payment_status`, `delivery_scheduled_at`, `subtotal_vnd`, `shipping_fee_customer_vnd`, `total_payable_vnd`, `is_first_order_freeship`, `is_historical`, `historical_cogs_vnd`, `note`, `assigned_picker_user_id`, `assigned_shipper_user_id`, `paid_at`, `created_at`, `updated_at`, `picker_name`, `items_summary`, `total_quantity`.",
         ),
         parameters: [
           { name: "branch_id", in: "query", schema: { type: "integer" } },

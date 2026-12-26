@@ -369,6 +369,8 @@ flowchart TD
 | `[4]` | Sửa đơn | Phụ | `Sale & CSKH`, `Chủ shop (Admin)` | Mở `SCR-06` ở chế độ sửa (khóa nếu đơn đã `Hoàn tất` / `Đã hủy`) |
 | `[5]` | Nấu bù → Mẻ nấu | Phụ | `Vận hành`, `Chủ shop (Admin)` | Chuyển nhanh sang `SCR-03` khi thấy đơn `Chờ mẻ mới` |
 
+> **Ghi chú hiển thị ngày ở cột `Mã đơn` (`SCR-05`):** Đơn lịch sử (`is_historical = true`) hiển thị `Ngày mua: dd/MM/yyyy` (lấy từ `paid_at`, bỏ giờ `12:00` mặc định); đơn thường giữ `HH:mm dd/MM/yyyy` (lấy từ `created_at`).
+
 ---
 
 ### SCR-06: Tạo / Sửa Đơn hàng (`/don-hang/tao`, `/don-hang/:id/sua`) — `UC-09`

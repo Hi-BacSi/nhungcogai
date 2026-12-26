@@ -29,6 +29,7 @@ const ORDER_STATUSES = new Set([
 
 const ALLOWED_SORT_FIELDS = new Set([
   "created_at",
+  "paid_at",
   "order_code",
   "delivery_scheduled_at",
   "total_payable_vnd",
@@ -57,6 +58,7 @@ const ALLOWED_LIST_FIELDS = new Set([
   "note",
   "assigned_picker_user_id",
   "assigned_shipper_user_id",
+  "paid_at",
   "created_at",
   "updated_at",
   "picker_name",
