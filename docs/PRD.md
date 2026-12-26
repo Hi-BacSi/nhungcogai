@@ -102,6 +102,8 @@
 - **BẢN SAU — Could (5 UC, ưu tiên 7–11):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), bật/tắt chi nhánh (`UC-03`).
 - **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
 
+> **Bổ sung ngoài Use Case nội bộ (2026-12-26) — Landing Page công khai Hướng 1 (`nhungcogai.com`):** triển khai trang giới thiệu & bán hàng công khai 9 phần theo Next.js App Router SSR/ISR (`PUB-01`) cho khách B2C chốt đơn trực tiếp qua Zalo `0911 682 786` / Hotline (không gọi API backend, không sửa DB). Luồng B2C tự đặt hàng trực tuyến vào hệ thống nội bộ (`app.nhungcogai.com`) vẫn thuộc pha sau.
+
 ## 4. Luồng vận hành tổng thể của BẢN ĐẦU (End-to-End)
 
 1. **Khởi động & Cấu hình (`UC-01` → `UC-02` · `SCR-01..02`):** Founder đăng nhập tài khoản seed (Admin + vai trò kiêm nhiệm Sài Gòn); xác nhận danh mục SP, giá bán/vốn và quy tắc hộp tặng combo.

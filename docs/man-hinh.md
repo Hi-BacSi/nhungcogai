@@ -867,3 +867,11 @@ flowchart TD
 | `[3]` | Lưu định mức | Chính | `Chủ shop (Admin)` | Gọi `POST/PATCH /api/recipes`; mẻ cũ giữ snapshot, mẻ mới dùng định mức mới (`5A`); ghi `RECIPE_UPDATED` |
 | `[4]` | Hủy | Phụ | `Chủ shop (Admin)` | Đóng form không lưu |
 | `[5]` | Xem (chỉ đọc) | Phụ | `Vận hành (1 CN)`, `Kế toán (1 CN)` | Xem định mức theo chi nhánh; không hiện nút lưu (`AUTH-002` nếu cố ghi) |
+
+---
+
+### PUB-01: Landing Page công khai (`nhungcogai.com` · `/` và `/trang-chu`) — Hướng 1 *(2026-12-26)*
+
+- **Mục đích:** Trang bán hàng công khai cho khách B2C lướt qua điện thoại/laptop, chốt đơn trực tiếp qua **Zalo `0911 682 786`** / Hotline (**chưa** gọi API backend đặt hàng vào hệ thống nội bộ).
+- **Định tuyến theo `Host`:** `app.nhungcogai.com` (hoặc host bắt đầu `app.`) vào `/` vẫn `redirect("/login")` như cũ; host công khai (`nhungcogai.com`, `www.nhungcogai.com`, `localhost`) render Landing Page SSR/ISR; đồng thời luôn có route độc lập `/trang-chu` (`revalidate = 3600`).
+- **Bố cục 9 phần + Modal Zalo:** (1) Header dính + Hero 1 thẻ `<h1>` + 3 thẻ Value Stack; (2) Nỗi đau; (3) Đề xuất giá trị 2 cột; (4) Người dẫn đường + **Cam kết 3 Không** + 2 đánh giá; (5) Bảng giá 4 gói (`9.000 đ`, `45.000 đ`, `90.000 đ`, `180.000 đ`) + banner Thẻ thành viên Zalo *"Tích đủ 5 lần mua — Tặng thêm 2 hũ miễn phí"*; (6) Lộ trình 3 bước; (7) Đoạn giải thích + FAQ `Đọc thêm`; (8) Khối Video quy trình `16:9` + Form ưu đãi dùng thử 2 hũ; (9) Footer 3 cột (`209 Đường số 8, Phường 11, Gò Vấp, TPHCM`, `0911 682 786`). Mọi nút CTA chính dùng duy nhất **`ĐẶT HŨ TƯƠI NGAY`**; bấm sẽ mở **Modal Đặt Hàng Nhanh** (validate tiếng Việt `noValidate`, giữ nguyên dữ liệu khi lỗi), tạo tin nhắn đủ *Gói chọn / Tên / Số Zalo / Địa chỉ*, sao chép clipboard, mở `zalo.me/0911682786` và luôn hiện khung dự phòng kèm nút `Sao chép lại tin nhắn` + `tel:0911682786`.
