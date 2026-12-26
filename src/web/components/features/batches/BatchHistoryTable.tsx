@@ -10,6 +10,7 @@ import {
   formatYmdVn,
   fundingSourceLabel,
 } from "@/components/features/batches/batch-utils";
+import { BatchSnapshotDetail } from "@/components/features/batches/BatchSnapshotDetail";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -168,6 +169,7 @@ export function BatchHistoryTable({
                   <th className="py-3 pr-4">Chi phí NL</th>
                   <th className="py-3 pr-4">Giá vốn/hộp</th>
                   <th className="py-3 pr-4">Nguồn chi</th>
+                  <th className="py-3 pr-4">Nguyên liệu / Lô FIFO</th>
                   <th className="py-3">Ghi chú</th>
                 </tr>
               </thead>
@@ -195,11 +197,16 @@ export function BatchHistoryTable({
                       <Badge
                         label={fundingSourceLabel(batch.funding_source)}
                         tone={
-                          batch.funding_source === "EXTERNAL_OUT_OF_POCKET"
-                            ? "warning"
-                            : "info"
+                          batch.funding_source === "INGREDIENT_STOCK"
+                            ? "primary"
+                            : batch.funding_source === "EXTERNAL_OUT_OF_POCKET"
+                              ? "warning"
+                              : "info"
                         }
                       />
+                    </td>
+                    <td className="py-3 pr-4">
+                      <BatchSnapshotDetail batch={batch} />
                     </td>
                     <td className="py-3">{batch.purchase_note ?? "—"}</td>
                   </tr>

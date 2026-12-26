@@ -21,6 +21,12 @@ import { createMarketingExpenseRouter } from "./marketing-expense.route.js";
 import { createCareReminderRouter } from "./care-reminder.route.js";
 import { createReportRouter } from "./report.route.js";
 import { createUserRouter } from "./user.route.js";
+import {
+  createIngredientRouter,
+  createIngredientReceiptRouter,
+  createIngredientStockRouter,
+} from "./ingredient.route.js";
+import { createRecipeRouter } from "./recipe.route.js";
 
 /**
  * Gắn mọi router con dưới tiền tố `/api` (theo docs/api.md Mục 1.1).
@@ -253,6 +259,44 @@ export function createApiRouter(deps = {}) {
       "/users",
       createUserRouter({
         userService: deps.userService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.ingredientService && deps.authn && deps.authz) {
+    router.use(
+      "/ingredients",
+      createIngredientRouter({
+        ingredientService: deps.ingredientService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+    router.use(
+      "/ingredient-receipts",
+      createIngredientReceiptRouter({
+        ingredientService: deps.ingredientService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+    router.use(
+      "/ingredient-stock",
+      createIngredientStockRouter({
+        ingredientService: deps.ingredientService,
+        authn: deps.authn,
+        authz: deps.authz,
+      }),
+    );
+  }
+
+  if (deps.recipeService && deps.authn && deps.authz) {
+    router.use(
+      "/recipes",
+      createRecipeRouter({
+        recipeService: deps.recipeService,
         authn: deps.authn,
         authz: deps.authz,
       }),

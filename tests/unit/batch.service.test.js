@@ -73,6 +73,9 @@ function createMemoryBatchRepo(overrides = {}) {
         unit_actual_cost_vnd: payload.unitActualCostVnd,
         funding_source: payload.fundingSource,
         purchase_note: payload.purchaseNote,
+        recipe_id: payload.recipeId ?? null,
+        ingredient_cost_source: payload.ingredientCostSource ?? "MANUAL",
+        ingredients: [],
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -302,5 +305,173 @@ describe("Checklist UC-04 · Nghiệp vụ mẻ nấu và nhập lô (Unit)", ()
     expect(computeExpiresAtIso("2026-12-12", 9)).toBe("2026-12-21T23:59:59+07:00");
     expect(addDaysToYmd("2026-02-28", 1)).toBe("2026-03-01");
     expect(addDaysToYmd("2026-12-31", 1)).toBe("2027-01-01");
+  });
+
+  it("RECIPE preview nhân tỷ lệ 64/63 và báo đủ/thiếu tồn theo overrides", async () => {
+    const recipeItems = [
+      { ingredient_id: 5, ingredient_name: "Hũ đựng", unit: "hũ", quantity_per_batch: 63 },
+      { ingredient_id: 1, ingredient_name: "Đường", unit: "kg", quantity_per_batch: 0.8 },
+    ];
+    const receipts = [
+      { id: 1, branch_id: 1, ingredient_id: 5, receipt_code: "PN-1", received_date: "2026-12-01", remaining_quantity: 100, unit_cost_vnd: 1000 },
+      { id: 2, branch_id: 1, ingredient_id: 5, receipt_code: "PN-2", received_date: "2026-12-10", remaining_quantity: 20, unit_cost_vnd: 1200 },
+      { id: 3, branch_id: 1, ingredient_id: 1, receipt_code: "PN-3", received_date: "2026-12-05", remaining_quantity: 0.5, unit_cost_vnd: 25000 },
+    ];
+    const { service } = buildService({
+      async findActiveRecipe(branchId, productId) {
+        if (branchId === 1 && productId === 1) {
+          return { id: 9, name: "Mẻ SG 63", standard_output_quantity: 63, items: recipeItems };
+        }
+        return null;
+      },
+      async getOnHandByIngredients(branchId, ids) {
+        const map = new Map();
+        for (const id of ids) {
+          map.set(id, receipts.filter((r) => r.branch_id === branchId && r.ingredient_id === id).reduce((s, r) => s + r.remaining_quantity, 0));
+        }
+        return map;
+      },
+    });
+    const preview = await service.recipePreview({
+      authUser: BRANCH_OPS_SG,
+      payload: { product_id: 1, branch_id: 1, initial_quantity: 64 },
+    });
+    expect(preview.recipe_id).toBe(9);
+    expect(preview.standard_output_quantity).toBe(63);
+    expect(preview.ratio).toBeCloseTo(1.0159, 4);
+    const hu = preview.lines.find((l) => l.ingredient_id === 5);
+    expect(hu.quantity).toBe(64);
+    expect(hu.on_hand).toBe(120);
+    expect(hu.sufficient).toBe(true);
+    const duong = preview.lines.find((l) => l.ingredient_id === 1);
+    expect(duong.quantity).toBeCloseTo(0.813, 3);
+    expect(duong.on_hand).toBe(0.5);
+    expect(duong.sufficient).toBe(false);
+  });
+
+  it("RECIPE trừ FIFO lô cũ trước, ghi snapshot + ISSUE_BATCH, không ghi cashbook và không bị E4", async () => {
+    const recipeItems = [
+      { ingredient_id: 1, ingredient_name: "Đường", unit: "kg", quantity_per_batch: 0.8 },
+    ];
+    const receipts = [
+      { id: 10, ingredient_id: 1, receipt_code: "PN-01", received_date: "2026-12-01", remaining_quantity: 0.5, unit_cost_vnd: 20000 },
+      { id: 11, ingredient_id: 1, receipt_code: "PN-02", received_date: "2026-12-10", remaining_quantity: 2, unit_cost_vnd: 26000 },
+    ];
+    const cashbookCalls = [];
+    const baseRepo = createMemoryBatchRepo().repo;
+    const wrapped = createBatchService({
+      batchRepository: {
+        ...baseRepo,
+        async findActiveRecipe() {
+          return { id: 9, name: "Mẻ SG 63", standard_output_quantity: 63, items: recipeItems };
+        },
+        async findReceiptsForUpdateByIngredients({ ingredientIds }) {
+          return receipts.filter((r) => ingredientIds.includes(r.ingredient_id) && r.remaining_quantity > 0);
+        },
+        async updateReceiptRemainingBatch(updates) {
+          for (const u of updates) {
+            const row = receipts.find((r) => r.id === u.id);
+            if (row) row.remaining_quantity = u.remainingQuantity;
+          }
+        },
+        async insertBatchIngredients(rows) {
+          return rows.map((r, idx) => ({ id: idx + 1, ...r }));
+        },
+        async insertStockMovements(rows) {
+          return rows;
+        },
+      },
+      cashbookRepository: {
+        async insertCashbookEntry(entry) {
+          cashbookCalls.push(entry);
+          return entry;
+        },
+      },
+    });
+
+    const created = await wrapped.createBatch({
+      authUser: BRANCH_OPS_SG,
+      payload: {
+        product_id: 1,
+        cooked_date: "2026-12-12",
+        initial_quantity: 64,
+        ingredient_cost_source: "RECIPE",
+      },
+    });
+    // 0.5 * 20000 = 10000 + 0.313 * 26000 = 8138 => 18138 / 64 = 283
+    expect(created.ingredient_cost_source).toBe("RECIPE");
+    expect(created.funding_source).toBe("INGREDIENT_STOCK");
+    expect(created.ingredient_cost_vnd).toBe(18138);
+    expect(created.unit_actual_cost_vnd).toBe(283);
+    expect(cashbookCalls).toHaveLength(0);
+    expect(receipts[0].remaining_quantity).toBe(0);
+    expect(receipts[1].remaining_quantity).toBeCloseTo(1.687, 3);
+  });
+
+  it("RECIPE thiếu tồn bất kỳ nguyên liệu nào → ném BIZ-024 kèm chi tiết thiếu", async () => {
+    const wrapped = createBatchService({
+      batchRepository: {
+        ...createMemoryBatchRepo().repo,
+        async withTransaction(fn) { return fn({ tx: true }); },
+        async findBranchById(id) { return id === 1 ? BRANCH_SG : null; },
+        async findProductById(id) { return id === 1 ? PRODUCT : null; },
+        async findActiveRecipe() {
+          return { id: 9, standard_output_quantity: 63, items: [{ ingredient_id: 1, ingredient_name: "Đường", quantity_per_batch: 0.8 }] };
+        },
+        async findReceiptsForUpdateByIngredients() {
+          return [{ id: 10, ingredient_id: 1, receipt_code: "PN-01", received_date: "2026-12-01", remaining_quantity: 0.2, unit_cost_vnd: 20000 }];
+        },
+      },
+    });
+    await expectAppError(
+      wrapped.createBatch({
+        authUser: BRANCH_OPS_SG,
+        payload: { product_id: 1, cooked_date: "2026-12-12", initial_quantity: 64, ingredient_cost_source: "RECIPE" },
+      }),
+      "BIZ-024",
+    );
+  });
+
+  it("RECIPE chặn ingredient_id trùng lặp trong ingredient_usage → ném BIZ-026", async () => {
+    const wrapped = createBatchService({
+      batchRepository: {
+        ...createMemoryBatchRepo().repo,
+        async withTransaction(fn) { return fn({ tx: true }); },
+        async findBranchById(id) { return id === 1 ? BRANCH_SG : null; },
+        async findProductById(id) { return id === 1 ? PRODUCT : null; },
+        async findActiveRecipe() {
+          return { id: 9, standard_output_quantity: 63, items: [{ ingredient_id: 1, ingredient_name: "Đường", quantity_per_batch: 0.8 }] };
+        },
+      },
+    });
+    await expectAppError(
+      wrapped.createBatch({
+        authUser: BRANCH_OPS_SG,
+        payload: {
+          product_id: 1, cooked_date: "2026-12-12", initial_quantity: 64, ingredient_cost_source: "RECIPE",
+          ingredient_usage: [{ ingredient_id: 1, quantity: 0.5 }, { ingredient_id: 1, quantity: 0.3 }],
+        },
+      }),
+      "BIZ-026",
+    );
+  });
+
+  it("RECIPE không có định mức active → ném BIZ-026", async () => {
+    const wrapped = createBatchService({
+      batchRepository: {
+        ...createMemoryBatchRepo().repo,
+        async withTransaction(fn) { return fn({ tx: true }); },
+        async findBranchById(id) { return id === 1 ? BRANCH_SG : null; },
+        async findProductById(id) { return id === 1 ? PRODUCT : null; },
+        async findActiveRecipe() { return null; },
+      },
+    });
+    await expectAppError(
+      wrapped.createBatch({
+        authUser: BRANCH_OPS_SG,
+        payload: { product_id: 1, cooked_date: "2026-12-12", initial_quantity: 64, ingredient_cost_source: "RECIPE" },
+      }),
+      "BIZ-026",
+    );
   });
 });

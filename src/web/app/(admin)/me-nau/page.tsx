@@ -28,6 +28,7 @@ export default function BatchesPage() {
     refetch,
     reloadReferenceData,
     createNewBatch,
+    previewBatchRecipe,
   } = useBatches({ page: 1, limit: 20 });
 
   const canCreate = roleCodes.has("ADMIN") || roleCodes.has("BRANCH_OPS");
@@ -83,6 +84,7 @@ export default function BatchesPage() {
           products={products}
           branches={branches}
           onSubmit={createNewBatch}
+          onPreviewRecipe={previewBatchRecipe}
         />
       )}
 

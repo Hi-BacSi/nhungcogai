@@ -47,6 +47,8 @@ rectangle "Hệ thống Quản trị Những Cô Gái" {
     usecase "UC-06: Theo dõi tồn kho\ntủ lạnh theo lô" as UC06
     usecase "UC-07: Ghi nhận hao hụt\nvà xuất không thu tiền" as UC07
     usecase "UC-08: Cảnh báo lô hàng\nsắp hoặc đã quá hạn" as UC08
+    usecase "UC-38: Nhập kho & tồn kho\nnguyên liệu theo chi nhánh" as UC38
+    usecase "UC-39: Định mức công thức\nmẻ nấu theo chi nhánh" as UC39
   }
 
   package "Đơn hàng & Giao hàng" {
@@ -91,6 +93,8 @@ ADMIN -- UC33
 ADMIN -- UC34
 ADMIN -- UC12
 ADMIN -- UC32
+ADMIN -- UC38
+ADMIN -- UC39
 
 ' -- Sale & CSKH: đơn hàng, gói tháng, CSKH
 SALE -- UC01
@@ -118,6 +122,8 @@ OPS -- UC16
 OPS -- UC18
 OPS -- UC29
 OPS -- UC31
+OPS -- UC38
+OPS -- UC39
 UC08 -- OPS
 UC24 -- OPS
 
@@ -143,6 +149,8 @@ ACC -- UC29
 ACC -- UC30
 ACC -- UC31
 ACC -- UC32
+ACC -- UC38
+ACC -- UC39
 
 ' -- Tác nhân hệ thống ngoài / Thời gian
 UC08 -- TIME

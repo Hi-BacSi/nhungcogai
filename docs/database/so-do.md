@@ -1,12 +1,12 @@
-# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5)
+# Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.7)
 
-> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **Phạm vi v1.2 (`UC-25`, `UC-26`)**, **Phạm vi v1.3 (`UC-35`, `UC-36`)**, **Phạm vi v1.4 (`UC-37`)** và **Phạm vi v1.5 (`UC-33`)**
-> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`**; v1.4 tạo **`007_v1_4_historical_orders`**; v1.5 sẽ tạo **`008_v1_5_user_management`** (bổ sung thuần `ck_audit_logs_action_type`, không sửa `001`–`007`, tương thích ngược 100% khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
+> Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **Phạm vi v1.2 (`UC-25`, `UC-26`)**, **Phạm vi v1.3 (`UC-35`, `UC-36`)**, **Phạm vi v1.4 (`UC-37`)**, **Phạm vi v1.5 (`UC-33`)** và **Phạm vi v1.7 (`UC-38`, `UC-39`)**
+> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`**; v1.4 tạo **`007_v1_4_historical_orders`**; v1.5 tạo **`008_v1_5_user_management`**; v1.6 tạo **`009_v1_6_accountant_branch_scope`**; v1.7 tạo **`010_v1_7_ingredient_inventory_recipes`** (thuần bổ sung, không sửa `001`–`009`, tương thích ngược 100% khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
 
 | | |
 |---|---|
-| **Phiên bản** | 1.5 (Bản đầu + Đợt nâng cấp v1.1 + v1.2 + v1.3 + v1.4 + v1.5) |
-| **Cập nhật lần cuối** | 2026-12-23 |
+| **Phiên bản** | 1.7 (Bản đầu + Đợt nâng cấp v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.6 + v1.7) |
+| **Cập nhật lần cuối** | 2026-12-24 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
@@ -14,7 +14,7 @@
 
 ## 1. Danh sách bảng & quan hệ `1-n`, `n-n` (suy từ 8 UC BẢN ĐẦU)
 
-Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ sung ở v1.1**: `inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations` + **2 bảng mới bổ sung ở v1.2**: `care_reminders`, `customer_care_logs`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches`, `batch_allocations`, `inventory_losses`, `operating_expenses`, `marketing_expense_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
+Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ sung ở v1.1**: `inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations` + **2 bảng mới bổ sung ở v1.2**: `care_reminders`, `customer_care_logs` + **6 bảng mới bổ sung ở v1.7**: `ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches`, `batch_allocations`, `inventory_losses`, `operating_expenses`, `marketing_expense_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
 
 | # | Tên bảng | Use Case liên quan | Vai trò | Số dòng dự kiến (v1.0) | Ghi chú |
 |---|---|---|---|---|---|
@@ -35,13 +35,19 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | 15 | `audit_logs` | Log nền `UC-34` (gắn `UC-01`, `UC-02`, `UC-09`, `UC-14`, `UC-16`) | Nhật ký thao tác nhạy cảm & truy cập bị từ chối `AUTH-002` | Tăng dần (append-only) | Không có API sửa/xóa |
 | 16 | `customer_loyalty_ledgers` | `UC-09`, `UC-16` | **Sổ cái Thẻ tích điểm** (append-only): cộng/trừ/hoàn lần tích theo từng đơn | 1–2 dòng/đơn đủ điều kiện | `customers.loyalty_stamp_count` là cache đồng bộ cùng transaction |
 | 17 | `inventory_losses` | `UC-07`, `UC-32` | **Sổ hao hụt & xuất không thu tiền** (append-only): ghi nhận xuất hộp theo lô và bút toán điều chỉnh mới | 1–5 dòng/tuần | Trừ tồn lô `FOR UPDATE`, tính thiệt hại theo `unit_actual_cost_vnd`
-| 18 | `cashbook_entries` | `UC-31`, `UC-32` | **Sổ quỹ thu chi chi nhánh** (append-only): dòng tiền vào/ra tách `CASH`/`BANK_TRANSFER` | 5–30 dòng/ngày | Gom tự động từ thu đơn, mẻ nấu, phiếu chi, marketing, nộp thu hộ
+| 18 | `cashbook_entries` | `UC-31`, `UC-32` | **Sổ quỹ thu chi chi nhánh** (append-only): dòng tiền vào/ra tách `CASH`/`BANK_TRANSFER` | 5–30 dòng/ngày | Gom tự động từ thu đơn, mẻ nấu, phiếu chi, marketing, nộp thu hộ; v1.7 thêm `INGREDIENT_RECEIPT`
 | 19 | `cod_remittances` | `UC-31` | **Phiếu nộp tiền thu hộ của Shipper** (append-only): đối chiếu thực nộp và chênh lệch | 1–3 dòng/ngày | `variance_vnd` cột sinh tự động; bắt buộc `note` khi lệch
 | 20 | `operating_expenses` | `UC-29`, `UC-31`, `UC-32` | **Phiếu chi vận hành chi nhánh**: lập `Chờ duyệt` → duyệt/từ chối | 3–10 phiếu/tháng | Duyệt từ `BRANCH_FUND` trừ quỹ chi nhánh & cộng chi phí `UC-32`
 | 21 | `marketing_expenses` | `UC-30`, `UC-31`, `UC-32` | **Khoản chi marketing theo chi nhánh** (đầu phiếu tổng) | 1–5 khoản/tháng | Kèm các dòng phân bổ theo từng chi nhánh
 | 22 | `marketing_expense_allocations` | `UC-30`, `UC-32` | **Bảng phân bổ chi phí marketing** (append-only, 1-n từ đầu phiếu sang chi nhánh) | 1–2 dòng/phiếu | Tổng phân bổ phải bằng tổng khoản chi |
 | 23 | `care_reminders` | `UC-25`, `UC-26` | **Lịch nhắc gọi khách hàng mua lại** (`PENDING` → `COMPLETED` / `SUPERSEDED` / `CANCELLED`) | 3–20 dòng/ngày | Tự tạo trong transaction hoàn tất đơn theo 5 mốc số hộp; tối đa 1 nhắc `PENDING`/khách; hỗ trợ nhắc nối tiếp (`parent_reminder_id`)
 | 24 | `customer_care_logs` | `UC-26` | **Lịch sử chăm sóc khách hàng** (append-only): 4 kết quả chăm sóc, ghi chú bổ sung, bật lại chăm sóc | 1–3 dòng/khách/tháng | Lưu ngày gọi, người gọi, kết quả, lý do khẩu vị, ngày hẹn lại; khóa ghi 1 kết quả/nhắc việc |
+| 25 | `ingredients` | `UC-38`, `UC-39` | **Danh mục nguyên liệu** (đường, muối, sữa đặc, sữa tươi, hũ đựng, nếp cẩm) | 6–30 | Đơn vị nhập (`kg`, `hộp`, `hũ`); unique active theo `code` và `LOWER(name)` |
+| 26 | `ingredient_receipts` | `UC-38`, `UC-04` | **Phiếu nhập kho = lô nhập FIFO** theo chi nhánh (`remaining_quantity`, `unit_cost_vnd`) | 5–20/tháng | Không quản lý hạn dùng nguyên liệu (`8A`); index FIFO `(branch_id, ingredient_id, received_date ASC, created_at ASC, id ASC)` |
+| 27 | `ingredient_stock_movements` | `UC-38`, `UC-04` | **Sổ xuất/nhập/điều chỉnh nguyên liệu** (append-only) | 5–30/tháng | `RECEIPT` / `ISSUE_BATCH` / `ADJUSTMENT`; unique chống ghi trùng theo `(production_batch_id, ingredient_receipt_id, movement_type)` |
+| 28 | `product_recipes` | `UC-39`, `UC-04` | **Định mức công thức theo `(chi nhánh, sản phẩm)`** | 1–5 | `standard_output_quantity` mặc định 63; sửa trực tiếp (`5A`) |
+| 29 | `recipe_items` | `UC-39` | **Dòng nguyên liệu của định mức** | 4–15 | `quantity_per_batch NUMERIC(12,3) > 0`; unique active `(recipe_id, ingredient_id)` |
+| 30 | `production_batch_ingredients` | `UC-04`, `UC-32` | **Snapshot nguyên liệu/lô đã xuất của mẻ** (append-only) | 4–15/mẻ | Lưu `quantity_used`, `unit_cost_vnd`, `total_cost_vnd` theo từng lô FIFO (`1B`) |
 
 ### Bảng tóm tắt các quan hệ `1-n` và `n-n`
 
@@ -67,6 +73,11 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `1-n` | `branches`, `customers`, `orders`, `users` → `care_reminders` | `care_reminders` | 1 khách / đơn hoàn tất / chi nhánh / Sale phụ trách sinh ra các lịch nhắc gọi mua lại |
 | `1-n` | `care_reminders` → `care_reminders` | `care_reminders` | 1 nhắc việc có thể sinh nhắc nối tiếp (`parent_reminder_id`) khi khách còn hàng hoặc chưa liên lạc được |
 | `1-n` | `branches`, `customers`, `care_reminders`, `users` → `customer_care_logs` | `customer_care_logs` | 1 khách / nhắc việc / người gọi phát sinh nhiều dòng lịch sử chăm sóc |
+| `1-n` | `branches`, `ingredients` → `ingredient_receipts` | `ingredient_receipts` | 1 chi nhánh / nguyên liệu có nhiều phiếu nhập (lô FIFO) |
+| `1-n` | `branches`, `ingredients`, `ingredient_receipts`, `production_batches`, `users` → `ingredient_stock_movements` | `ingredient_stock_movements` | Mỗi lần nhập/xuất/điều chỉnh nguyên liệu là 1 dòng sổ cái |
+| `1-n` | `branches`, `products`, `users` → `product_recipes` | `product_recipes` | 1 chi nhánh / sản phẩm có định mức công thức |
+| `1-n` | `product_recipes`, `ingredients` → `recipe_items` | `recipe_items` | 1 định mức gồm nhiều dòng nguyên liệu |
+| `1-n` | `production_batches`, `ingredients`, `ingredient_receipts`, `product_recipes` → `production_batch_ingredients` | `production_batch_ingredients` | Snapshot lô nguyên liệu xuất FIFO cho 1 mẻ nấu |
 
 ---
 
@@ -243,14 +254,16 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `remaining_quantity` | `INTEGER` | Không | — | Số hộp còn lại trong tủ (cache có chủ đích; trừ qua `FOR UPDATE` cùng `batch_allocations`) |
 | `ingredient_cost_vnd` | `INTEGER` | Không | — | Tổng chi phí nguyên liệu của mẻ (VND) |
 | `unit_actual_cost_vnd` | `INTEGER` | Không | — | Giá vốn thực tế/hộp làm tròn VND (`ingredient_cost_vnd / initial_quantity`) |
-| `funding_source` | `TEXT` | Không | `'BRANCH_FUND'` | Nguồn chi nguyên liệu: `BRANCH_FUND` · `EXTERNAL_OUT_OF_POCKET` |
+| `funding_source` | `TEXT` | Không | `'BRANCH_FUND'` | Nguồn chi nguyên liệu: `BRANCH_FUND` · `EXTERNAL_OUT_OF_POCKET` · `INGREDIENT_STOCK` *(v1.7: mẻ lấy nguyên liệu từ kho, không ghi lại `cashbook_entries`)* |
+| `recipe_id` | `BIGINT` | Có | `NULL` | **v1.7 (`UC-04`)**: Định mức áp dụng khi `ingredient_cost_source = 'RECIPE'` |
+| `ingredient_cost_source` | `TEXT` | Không | `'MANUAL'` | **v1.7 (`UC-04`)**: Nguồn chi phí nguyên liệu: `MANUAL` (nhập tay) · `RECIPE` (theo định mức kho) |
 | `purchase_note` | `TEXT` | Có | `NULL` | Ghi chú nơi mua (vd: `Bách Hóa Xanh`) |
 | `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
 | `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
 | `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
 
-- **Khóa ngoại:** `fk_production_batches_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_production_batches_product_id: product_id → products(id) ON DELETE RESTRICT`, `fk_production_batches_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_production_batches: PRIMARY KEY (id)`, `ck_production_batches_batch_code_not_blank: CHECK (length(trim(batch_code)) > 0)`, `ck_production_batches_initial_quantity_positive: CHECK (initial_quantity > 0)`, `ck_production_batches_remaining_quantity_range: CHECK (remaining_quantity >= 0 AND remaining_quantity <= initial_quantity)`, `ck_production_batches_ingredient_cost_positive: CHECK (ingredient_cost_vnd > 0)`, `ck_production_batches_unit_actual_cost_positive: CHECK (unit_actual_cost_vnd > 0)`, `ck_production_batches_expires_after_cooked_date: CHECK (expires_at > cooked_date::timestamptz)`, `ck_production_batches_funding_source: CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET'))`.
+- **Khóa ngoại:** `fk_production_batches_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_production_batches_product_id: product_id → products(id) ON DELETE RESTRICT`, `fk_production_batches_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`, `fk_production_batches_recipe_id: recipe_id → product_recipes(id) ON DELETE RESTRICT` *(v1.7)*.
+- **Ràng buộc:** `pk_production_batches: PRIMARY KEY (id)`, `ck_production_batches_batch_code_not_blank: CHECK (length(trim(batch_code)) > 0)`, `ck_production_batches_initial_quantity_positive: CHECK (initial_quantity > 0)`, `ck_production_batches_remaining_quantity_range: CHECK (remaining_quantity >= 0 AND remaining_quantity <= initial_quantity)`, `ck_production_batches_ingredient_cost_positive: CHECK (ingredient_cost_vnd > 0)`, `ck_production_batches_unit_actual_cost_positive: CHECK (unit_actual_cost_vnd > 0)`, `ck_production_batches_expires_after_cooked_date: CHECK (expires_at > cooked_date::timestamptz)`, `ck_production_batches_funding_source: CHECK (funding_source IN ('BRANCH_FUND', 'EXTERNAL_OUT_OF_POCKET', 'INGREDIENT_STOCK'))` *(v1.7 mở rộng)*, `ck_production_batches_ingredient_cost_source: CHECK (ingredient_cost_source IN ('MANUAL', 'RECIPE'))` *(v1.7)*.
 
 - **Chỉ mục:** `uq_production_batches_batch_code_active`, `idx_production_batches_branch_product_expires`.
 
@@ -452,7 +465,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE', 'HISTORICAL_ORDER_CREATED', 'USER_CREATED', 'USER_UPDATED', 'USER_STATUS_CHANGED', 'USER_PASSWORD_RESET', 'USER_SESSIONS_REVOKED'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE', 'HISTORICAL_ORDER_CREATED', 'USER_CREATED', 'USER_UPDATED', 'USER_STATUS_CHANGED', 'USER_PASSWORD_RESET', 'USER_SESSIONS_REVOKED', 'INGREDIENT_CREATED', 'INGREDIENT_RECEIPT_RECORDED', 'INGREDIENT_STOCK_ADJUSTED', 'RECIPE_CREATED', 'RECIPE_UPDATED'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
@@ -520,7 +533,7 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_cashbook_entries_branch_id: branch_id → branches(id) ON DELETE RESTRICT`, `fk_cashbook_entries_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_cashbook_entries: PRIMARY KEY (id)`, `ck_cashbook_entries_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_cashbook_entries_direction: CHECK (direction IN ('IN', 'OUT'))`, `ck_cashbook_entries_payment_channel: CHECK (payment_channel IN ('CASH', 'BANK_TRANSFER'))`, `ck_cashbook_entries_source_type: CHECK (source_type IN ('ORDER_PAYMENT', 'ORDER_PAYMENT_REVERSAL', 'BATCH_INGREDIENT', 'OPERATING_EXPENSE', 'MARKETING_EXPENSE', 'COD_REMITTANCE', 'OPENING_BALANCE'))`, `ck_cashbook_entries_amount_positive: CHECK (amount_vnd > 0)`.
+- **Ràng buộc:** `pk_cashbook_entries: PRIMARY KEY (id)`, `ck_cashbook_entries_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_cashbook_entries_direction: CHECK (direction IN ('IN', 'OUT'))`, `ck_cashbook_entries_payment_channel: CHECK (payment_channel IN ('CASH', 'BANK_TRANSFER'))`, `ck_cashbook_entries_source_type: CHECK (source_type IN ('ORDER_PAYMENT', 'ORDER_PAYMENT_REVERSAL', 'BATCH_INGREDIENT', 'OPERATING_EXPENSE', 'MARKETING_EXPENSE', 'COD_REMITTANCE', 'OPENING_BALANCE', 'INGREDIENT_RECEIPT'))`, `ck_cashbook_entries_amount_positive: CHECK (amount_vnd > 0)`.
 - **Chỉ mục:** `uq_cashbook_entries_source` (`UNIQUE (source_type, source_id) WHERE source_id IS NOT NULL`), `idx_cashbook_entries_branch_occurred`.
 
 ### 3.19 `cod_remittances` — Phiếu nộp tiền thu hộ của Shipper (append-only, `UC-31`)
@@ -653,6 +666,110 @@ Hệ thống hiện gồm **24 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 - **Ràng buộc:** `pk_customer_care_logs: PRIMARY KEY (id)`, `ck_customer_care_logs_outcome_code: CHECK (outcome_code IN ('REORDERED', 'STILL_HAS_STOCK', 'TASTE_MISMATCH', 'UNREACHABLE', 'NOTE_ADDED', 'CARE_RESUMED'))`, `ck_customer_care_logs_taste_reason`, `ck_customer_care_logs_follow_up_date`, `ck_customer_care_logs_note_required`.
 - **Chỉ mục:** `uq_customer_care_logs_reminder_outcome` (`UNIQUE (care_reminder_id) WHERE care_reminder_id IS NOT NULL AND outcome_code IN ('REORDERED', 'STILL_HAS_STOCK', 'TASTE_MISMATCH', 'UNREACHABLE') AND deleted_at IS NULL`), `idx_customer_care_logs_customer_contacted` (`(customer_id, contacted_at DESC, id DESC) WHERE deleted_at IS NULL`), `idx_customer_care_logs_actor_contacted` (`(actor_user_id, contacted_at DESC) WHERE deleted_at IS NULL`).
 
+### 3.25 `ingredients` — Danh mục nguyên liệu *(v1.7, `UC-38`)*
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `code` | `TEXT` | Không | — | Mã nguyên liệu (`DUONG`, `MUOI`, `SUA_DAC`, `SUA_TUOI`, `HU_DUNG`, `NEP_CAM`) |
+| `name` | `TEXT` | Không | — | Tên nguyên liệu |
+| `unit` | `TEXT` | Không | — | Đơn vị nhập (`kg`, `hộp`, `hũ`) |
+| `is_active` | `BOOLEAN` | Không | `true` | Đang sử dụng hay không |
+| `created_at`, `updated_at`, `deleted_at` | `timestamptz` | — | `NOW()` / `NULL` | 4 cột kiểm toán chuẩn |
+
+- **Khóa ngoại:** Không có. `ck_ingredients_code_name_unit_not_blank`; `uq_ingredients_code_active`, `uq_ingredients_name_active`.
+
+### 3.26 `ingredient_receipts` — Phiếu nhập kho = lô nhập FIFO *(v1.7, `UC-38`)*
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh nhập kho |
+| `ingredient_id` | `BIGINT` | Không | — | Nguyên liệu |
+| `created_by_user_id` | `BIGINT` | Không | — | Người nhập |
+| `receipt_code` | `TEXT` | Không | — | Mã phiếu nhập (`PN-SG-20261224-01`) |
+| `received_date` | `DATE` | Không | — | Ngày nhập (không tương lai) |
+| `quantity_received` | `NUMERIC(12,3)` | Không | — | Số lượng nhập (`> 0`) |
+| `remaining_quantity` | `NUMERIC(12,3)` | Không | — | Số lượng còn lại của lô (`0..quantity_received`; cache có chủ đích) |
+| `unit_cost_vnd` | `INTEGER` | Không | — | Đơn giá nhập (VND/đơn vị) |
+| `total_cost_vnd` | `INTEGER` | Không | — | Tổng tiền lô (`ROUND(quantity_received * unit_cost_vnd)`) |
+| `funding_source` | `TEXT` | Không | `'BRANCH_FUND'` | `BRANCH_FUND` · `EXTERNAL_OUT_OF_POCKET` |
+| `payment_channel` | `TEXT` | Không | `'CASH'` | `CASH` · `BANK_TRANSFER` |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú |
+| `created_at`, `updated_at`, `deleted_at` | `timestamptz` | — | `NOW()` / `NULL` | 4 cột kiểm toán chuẩn |
+
+- **Khóa ngoại:** `branch_id → branches(id)`, `ingredient_id → ingredients(id)`, `created_by_user_id → users(id)` (`ON DELETE RESTRICT`).
+- **Ràng buộc:** `ck_ingredient_receipts_remaining_range: CHECK (remaining_quantity >= 0 AND remaining_quantity <= quantity_received)`, `ck_ingredient_receipts_amount_positive: CHECK (quantity_received > 0 AND unit_cost_vnd > 0 AND total_cost_vnd > 0)`.
+- **Chỉ mục:** `uq_ingredient_receipts_code_active`, `idx_ingredient_receipts_fifo` (`(branch_id, ingredient_id, received_date ASC, created_at ASC, id ASC) WHERE remaining_quantity > 0 AND deleted_at IS NULL`).
+
+### 3.27 `ingredient_stock_movements` — Sổ xuất/nhập/điều chỉnh nguyên liệu (append-only, `UC-38`, `UC-04`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh |
+| `ingredient_id` | `BIGINT` | Không | — | Nguyên liệu |
+| `ingredient_receipt_id` | `BIGINT` | Có | `NULL` | Lô nhập liên quan |
+| `production_batch_id` | `BIGINT` | Có | `NULL` | Mẻ nấu liên quan (`ISSUE_BATCH`) |
+| `created_by_user_id` | `BIGINT` | Không | — | Người thực hiện |
+| `movement_type` | `TEXT` | Không | — | `RECEIPT` · `ISSUE_BATCH` · `ADJUSTMENT` |
+| `quantity_delta` | `NUMERIC(12,3)` | Không | — | Thay đổi có dấu (`<> 0`) |
+| `unit_cost_vnd` | `INTEGER` | Không | — | Đơn giá xuất/nhập (`> 0`) |
+| `total_value_vnd` | `INTEGER` | Không | — | Thành tiền (`> 0`) |
+| `reason_code` | `TEXT` | Có | `NULL` | Lý do điều chỉnh (bắt buộc khi `ADJUSTMENT`) |
+| `note` | `TEXT` | Có | `NULL` | Ghi chú |
+| `occurred_at` | `timestamptz` | Không | `NOW()` | Thời điểm phát sinh |
+| `created_at`, `updated_at`, `deleted_at` | `timestamptz` | — | `NOW()` / `NULL` | `ck_ingredient_stock_movements_not_soft_deleted: CHECK (deleted_at IS NULL)` |
+
+- **Khóa ngoại:** `branch_id → branches(id)`, `ingredient_id → ingredients(id)`, `ingredient_receipt_id → ingredient_receipts(id)`, `production_batch_id → production_batches(id)`, `created_by_user_id → users(id)`.
+- **Chỉ mục:** `uq_ingredient_stock_movements_issue` (`UNIQUE (production_batch_id, ingredient_receipt_id, movement_type) WHERE production_batch_id IS NOT NULL AND ingredient_receipt_id IS NOT NULL AND movement_type = 'ISSUE_BATCH'`), `idx_ingredient_stock_movements_branch_occurred` (`(branch_id, ingredient_id, occurred_at DESC) WHERE deleted_at IS NULL`).
+
+### 3.28 `product_recipes` — Định mức công thức theo `(chi nhánh, sản phẩm)` *(v1.7, `UC-39`)*
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `branch_id` | `BIGINT` | Không | — | Chi nhánh áp định mức |
+| `product_id` | `BIGINT` | Không | — | Sản phẩm |
+| `created_by_user_id` | `BIGINT` | Không | — | Người tạo |
+| `name` | `TEXT` | Không | — | Tên định mức |
+| `standard_output_quantity` | `INTEGER` | Không | `63` | Số hộp chuẩn cho 1 mẻ (`> 0`) |
+| `is_active` | `BOOLEAN` | Không | `true` | Định mức đang áp dụng |
+| `created_at`, `updated_at`, `deleted_at` | `timestamptz` | — | `NOW()` / `NULL` | 4 cột kiểm toán chuẩn |
+
+- **Khóa ngoại:** `branch_id → branches(id)`, `product_id → products(id)`, `created_by_user_id → users(id)`.
+- **Chỉ mục:** `uq_product_recipes_branch_product_active` (`UNIQUE (branch_id, product_id) WHERE is_active = true AND deleted_at IS NULL`), `uq_product_recipes_branch_name_active`.
+
+### 3.29 `recipe_items` — Dòng nguyên liệu của định mức *(v1.7, `UC-39`)*
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `recipe_id` | `BIGINT` | Không | — | Định mức cha |
+| `ingredient_id` | `BIGINT` | Không | — | Nguyên liệu |
+| `quantity_per_batch` | `NUMERIC(12,3)` | Không | — | Lượng tiêu hao cho 1 mẻ chuẩn (`> 0`) |
+| `created_at`, `updated_at`, `deleted_at` | `timestamptz` | — | `NOW()` / `NULL` | 4 cột kiểm toán chuẩn |
+
+- **Khóa ngoại:** `recipe_id → product_recipes(id)`, `ingredient_id → ingredients(id)`.
+- **Chỉ mục:** `uq_recipe_items_recipe_ingredient_active` (`UNIQUE (recipe_id, ingredient_id) WHERE deleted_at IS NULL`).
+
+### 3.30 `production_batch_ingredients` — Snapshot lô nguyên liệu xuất FIFO của mẻ (append-only, `UC-04`, `UC-32`)
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `production_batch_id` | `BIGINT` | Không | — | Mẻ nấu |
+| `ingredient_id` | `BIGINT` | Không | — | Nguyên liệu |
+| `ingredient_receipt_id` | `BIGINT` | Không | — | Lô nhập được xuất (`1B`) |
+| `recipe_id` | `BIGINT` | Có | `NULL` | Định mức áp dụng |
+| `quantity_used` | `NUMERIC(12,3)` | Không | — | Lượng xuất từ lô (`> 0`) |
+| `unit_cost_vnd` | `INTEGER` | Không | — | Đơn giá lô chụp tại thời điểm xuất |
+| `total_cost_vnd` | `INTEGER` | Không | — | Thành tiền dòng (`> 0`) |
+| `created_at`, `updated_at`, `deleted_at` | `timestamptz` | — | `NOW()` / `NULL` | `CHECK (deleted_at IS NULL)` |
+
+- **Khóa ngoại:** `production_batch_id → production_batches(id)`, `ingredient_id → ingredients(id)`, `ingredient_receipt_id → ingredient_receipts(id)`, `recipe_id → product_recipes(id)`.
+- **Chỉ mục:** `uq_production_batch_ingredients_batch_receipt` (`UNIQUE (production_batch_id, ingredient_receipt_id) WHERE deleted_at IS NULL`), `idx_production_batch_ingredients_batch`.
+
 ---
 
 ## 4. Sơ đồ thực thể (Mermaid ERD)
@@ -723,6 +840,22 @@ erDiagram
     care_reminders ||--o{ customer_care_logs : records
     customers ||--o{ customer_care_logs : has_care_history
     users ||--o{ customer_care_logs : performs
+
+    branches ||--o{ ingredient_receipts : stores
+    ingredients ||--o{ ingredient_receipts : received_as
+    users ||--o{ ingredient_receipts : creates
+    branches ||--o{ ingredient_stock_movements : tracks
+    ingredients ||--o{ ingredient_stock_movements : moves
+    ingredient_receipts ||--o{ ingredient_stock_movements : from_lot
+    production_batches ||--o{ ingredient_stock_movements : consumes
+    branches ||--o{ product_recipes : defines
+    products ||--o{ product_recipes : recipe_for
+    product_recipes ||--o{ recipe_items : contains
+    ingredients ||--o{ recipe_items : measured_in
+    production_batches ||--o{ production_batch_ingredients : snapshots
+    ingredient_receipts ||--o{ production_batch_ingredients : issued_from
+    ingredients ||--o{ production_batch_ingredients : uses
+    product_recipes ||--o{ production_batch_ingredients : based_on
 ```
 
 ---
@@ -785,6 +918,24 @@ erDiagram
 | `uq_customer_care_logs_reminder_outcome` | `customer_care_logs(care_reminder_id) WHERE care_reminder_id IS NOT NULL AND outcome_code IN ('REORDERED', 'STILL_HAS_STOCK', 'TASTE_MISMATCH', 'UNREACHABLE') AND deleted_at IS NULL` | Partial Unique | `UC-26` E5: khóa cứng mỗi nhắc việc chỉ ghi tối đa 1 kết quả chăm sóc, chống gửi đúp song song |
 | `idx_customer_care_logs_customer_contacted` | `customer_care_logs(customer_id, contacted_at DESC, id DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-26` TC-108: hiển thị lịch sử chăm sóc khách theo thời gian giảm dần |
 | `idx_customer_care_logs_actor_contacted` | `customer_care_logs(actor_user_id, contacted_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-26`: tra cứu lịch sử chăm sóc theo người thực hiện
+| `uq_ingredients_code_active` | `ingredients(code) WHERE deleted_at IS NULL` | Partial Unique | `UC-38`, `UC-39`: seed 6 nguyên liệu mẫu và chặn trùng mã nguyên liệu (`BIZ-025`) |
+| `uq_ingredients_name_active` | `ingredients(LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-38`, `UC-39`: chặn trùng tên nguyên liệu không phân biệt hoa thường (`BIZ-025`) |
+| `idx_ingredient_receipts_fifo` | `ingredient_receipts(branch_id, ingredient_id, received_date ASC, created_at ASC, id ASC) WHERE remaining_quantity > 0 AND deleted_at IS NULL` | Partial Index | `UC-04`, `UC-38`: khóa và xuất lô FIFO cũ nhất trước khi trừ tồn nguyên liệu (`1B`) |
+| `uq_ingredient_receipts_code_active` | `ingredient_receipts(receipt_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-38`: chống trùng mã phiếu nhập (`BIZ-025`) |
+| `uq_ingredient_stock_movements_issue` | `ingredient_stock_movements(production_batch_id, ingredient_receipt_id, movement_type) WHERE production_batch_id IS NOT NULL AND ingredient_receipt_id IS NOT NULL AND movement_type = 'ISSUE_BATCH'` | Partial Unique | `UC-04`: chống ghi trùng xuất cùng lô cho cùng mẻ |
+| `idx_ingredient_stock_movements_branch_occurred` | `ingredient_stock_movements(branch_id, ingredient_id, occurred_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-38`: lịch sử xuất/nhập/điều chỉnh theo chi nhánh + nguyên liệu |
+| `uq_product_recipes_branch_product_active` | `product_recipes(branch_id, product_id) WHERE is_active = true AND deleted_at IS NULL` | Partial Unique | `UC-39`, `UC-04`: tối đa 1 định mức active cho `(chi nhánh, sản phẩm)` |
+| `uq_product_recipes_branch_name_active` | `product_recipes(branch_id, LOWER(name)) WHERE deleted_at IS NULL` | Partial Unique | `UC-39`: chống trùng tên định mức trong cùng chi nhánh (`BIZ-025`) |
+| `uq_recipe_items_recipe_ingredient_active` | `recipe_items(recipe_id, ingredient_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-39`: mỗi nguyên liệu tối đa 1 dòng trong định mức |
+| `uq_production_batch_ingredients_batch_receipt` | `production_batch_ingredients(production_batch_id, ingredient_receipt_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-04`: chống ghi trùng snapshot lô cho cùng mẻ |
+| `idx_production_batch_ingredients_batch` | `production_batch_ingredients(production_batch_id) WHERE deleted_at IS NULL` | Partial Index | `UC-04`, `UC-32`: tải chi tiết nguyên liệu/lô đã xuất của mẻ nấu
+| `idx_ingredient_receipts_fifo` | `ingredient_receipts(branch_id, ingredient_id, received_date ASC, created_at ASC, id ASC) WHERE remaining_quantity > 0 AND deleted_at IS NULL` | Partial Index | `UC-04`, `UC-38`: khóa và xuất lô FIFO cũ nhất trước khi trừ tồn nguyên liệu (`1B`) |
+| `uq_ingredient_receipts_code_active` | `ingredient_receipts(receipt_code) WHERE deleted_at IS NULL` | Partial Unique | `UC-38`: chống trùng mã phiếu nhập (`BIZ-025`) |
+| `uq_ingredient_stock_movements_issue` | `ingredient_stock_movements(production_batch_id, ingredient_receipt_id, movement_type) WHERE production_batch_id IS NOT NULL AND ingredient_receipt_id IS NOT NULL AND movement_type = 'ISSUE_BATCH'` | Partial Unique | `UC-04`: chống ghi trùng xuất cùng lô cho cùng mẻ |
+| `idx_ingredient_stock_movements_branch_occurred` | `ingredient_stock_movements(branch_id, ingredient_id, occurred_at DESC) WHERE deleted_at IS NULL` | Partial Index | `UC-38`: lịch sử xuất/nhập/điều chỉnh theo chi nhánh + nguyên liệu |
+| `uq_product_recipes_branch_product_active` | `product_recipes(branch_id, product_id) WHERE is_active = true AND deleted_at IS NULL` | Partial Unique | `UC-39`, `UC-04`: tối đa 1 định mức active cho `(chi nhánh, sản phẩm)` |
+| `uq_recipe_items_recipe_ingredient_active` | `recipe_items(recipe_id, ingredient_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-39`: mỗi nguyên liệu tối đa 1 dòng trong định mức |
+| `uq_production_batch_ingredients_batch_receipt` | `production_batch_ingredients(production_batch_id, ingredient_receipt_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-04`: chống ghi trùng snapshot lô cho cùng mẻ |
 
 ---
 
@@ -856,6 +1007,16 @@ erDiagram
 
 ---
 
+## 5G. Kế hoạch file migration mới cho v1.7 (`010_v1_7_ingredient_inventory_recipes`, không sửa `001`–`009`)
+
+> **Ràng buộc tương thích ngược:** giữ nguyên tuyệt đối `001`–`009`. Migration `010` **thuần bổ sung** 6 bảng mới (`ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients`), 3 cột mới trên `production_batches` (`recipe_id`, `ingredient_cost_source`, mở rộng `funding_source` thêm `INGREDIENT_STOCK`), mở rộng `ck_cashbook_entries_source_type` thêm `INGREDIENT_RECEIPT` và mở rộng `ck_audit_logs_action_type` từ 35 lên **40 mã** (`INGREDIENT_CREATED`, `INGREDIENT_RECEIPT_RECORDED`, `INGREDIENT_STOCK_ADJUSTED`, `RECIPE_CREATED`, `RECIPE_UPDATED`). Các `CHECK` chỉ nới rộng theo chiều bao trên tập cũ → mã nguồn `v1.6.1` vẫn tương thích 100%.
+
+- **Tệp `src/api/db/migrations/010_v1_7_ingredient_inventory_recipes.up.sql`:** tạo 6 bảng + `fk_`/`ck_`/index `uq_`/`idx_`; `ALTER TABLE production_batches` thêm cột + FK + mở rộng `ck_production_batches_funding_source` + thêm `ck_production_batches_ingredient_cost_source`; `ALTER TABLE cashbook_entries` mở rộng `ck_cashbook_entries_source_type`; `ALTER TABLE audit_logs` mở rộng `ck_audit_logs_action_type` lên 40 mã.
+- **Tệp `src/api/db/migrations/010_v1_7_ingredient_inventory_recipes.down.sql`:** khôi phục `ck_audit_logs_action_type` về 35 mã, `ck_cashbook_entries_source_type` bỏ `INGREDIENT_RECEIPT`, `production_batches` bỏ 3 cột/2 CHECK/FK, rồi `DROP TABLE` theo thứ tự ngược (`production_batch_ingredients`, `recipe_items`, `product_recipes`, `ingredient_stock_movements`, `ingredient_receipts`, `ingredients`).
+- **Kiểm chứng:** chạy `up → down → up` trên PostgreSQL 16 tạm (`9 → 10 → 9 → 10` migration), xác nhận 30 bảng và 40 mã `audit_logs`.
+
+---
+
 ## 6. Quyết định thiết kế đã chốt (2026-12-13, bổ sung 2026-12-14)
 
 > Các quyết định kỹ thuật sau đã được Chủ dự án xác nhận ngày 2026-12-13 làm chuẩn viết migration SQL ở Giai đoạn 4.
@@ -896,4 +1057,4 @@ erDiagram
 | 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** bổ sung `orders.is_historical` + `orders.historical_cogs_vnd` + 2 `ck_orders_historical_*` + `idx_orders_is_historical`, nới `ck_orders_delivery_requires_address`/`ck_orders_delivery_requires_customer` cho `is_historical = true`; mở rộng `ck_audit_logs_action_type` 29 → **30 mã** (`HISTORICAL_ORDER_CREATED`); vẫn **24 bảng**, tạo `007_v1_4_historical_orders.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** không thêm bảng/cột mới (vẫn **24 bảng**, dùng sẵn `users`, `roles`, `user_branch_roles`, `user_sessions`); mở rộng `ck_audit_logs_action_type` 30 → **35 mã** (`USER_CREATED`, `USER_UPDATED`, `USER_STATUS_CHANGED`, `USER_PASSWORD_RESET`, `USER_SESSIONS_REVOKED`); tạo `008_v1_5_user_management.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`6A`):** cập nhật `roles` (`ACCOUNTANT`: `is_global_scope_required = false`, `is_single_branch_required = true`); chuyển các dòng `user_branch_roles` đang hoạt động có `ACCOUNTANT / GLOBAL` sang `BRANCH / SG`; vẫn **24 bảng**, tạo `009_v1_6_accountant_branch_scope.{up,down}.sql` idempotent tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
-| 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`6A`):** cập nhật `roles` (`ACCOUNTANT`: `is_global_scope_required = false`, `is_single_branch_required = true`); chuyển các dòng `user_branch_roles` đang hoạt động có `ACCOUNTANT / GLOBAL` sang `BRANCH / SG`; vẫn **24 bảng**, tạo `009_v1_6_accountant_branch_scope.{up,down}.sql` idempotent tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-24 | **Nâng lên v1.7 (Kho nguyên liệu & Định mức công thức — `1B–8A`):** thêm 6 bảng (`ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients`) → **30 bảng**; mở rộng `production_batches` (`recipe_id`, `ingredient_cost_source`, `funding_source = INGREDIENT_STOCK`), `cashbook_entries` (`INGREDIENT_RECEIPT`), `audit_logs` 35 → **40 mã**; tạo `010_v1_7_ingredient_inventory_recipes.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |

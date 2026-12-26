@@ -92,6 +92,20 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
         roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
       },
       {
+        id: "SCR-19",
+        label: "Kho nguyên liệu",
+        href: "/kho-nguyen-lieu",
+        icon: "inventory",
+        roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+      },
+      {
+        id: "SCR-20",
+        label: "Định mức công thức",
+        href: "/dinh-muc-cong-thuc",
+        icon: "products",
+        roles: ["ADMIN", "BRANCH_OPS", "ACCOUNTANT"],
+      },
+      {
         id: "SCR-11",
         label: "Hao hụt & Xuất tặng",
         href: "/hao-hut",

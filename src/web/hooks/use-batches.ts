@@ -6,9 +6,11 @@ import { getMe, type MeResponse } from "@/api/auth";
 import {
   createBatch,
   fetchBatches,
+  previewRecipeBatch,
   type BatchItem,
   type BatchListParams,
   type CreateBatchPayload,
+  type RecipePreviewResponse,
 } from "@/api/batches";
 import { ApiError } from "@/api/client";
 import { fetchProductOptions, type ProductOption } from "@/api/products";
@@ -164,6 +166,13 @@ export function useBatches(initialParams: Partial<BatchFilterParams> = {}) {
     [me],
   );
 
+  const previewBatchRecipe = useCallback(
+    (
+      payload: Parameters<typeof previewRecipeBatch>[0],
+    ): Promise<RecipePreviewResponse> => previewRecipeBatch(payload),
+    [],
+  );
+
   return {
     me,
     roleCodes,
@@ -179,6 +188,7 @@ export function useBatches(initialParams: Partial<BatchFilterParams> = {}) {
     refetch,
     reloadReferenceData: loadReferenceData,
     createNewBatch,
+    previewBatchRecipe,
   };
 }
 

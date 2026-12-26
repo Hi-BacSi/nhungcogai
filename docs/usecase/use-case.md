@@ -36,6 +36,8 @@
 | UC-06 | Theo dõi tồn kho tủ lạnh theo lô | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho); Sale & CSKH chỉ xem số lượng; Kế toán chỉ xem/đối soát (1 chi nhánh — v1.6) | Đã kiểm thử |
 | UC-07 | Ghi nhận hao hụt và xuất không thu tiền | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) — 1 chi nhánh; Chủ shop (Admin) | Đã duyệt |
 | UC-08 | Cảnh báo lô hàng sắp hoặc đã quá hạn | Sản xuất & Tồn kho tủ lạnh | Hệ thống Thời gian → Vận hành chi nhánh (Bếp & Kho) | Đã duyệt |
+| UC-38 | Nhập kho & tồn kho nguyên liệu theo chi nhánh | Sản xuất & Tồn kho tủ lạnh | Vận hành chi nhánh (Bếp & Kho) đúng 1 chi nhánh; Chủ shop (Admin) toàn quyền; Kế toán chỉ xem/đối soát 1 chi nhánh | Đã duyệt |
+| UC-39 | Định mức công thức mẻ nấu theo chi nhánh | Sản xuất & Tồn kho tủ lạnh | Chủ shop (Admin) tạo/sửa; Vận hành áp định mức khi nấu; Kế toán chỉ xem 1 chi nhánh | Đã duyệt |
 | UC-09 | Tạo, cập nhật và hủy đơn hàng | Đơn hàng & Giao hàng | Sale & CSKH; Chủ shop (Admin) toàn quyền | Đã kiểm thử |
 | UC-12 | Áp dụng và duyệt giảm giá ngoại lệ cho người quen | Đơn hàng & Giao hàng | Chủ shop (Admin) duyệt; Sale & CSKH đề xuất; Kế toán chỉ xem | Đã duyệt |
 | UC-14 | Soạn và giao đơn hàng | Đơn hàng & Giao hàng | Vận hành chi nhánh (Bếp & Kho) bước 1–4; Giao hàng (Shipper nội bộ) bước 5 | Đã kiểm thử |
@@ -231,23 +233,28 @@
   - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — phạm vi bắt buộc 1 chi nhánh (Sài Gòn hoặc Bảo Lộc khi khai trương). `Chủ shop (Admin)` — toàn quyền mọi chi nhánh. `Kế toán` — chỉ xem/đối soát giá vốn mẻ **của đúng 1 chi nhánh được gán** (v1.6 — `1B`/`4A`), không tạo.
   - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — không tạo mẻ nấu, không truy cập.
 - **Luồng chính:**
-  1. Sau khi nấu xong một mẻ (hiện Sài Gòn nấu 3–4 mẻ/tuần, mỗi mẻ 63–64 hộp), người mang chức vụ `Vận hành chi nhánh (Bếp & Kho)` chọn sản phẩm, nhập ngày nấu, số lượng hộp thành phẩm thực tế, tổng số tiền mua nguyên liệu của mẻ (hiện mua lắt nhắt ở Bách Hóa Xanh khoảng 250.000 VND/mẻ), nguồn tiền chi (mặc định rút từ quỹ riêng/tiền bán hàng của chi nhánh) và ghi chú nơi mua.
+  1. Sau khi nấu xong một mẻ (hiện Sài Gòn nấu 3–4 mẻ/tuần, mỗi mẻ 63–64 hộp), người mang chức vụ `Vận hành chi nhánh (Bếp & Kho)` chọn sản phẩm, nhập ngày nấu, số lượng hộp thành phẩm thực tế và chọn nguồn chi phí nguyên liệu: `Nhập tay (MANUAL)` — nhập tổng số tiền mua nguyên liệu của mẻ (hiện mua lắt nhắt ở Bách Hóa Xanh khoảng 250.000 VND/mẻ), nguồn tiền chi và ghi chú nơi mua; hoặc `Theo định mức kho (RECIPE)` (v1.7) — chọn định mức active theo `(chi nhánh, sản phẩm)`, hệ thống nhân tỷ lệ `số hộp thực tế / standard_output_quantity` cho mọi nguyên liệu, hiển thị bảng lượng đề xuất cho phép sửa trước khi lưu (`6A`).
   2. Hệ thống lấy chi nhánh theo phạm vi chức vụ của người thao tác (không cho chọn tay chi nhánh khác), tạo mã lô và tính ngày hết hạn (`ngày nấu + hạn dùng sản phẩm`, mặc định +9 ngày với sữa chua nếp cẩm).
-  3. Hệ thống tính giá vốn thực tế trên mỗi hộp của lô (`chi phí nguyên liệu mẻ ÷ số hộp thành phẩm`) và cộng số hộp vào tồn kho tủ lạnh của đúng chi nhánh đang thao tác theo lô mới tạo.
-  4. Hệ thống ghi nhận một khoản chi nguyên liệu vào sổ quỹ của chi nhánh (`UC-31`).
+  3. Hệ thống tính giá vốn thực tế trên mỗi hộp của lô (`chi phí nguyên liệu mẻ ÷ số hộp thành phẩm`) và cộng số hộp vào tồn kho tủ lạnh của đúng chi nhánh đang thao tác theo lô mới tạo. Với chế độ `RECIPE`: kiểm tra tổng tồn từng nguyên liệu trước khi lưu (thiếu bất kỳ nguyên liệu nào → chặn toàn bộ mẻ, trả `BIZ-024`, không trừ kho, không tạo lô — `7A`); đủ tồn thì trong 1 transaction khóa lô theo FIFO `FOR UPDATE` (`received_date ASC, created_at ASC, id ASC` — `1B`), trừ lần lượt từ lô cũ nhất, ghi snapshot `production_batch_ingredients` theo từng lô và sổ `ingredient_stock_movements` loại `ISSUE_BATCH`; tổng thành tiền các lô là `ingredient_cost_vnd` của mẻ, lưu `recipe_id`, `ingredient_cost_source = 'RECIPE'`, `funding_source = 'INGREDIENT_STOCK'`.
+  4. Với chế độ `MANUAL`: hệ thống ghi nhận một khoản chi nguyên liệu vào sổ quỹ của chi nhánh (`UC-31`, `source_type = BATCH_INGREDIENT`) và kiểm tra số dư quỹ (`E4`). Với chế độ `RECIPE` (`INGREDIENT_STOCK`): hệ thống **không ghi lại `cashbook_entries`** và **không kiểm số dư quỹ `E4`** — dòng tiền nguyên liệu đã ghi một lần lúc nhập kho (`UC-38`, `INGREDIENT_RECEIPT`); mẻ nấu chỉ đưa giá vốn nguyên liệu xuất FIFO vào `UC-32` để tách bạch dòng tiền với giá vốn (`3A`).
 - **Luồng ngoại lệ:**
   - **E1 (Tại bước 1 — Chưa chọn sản phẩm hoặc bỏ trống ngày nấu):** Hệ thống chặn lưu và hiển thị lỗi tại trường còn trống.
   - **E2 (Tại bước 1 — Số hộp thành phẩm nhỏ hơn hoặc bằng 0, hoặc ngày nấu nằm trong tương lai):** Hệ thống báo lỗi dữ liệu không hợp lệ và yêu cầu nhập lại.
   - **E3 (Tại bước 1 — Bỏ trống chi phí nguyên liệu hoặc nhập 0 VND):** Hệ thống không cho lưu mẻ, hiển thị yêu cầu nhập chi phí nguyên liệu để không bị lệch sổ lãi lỗ.
-  - **E4 (Tại bước 1 — Số tiền chi vượt quá số dư quỹ hiện tại của chi nhánh):** Hệ thống hiển thị cảnh báo số dư quỹ không đủ và yêu cầu chọn nguồn tiền khác hoặc xác nhận ghi nhận khoản chi riêng ngoài quỹ.
+  - **E4 (Tại bước 1 — Số tiền chi vượt quá số dư quỹ hiện tại của chi nhánh — chỉ với chế độ `MANUAL`):** Hệ thống hiển thị cảnh báo số dư quỹ không đủ và yêu cầu chọn nguồn tiền khác hoặc xác nhận ghi nhận khoản chi riêng ngoài quỹ. Với chế độ `RECIPE` (`INGREDIENT_STOCK`), mẻ nấu **không kiểm số dư quỹ `E4`** và không ghi lại `cashbook_entries` vì tiền nguyên liệu đã được ghi 1 lần ở phiếu nhập kho (`UC-38`, `INGREDIENT_RECEIPT`).
   - **E5 (Tại bước 1 — Số tiền lớn bất thường so với định mức tham chiếu 4.500 VND/hộp):** Hệ thống hiển thị cảnh báo xác nhận để tránh gõ dư số 0 hoặc nhập nhầm chi phí nhiều mẻ vào 1 mẻ.
   - **E6 (Tại bước 1 — Chức vụ hoặc phạm vi không hợp lệ):** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` hoặc `Kế toán` gọi chức năng ghi mẻ nấu → hệ thống từ chối kèm mã `AUTH-002`; tài khoản `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố tạo mẻ cho Bảo Lộc hoặc `Kế toán` chi nhánh Sài Gòn cố xem mẻ nấu Bảo Lộc → cùng mã `AUTH-002` + `audit_logs.AUTH_DENIED` và dữ liệu không thay đổi.
+  - **E7 (Tại bước 3 — Tồn kho nguyên liệu không đủ khi chọn định mức kho — v1.7):** Hệ thống chặn toàn bộ mẻ, báo thiếu từng nguyên liệu kèm tồn khả dụng và số cần (`BIZ-024`), không trừ kho và không tạo lô thành phẩm (`7A`).
+  - **E8 (Tại bước 1 — Chi nhánh/sản phẩm chưa có định mức active — v1.7):** Chế độ `RECIPE` báo lỗi `BIZ-026`; người vận hành chuyển sang chế độ `MANUAL` hoặc báo `Admin` tạo định mức tại `UC-39`.
 - **Tiêu chí chấp nhận:**
   - **TC-23:** Khi `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn ghi nhận mẻ 64 hộp sữa chua nếp cẩm ngày 12/12 kèm chi phí nguyên liệu 250.000 VND thì hệ thống tạo lô mới có hạn dùng 21/12, cộng 64 hộp vào tủ lạnh Sài Gòn, chi tiết lô hiển thị giá vốn `3.906 VND/hộp`, và quỹ Sài Gòn phát sinh 1 dòng chi 250.000 VND.
   - **TC-24:** Khi `Vận hành chi nhánh (Bếp & Kho)` bỏ trống chi phí nguyên liệu khi lưu mẻ nấu thì hệ thống không tạo lô, hiển thị yêu cầu nhập chi phí nguyên liệu và tủ lạnh Sài Gòn vẫn giữ nguyên số hộp trước đó.
   - **TC-25:** Khi tài khoản `Kế toán` cố tạo mẻ nấu, hoặc tài khoản `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố tạo mẻ cho chi nhánh Bảo Lộc thì hệ thống hiển thị thông báo không đủ quyền kèm mã `AUTH-002` và tồn kho cả hai chi nhánh giữ nguyên.
   - **TC-26:** Khi quỹ Sài Gòn còn 100.000 VND và người vận hành nhập chi phí nguyên liệu 250.000 VND rút từ quỹ thì hệ thống hiển thị cảnh báo số dư quỹ không đủ trước khi cho lưu.
   - **TC-27:** Khi người vận hành nhập số hộp thành phẩm bằng 0 và bấm lưu thì hệ thống hiển thị lỗi dữ liệu không hợp lệ và không tạo lô mới.
+  - **TC-27a (v1.7):** Khi `Vận hành chi nhánh` phạm vi Sài Gòn tạo mẻ `RECIPE` 64 hộp theo định mức chuẩn 63 hũ (hệ số `64/63`) và tồn kho đủ thì hệ thống trừ FIFO các lô cũ nhất, lưu snapshot `production_batch_ingredients`, tính `ingredient_cost_vnd` / `unit_actual_cost_vnd` từ tổng thành tiền các lô, **không** phát sinh thêm `cashbook_entries` và **không** bị chặn bởi `E4` kể cả khi quỹ chi nhánh còn thấp.
+  - **TC-27b (v1.7):** Khi tồn một nguyên liệu trong định mức không đủ, hệ thống trả `409 BIZ-024`, không tạo lô thành phẩm và không trừ bất kỳ nguyên liệu nào (`7A`).
+  - **TC-27c (v1.7):** Khi chi nhánh chưa có định mức active mà gửi `RECIPE`, hệ thống trả `422 BIZ-026`; chuyển lại `MANUAL` vẫn lưu mẻ bình thường như trước.
 
 ---
 
@@ -323,6 +330,56 @@
   - **TC-36:** Khi một lô sữa chua nếp cẩm nấu từ 10 ngày trước vẫn còn 5 hộp trong tủ lạnh Sài Gòn thì lô đó hiển thị trạng thái `Đã quá hạn`, số hộp của lô không được cộng vào `Tồn khả dụng để bán`, và danh sách cảnh báo của tài khoản `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn có 1 mục cho lô này.
   - **TC-37:** Khi người vận hành đã ghi nhận hủy hết 5 hộp quá hạn đó qua `UC-07` thì mục cảnh báo của lô đó không còn xuất hiện trong danh sách cảnh báo ngày hôm sau.
   - **TC-38:** Khi một lô đã bán hết (tồn bằng 0) trước ngày hết hạn thì danh sách cảnh báo không có mục nào cho lô đó.
+
+---
+
+#### UC-38 — Nhập kho và tồn kho nguyên liệu theo chi nhánh *(v1.7)*
+
+- **Mã:** `UC-38`
+- **Tên:** Nhập kho và tồn kho nguyên liệu theo chi nhánh
+- **Vai trò:**
+  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — đúng 1 chi nhánh được gán: nhập kho, kiểm kê điều chỉnh, xem tồn/lô/phiếu nhập. `Chủ shop (Admin)` — toàn quyền mọi chi nhánh (gồm tạo/sửa danh mục nguyên liệu). `Kế toán` — chỉ xem/đối soát tồn kho, phiếu nhập, giá vốn **trên đúng 1 chi nhánh được gán** (`4A`), không ghi.
+  - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — chặn hoàn toàn `403 AUTH-002` + `audit_logs.AUTH_DENIED`.
+- **Luồng chính:**
+  1. Mở `SCR-19` (`/kho-nguyen-lieu`), xem tồn tổng theo `(chi nhánh, nguyên liệu)` = tổng `remaining_quantity` của các lô nhập còn hàng và danh sách lô nhập sắp theo FIFO (`received_date ASC, created_at ASC, id ASC`). Không quản lý hạn sử dụng nguyên liệu (`8A`).
+  2. Tạo phiếu nhập kho mới: chọn nguyên liệu, ngày nhập (`received_date`), số lượng nhập (`quantity_received`), đơn giá nhập `unit_cost_vnd` (VND/đơn vị), nguồn tiền (`BRANCH_FUND` / `EXTERNAL_OUT_OF_POCKET`), kênh tiền (`CASH`/`BANK_TRANSFER`), ghi chú. Phiếu nhập chính là một lô FIFO (`remaining_quantity = quantity_received`, `total_cost_vnd = ROUND(quantity_received * unit_cost_vnd)`).
+  3. Nếu `funding_source = 'BRANCH_FUND'`: ghi **đúng 1 lần** dòng `cashbook_entries` `OUT`, `source_type = 'INGREDIENT_RECEIPT'`, `source_id = receipt.id`; nếu `EXTERNAL_OUT_OF_POCKET`: không ghi quỹ. Ghi sổ `ingredient_stock_movements` loại `RECEIPT` và `audit_logs.INGREDIENT_RECEIPT_RECORDED`.
+  4. Kiểm kê điều chỉnh (`POST /api/ingredient-stock/adjustments`): nhập số lượng thực tế + lý do bắt buộc; giảm tồn trừ FIFO từ lô cũ nhất (hoặc lô chỉ định), tăng tồn tạo lô điều chỉnh cần đơn giá nhập tay bắt buộc; ghi `ingredient_stock_movements` `ADJUSTMENT` và `audit_logs.INGREDIENT_STOCK_ADJUSTED`.
+- **Luồng ngoại lệ:**
+  - **E1 (Tại bước 2 — Thiếu nguyên liệu/số lượng/đơn giá hoặc ≤ 0):** chặn lưu (`VAL-001` / `VAL-003`).
+  - **E2 (Tại bước 2 — Ngày nhập trong tương lai):** chặn lưu (`VAL-004`).
+  - **E3 (Tại bước 2 — Trùng mã phiếu nhập):** chặn `409 BIZ-025`.
+  - **E4 (Tại bước 4 — Điều chỉnh giảm vượt tồn hoặc lô đã hết):** chặn `409 BIZ-027`; thiếu lý do điều chỉnh → `422 BIZ-010`.
+  - **E5 (Tại bước 1–4 — Sai chức vụ hoặc vượt phạm vi chi nhánh, kể cả `Kế toán` cố ghi):** `403 AUTH-002` (+ `AUDIT_DENIED` với `Kế toán`); dữ liệu không thay đổi.
+  - **E6 (Tại bước 2 — Trùng tên/mã danh mục nguyên liệu):** `409 BIZ-025`.
+- **Tiêu chí chấp nhận:**
+  - **TC-150:** Khi `Vận hành chi nhánh` phạm vi Sài Gòn nhập 5 kg đường đơn giá 25.000đ/kg từ `BRANCH_FUND` thì tồn đường Sài Gòn tăng 5 kg, `cashbook_entries` có đúng 1 dòng `OUT` `INGREDIENT_RECEIPT` 125.000đ, `audit_logs` ghi `INGREDIENT_RECEIPT_RECORDED`.
+  - **TC-151:** Khi nhập 2 lô sữa đặc giá khác nhau và kiểm kê điều chỉnh giảm 1 đơn vị, hệ thống trừ lô nhập cũ trước (FIFO theo `1B`), ghi `INGREDIENT_STOCK_ADJUSTED` và trả tồn tổng đúng sau điều chỉnh.
+  - **TC-152:** Khi `Sale & CSKH`, `Giao hàng` hoặc `Kế toán` cố nhập kho/điều chỉnh, hoặc `Vận hành` cố thao tác chi nhánh khác → `403 AUTH-002`, tồn kho không đổi.
+
+---
+
+#### UC-39 — Định mức công thức mẻ nấu theo chi nhánh *(v1.7)*
+
+- **Mã:** `UC-39`
+- **Tên:** Định mức công thức mẻ nấu theo chi nhánh
+- **Vai trò:**
+  - **Được phép:** `Chủ shop (Admin)` — tạo, sửa (sửa trực tiếp định mức đang dùng — `5A`), ngưng định mức mọi chi nhánh. `Vận hành chi nhánh (Bếp & Kho)` — chỉ xem định mức và áp định mức khi lưu mẻ nấu (`UC-04`), không sửa. `Kế toán` — chỉ xem định mức trên đúng 1 chi nhánh được gán.
+  - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — chặn hoàn toàn `403 AUTH-002`.
+- **Luồng chính:**
+  1. `Admin` mở `SCR-20` (`/dinh-muc-cong-thuc`), chọn chi nhánh + sản phẩm, nhập tên định mức và số hộp chuẩn `standard_output_quantity` (mặc định 63).
+  2. Thêm các dòng nguyên liệu (`ingredient_id`, `quantity_per_batch > 0`), mỗi nguyên liệu tối đa 1 dòng trong cùng định mức active.
+  3. Lưu định mức active theo `(branch_id, product_id)`; ghi `audit_logs` `RECIPE_CREATED` / `RECIPE_UPDATED`.
+  4. Seed mẫu Sài Gòn / Sữa chua nếp cẩm (63 hũ): 63 hũ đựng, 2 hộp sữa tươi, 2 hộp sữa đặc, 0,5 kg nếp cẩm, 0,8 kg đường, 0,02 kg muối.
+  5. Khi sửa định mức: áp dụng cho mẻ mới; mẻ đã lưu giữ snapshot `production_batch_ingredients` (`5A`).
+- **Luồng ngoại lệ:**
+  - **E1 (Tại bước 1–2 — Thiếu sản phẩm/chi nhánh, chuẩn ≤ 0, lượng nguyên liệu ≤ 0 hoặc trùng nguyên liệu):** chặn lưu (`VAL-001` / `VAL-003` / `BIZ-026`).
+  - **E2 (Tại bước 3 — Trùng định mức active cùng `(branch_id, product_id)` hoặc trùng tên):** chặn `409 BIZ-025`.
+  - **E3 (Tại bước 1–4 — Không phải `Admin` cố tạo/sửa, hoặc sai chi nhánh):** `403 AUTH-002` (+ `AUDIT_DENIED`); định mức không đổi.
+- **Tiêu chí chấp nhận:**
+  - **TC-153:** Khi `Admin` lưu định mức 63 hũ Sài Gòn với 63 hũ đựng, 2 sữa tươi, 2 sữa đặc, 0,5 kg nếp cẩm, 0,8 kg đường, 0,02 kg muối thì `GET /api/recipes?branch_id=SG&product_id=...` trả đủ 6 dòng và `UC-04` hiển thị đề xuất đúng tỷ lệ khi nhập 64 hũ (`6A`).
+  - **TC-154:** Khi `Admin` sửa lượng đường từ 0,8 kg xuống 0,7 kg, mẻ cũ vẫn giữ snapshot 0,8 kg trong `production_batch_ingredients`, mẻ mới dùng 0,7 kg (`5A`), ghi `audit_logs.RECIPE_UPDATED`.
+  - **TC-155:** Khi `Vận hành` hoặc `Kế toán` cố sửa định mức → `403 AUTH-002`; `Sale & CSKH`, `Giao hàng` mở màn hình → `403 AUTH-002` + `AUDIT_DENIED`.
 
 ---
 
@@ -875,7 +932,7 @@
   1. `Kế toán`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Chủ shop (Admin)` mở màn hình Quỹ chi nhánh và chọn khoảng thời gian (ngày / tuần / tháng).
   2. Hệ thống hiển thị số dư quỹ hiện tại (tách biệt Tiền mặt và Chuyển khoản) cùng danh sách dòng tiền vào/ra tự động gom từ:
      - **Thu:** thu tiền đơn lẻ (`UC-16`), thu tiền trước gói tháng (`UC-19`).
-     - **Chi:** chi phí nguyên liệu mẻ nấu (`UC-04`), chi phí vận hành rút từ quỹ (`UC-29`), chi phí marketing phân bổ (`UC-30`).
+     - **Chi:** chi phí nguyên liệu mẻ nấu nhập tay (`UC-04` chế độ `MANUAL`, `source_type = BATCH_INGREDIENT`), tiền mua nguyên liệu nhập kho (`UC-38`, `source_type = INGREDIENT_RECEIPT` — ghi 1 lần lúc nhập khi nguồn tiền `BRANCH_FUND`), chi phí vận hành rút từ quỹ (`UC-29`), chi phí marketing phân bổ (`UC-30`). Mẻ nấu dùng định mức kho (`INGREDIENT_STOCK`) **không ghi lại** dòng chi quỹ để tránh trùng với `INGREDIENT_RECEIPT` (`3A`).
   3. `Giao hàng (Shipper nội bộ)` ghi nhận nộp tiền thu hộ (tiền mặt/chuyển khoản) cho chi nhánh; hệ thống đối chiếu với tổng tiền các đơn đã thu và hiển thị giá trị chênh lệch.
   4. `Kế toán` đối chiếu số dư sổ quỹ với số tiền thực tế và xem giá trị chênh lệch (`Thực tế - Sổ quỹ`).
 - **Luồng ngoại lệ:**
@@ -885,7 +942,7 @@
   - **E4 (Tại bước 3 — Số tiền nộp lệch so với tổng tiền các đơn đã thu):** Hệ thống hiển thị giá trị chênh lệch và yêu cầu nhập ghi chú giải trình trước khi ghi nhận.
   - **E5 (Tại bước 3 — `Giao hàng (Shipper nội bộ)` nộp tiền cho chi nhánh không phải chi nhánh làm việc):** Hệ thống từ chối kèm mã `AUTH-002` và số dư quỹ không thay đổi.
   - **E6 (Tại bước 1–2 — Vượt phạm vi chi nhánh hoặc chức vụ không có quyền):** `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố mở quỹ Bảo Lộc, `Kế toán` chi nhánh Sài Gòn cố mở quỹ Bảo Lộc, hoặc `Sale & CSKH` cố mở sổ quỹ → hệ thống từ chối kèm mã `AUTH-002` (+ `audit_logs.AUTH_DENIED` với `Kế toán`).
-  - **E7 (Tại bước 1 — Cố sửa tay số dư quỹ):** Màn hình không có chức năng sửa trực tiếp số dư; mọi điều chỉnh phải qua bút toán có chứng từ (`UC-04`, `UC-29`, `UC-30`) và đều được ghi vào nhật ký thao tác nhạy cảm; yêu cầu sửa trực tiếp bị từ chối kèm mã `AUTH-002`.
+  - **E7 (Tại bước 1 — Cố sửa tay số dư quỹ):** Màn hình không có chức năng sửa trực tiếp số dư; mọi điều chỉnh phải qua bút toán có chứng từ (`UC-04`, `UC-38`, `UC-29`, `UC-30`) và đều được ghi vào nhật ký thao tác nhạy cảm; yêu cầu sửa trực tiếp bị từ chối kèm mã `AUTH-002`.
   - **E8 (Tại bước 2 — `Giao hàng (Shipper nội bộ)` cố xem tổng số dư quỹ, chi phí chi nhánh hoặc khoản thu hộ của shipper khác):** Hệ thống không hiển thị các thông tin đó và trả thông báo không đủ quyền kèm mã `AUTH-002`.
 - **Tiêu chí chấp nhận:**
   - **TC-123:** Khi quỹ Sài Gòn ban đầu có số dư 500.000 VND, phát sinh thu 90.000 VND từ đơn hàng (`UC-16`) và chi 250.000 VND nguyên liệu (`UC-04`) thì danh sách giao dịch hiển thị đủ 2 dòng và số dư cuối kỳ hiển thị đúng 340.000 VND.
@@ -909,7 +966,7 @@
   2. Hệ thống tự động tổng hợp và hiển thị 3 phần số liệu tách biệt với `Chủ shop (Admin)`: `Chi nhánh Sài Gòn`, `Chi nhánh Bảo Lộc` và `Tổng hợp toàn hệ thống`. Với `Kế toán`, hệ thống chỉ hiển thị khối `Chi nhánh` được gán duy nhất (ẩn hoàn toàn khối `Tổng hợp` và chi nhánh khác).
   3. Mỗi phần số liệu bóc tách rõ ràng các cấu phần:
      - **Doanh thu thực thu** (đơn lẻ sau giảm giá người quen + doanh thu gói tháng; bao gồm cả đơn hàng lịch sử `UC-37` ghi nhận theo `order_payments.paid_at` đúng ngày quá khứ).
-     - **Chi phí nguyên liệu / Giá vốn hàng bán** (bao gồm giá vốn hộp tặng kèm combo ghi nhận từ `UC-09`, **giá vốn hộp tặng Thẻ tích điểm** ghi nhận trên `orders`/`order_items` tại `UC-09` — tính theo chi nhánh xuất hàng — hộp hao hụt/xuất không thu tiền `UC-07`, và giá vốn đơn hàng lịch sử lấy từ `orders.historical_cogs_vnd` nếu có).
+     - **Chi phí nguyên liệu / Giá vốn hàng bán** (bao gồm giá vốn hộp tặng kèm combo ghi nhận từ `UC-09`, **giá vốn hộp tặng Thẻ tích điểm** ghi nhận trên `orders`/`order_items` tại `UC-09` — tính theo chi nhánh xuất hàng — hộp hao hụt/xuất không thu tiền `UC-07`, và giá vốn đơn hàng lịch sử lấy từ `orders.historical_cogs_vnd` nếu có). **Tách bạch với dòng tiền nhập kho (`3A`):** giá vốn mẻ nấu (`production_batches.ingredient_cost_vnd`, gồm mẻ `MANUAL` và mẻ `RECIPE` lấy từ tổng thành tiền các lô nguyên liệu xuất FIFO) được ghi nhận theo kỳ tiêu hao; phiếu nhập nguyên liệu `UC-38` (`cashbook_entries.source_type = 'INGREDIENT_RECEIPT'`) chỉ là dòng tiền quỹ `UC-31` và **không** được cộng thêm lần nữa vào chi phí nguyên liệu/giá vốn `UC-32`.
      - **Chi phí vận hành** (xăng ship, điện tủ lạnh, phí ship shop chịu — `UC-29`, `UC-18`).
      - **Chi phí marketing** phân bổ cho chi nhánh (`UC-30`).
      - **Lợi nhuận ròng** (`Doanh thu - Tổng chi phí`) làm cơ sở chia lợi nhuận cho 5 founder.
@@ -918,7 +975,7 @@
   - **E1 (Tại bước 1 — Chức vụ không có quyền truy cập):** `Sale & CSKH`, `Vận hành chi nhánh (Bếp & Kho)` hoặc `Giao hàng (Shipper nội bộ)` cố mở màn hình báo cáo → hệ thống từ chối kèm mã `AUTH-002`, ẩn hoàn toàn menu và không trả về bất kỳ số liệu lợi nhuận nào.
   - **E2 (Tại bước 1 — Khoảng ngày không hợp lệ, ngày bắt đầu sau ngày kết thúc):** Hệ thống báo lỗi và yêu cầu chọn lại kỳ báo cáo hợp lệ.
   - **E3 (Tại bước 2 — Kỳ báo cáo không có giao dịch nào):** Hệ thống hiển thị số liệu bằng 0 kèm thông báo `"Kỳ báo cáo chưa có giao dịch"`, không báo lỗi.
-  - **E4 (Tại bước 3 — Trong kỳ còn mẻ nấu chưa nhập chi phí hoặc chưa ghi chi phí xăng/điện):** Báo cáo vẫn hiển thị số liệu kèm thông báo cảnh báo `"Có dữ liệu chi phí có thể chưa đủ trong kỳ"` để `Kế toán` và `Chủ shop (Admin)` kiểm tra lại trước khi chốt chia lợi nhuận.
+  - **E4 (Tại bước 3 — Trong kỳ còn mẻ nấu chưa nhập chi phí hoặc chưa ghi chi phí xăng/điện):** Báo cáo vẫn hiển thị số liệu kèm thông báo cảnh báo `"Có dữ liệu chi phí có thể chưa đủ trong kỳ"` để `Kế toán` và `Chủ shop (Admin)` kiểm tra lại trước khi chốt chia lợi nhuận. (Mẻ `RECIPE` luôn có `ingredient_cost_vnd` từ các lô xuất kho nên không bị cảnh báo thiếu chi phí nguyên liệu.)
   - **E5 (Tại bước 4 — `Kế toán` cố sửa số liệu từ màn hình báo cáo):** Báo cáo là chỉ đọc; mọi điều chỉnh phải thực hiện ở nghiệp vụ gốc (`UC-04`, `UC-07`, `UC-29`, `UC-30`) và có chứng từ. Yêu cầu sửa trực tiếp bị từ chối kèm mã `AUTH-002` và số liệu không thay đổi.
   - **E6 (Tại bước 4 — Xuất báo cáo gặp lỗi):** Hệ thống hiển thị thông báo xuất báo cáo thất bại, đề nghị thử lại và giữ nguyên số liệu trên màn hình.
 - **Tiêu chí chấp nhận:**

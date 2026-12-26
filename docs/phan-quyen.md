@@ -183,6 +183,18 @@
 | `UC-33` | Đặt lại mật khẩu nhân sự (`POST /api/users/:id/reset-password`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-33` | Thu hồi toàn bộ phiên đang mở của nhân sự (`POST /api/users/:id/revoke-sessions`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 
+### 2.17 `UC-38` & `UC-39` — Kho nguyên liệu & Định mức công thức *(v1.7)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-38` | Xem danh mục nguyên liệu (`GET /api/ingredients`) | Được | Không (trả 403) | Được | Không (trả 403) | Được |
+| `UC-38` | Tạo/sửa danh mục nguyên liệu (`POST /api/ingredients`, `PATCH /api/ingredients/:id`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-38` | Xem tồn kho & lô nhập nguyên liệu (`GET /api/ingredient-stock`, `GET /api/ingredient-receipts` — `SCR-19`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-38` | Nhập kho nguyên liệu (`POST /api/ingredient-receipts` — `SCR-19`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
+| `UC-38` | Kiểm kê điều chỉnh tồn nguyên liệu (`POST /api/ingredient-stock/adjustments`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) |
+| `UC-39` | Xem định mức công thức (`GET /api/recipes`, `GET /api/recipes/:id` — `SCR-20`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-39` | Tạo/sửa định mức công thức (`POST /api/recipes`, `PATCH /api/recipes/:id` — `SCR-20`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+
 ---
 
 ## 3. Chi tiết kiểm phạm vi dữ liệu (row-level) & lọc trường nhạy cảm (field-level)
@@ -263,6 +275,8 @@
 - **`UC-07` (v1.1):** được xem & ghi nhận hao hụt/điều chỉnh cho lô thuộc đúng chi nhánh mình (`branch_id` lấy từ phiên; truyền `branch_id` chi nhánh khác hoặc lô chi nhánh khác → `AUTH-002`, ghi `audit_logs.AUTH_DENIED`).
 - **`UC-31` (v1.1):** chỉ xem số dư quỹ & dòng tiền của đúng chi nhánh mình; **không** được ghi nhận nộp tiền thu hộ (`POST /api/cod-remittances` → `AUTH-002`).
 - **`UC-29` (v1.1):** được lập phiếu chi vận hành trong đúng 1 chi nhánh mình; bị chặn duyệt/từ chối phiếu chi (`POST .../approve`, `POST .../reject` → `AUTH-002`).
+- **`UC-38` (v1.7):** được xem tồn/lô, nhập kho, kiểm kê điều chỉnh đúng chi nhánh mình (`branch_id` khóa cứng theo phiên; truyền chi nhánh khác → `AUTH-002`); bị chặn tạo/sửa danh mục nguyên liệu và sửa định mức (`UC-39`) → `AUTH-002`.
+- **`UC-39` (v1.7):** chỉ xem định mức đúng chi nhánh mình và áp định mức khi tạo mẻ (`UC-04`), không sửa.
 - **`UC-30` (v1.1):** bị chặn hoàn toàn (`AUTH-002`, ẩn menu).
 - **Bán tại quầy (`SCR-10`)** — `Vận hành chi nhánh` chỉ gọi được `POST /api/orders/counter-sales` khi tài khoản **kiêm thêm** `Sale & CSKH`; chỉ có `Vận hành` đơn lẻ → `AUTH-002` (vì bán tại quầy vừa tạo đơn vừa xuất kho vừa thu tiền).
 
@@ -291,6 +305,7 @@
 - **`UC-30` (`SCR-14` — `3A` + Bẫy 2):** `Kế toán` chỉ được tạo khoản chi Marketing phân bổ 100% vào chi nhánh mình (gửi bất kỳ phân bổ nào sang chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`); khi gọi `GET /api/marketing-expenses`, chỉ trả và cộng tổng theo phần phân bổ thuộc chi nhánh mình — **tuyệt đối không lộ `total_amount_vnd` gốc của khoản chi đa chi nhánh** do `Admin` nhập.
 - **`UC-29`, `UC-31` (v1.1):** duyệt/từ chối phiếu chi vận hành và xem số dư/dòng tiền sổ quỹ đúng 1 chi nhánh được gán; cố duyệt/xem chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED`.
 - **`UC-02` (`SCR-02` — `5A`):** giữ nguyên `Được` (chỉ xem) ở `GET /api/products` và `GET /api/products/options` kèm giá vốn tham chiếu (`products.unit_ref_cost_vnd`) vì là dữ liệu dùng chung toàn hệ thống, không gắn `branch_id`.
+- **`UC-38` & `UC-39` (v1.7):** `Kế toán` chỉ xem/đối soát tồn kho, lô nhập, phiếu nhập, giá vốn và định mức trên đúng 1 chi nhánh được gán; chặn mọi thao tác ghi nhập kho/kiểm kê/tạo-sửa định mức (`AUTH-002` + `AUTH_DENIED`).
 - Được xem **đầy đủ giá vốn** (`products.unit_ref_cost_vnd`, `production_batches.ingredient_cost_vnd`,
   `production_batches.unit_actual_cost_vnd`, `batch_allocations.unit_actual_cost_vnd`) để đối soát trong phạm vi chi nhánh.
 - **`UC-25`, `UC-26` (v1.2):** bị chặn hoàn toàn (`AUTH-002`, ghi `audit_logs.AUTH_DENIED`).
@@ -335,3 +350,4 @@
 | 2026-12-22 | **Nâng lên v1.4 (`UC-37` — Nhập tay đơn hàng lịch sử):** thêm 1 hàng quyền (`POST /api/orders/historical` — 58 → **59 hàng quyền**); chỉ `ADMIN` được nhập và hủy đơn hàng lịch sử, 4 vai trò còn lại trả `403 AUTH-002` + `AUDIT_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** thêm 8 hàng quyền (`GET /api/users`, `GET /api/users/roles`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status`, `POST /api/users/:id/reset-password`, `POST /api/users/:id/revoke-sessions` — 59 → **67 hàng quyền**); chỉ `ADMIN` được thao tác, 4 vai trò còn lại trả `403 AUTH-002` + `AUTH_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`2A`/`3A`/`4A`/`5A`/`6A`):** đổi cột `Kế toán` từ `Được` → `Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu)` tại `GET /api/branches`, `GET /api/batches`, `GET /api/inventory/batches`, `GET /api/orders`, `GET /api/orders/:id`, `GET /api/deliveries`, `GET /api/reports/pnl`, `GET /api/reports/pnl/exports`; viết lại Mục 3.5 (chặn `Tổng hợp` ở `UC-32`, `UC-30` không lộ `total_amount_vnd` gốc khoản chi đa chi nhánh, giữ `Được` ở `UC-02`) | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-24 | **Nâng lên v1.7 (Kho nguyên liệu & Định mức công thức — `1B–8A`):** thêm Mục 2.17 với 7 hàng quyền (`UC-38`, `UC-39` — 67 → **74 hàng quyền**); `ADMIN` toàn quyền + tạo/sửa danh mục & định mức; `BRANCH_OPS` đúng 1 chi nhánh nhập kho/kiểm kê/xem/áp định mức, không sửa định mức; `ACCOUNTANT` đúng 1 chi nhánh chỉ xem; `SALE_CSKH`/`SHIPPER` chặn `403 AUTH-002` | [ADR 001](adr/001-chon-cong-nghe.md) |

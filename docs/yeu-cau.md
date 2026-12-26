@@ -28,3 +28,12 @@
    - Chạy thử song song tại Sài Gòn?
    - Ngưng hẳn việc ghi đơn trên Zalo/Telegram và giấy note?
    - Khai trương chi nhánh Bảo Lộc?
+
+
+---
+
+## 3. Bổ sung yêu cầu v1.7 — Kho nguyên liệu & Định mức công thức (2026-12-24)
+
+- **Hạng mục 3 (Dữ liệu & nhịp vận hành):** bổ sung quản lý **kho nguyên liệu theo chi nhánh** (đường, muối, sữa đặc, sữa tươi, hũ đựng, nếp cẩm) và **định mức công thức** cho mẻ nấu (mẫu 63 hũ Sài Gòn: 63 hũ đựng, 2 hộp sữa tươi, 2 hộp sữa đặc, 0,5 kg nếp cẩm, 0,8 kg đường, 0,02 kg muối) để tự động trừ tồn kho nguyên liệu theo FIFO từng phiếu nhập và tính giá vốn mẻ nấu tại `UC-04` (`SCR-03`).
+- **Tách bạch dòng tiền – giá vốn:** phiếu nhập kho từ `BRANCH_FUND` ghi 1 lần `cashbook_entries` (`INGREDIENT_RECEIPT`); mẻ nấu dùng kho (`INGREDIENT_STOCK`) **không ghi lại** sổ quỹ và **không kiểm số dư quỹ `E4`**, chỉ đưa giá vốn mẻ vào `UC-32` để không trùng chi phí.
+- **Ràng buộc:** không dùng thêm dịch vụ/thư viện ngoài stack `ADR 001`; dữ liệu giả lập seed; không đọc/ghi dữ liệu thật; vẫn tuân thủ NĐ 13/2023 cho dữ liệu khách hàng.

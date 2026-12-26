@@ -14,7 +14,8 @@ export type CashbookSourceType =
   | "OPERATING_EXPENSE"
   | "MARKETING_EXPENSE"
   | "COD_REMITTANCE"
-  | "OPENING_BALANCE";
+  | "OPENING_BALANCE"
+  | "INGREDIENT_RECEIPT";
 
 export interface CashbookSummary {
   period: { from: string; to: string };
