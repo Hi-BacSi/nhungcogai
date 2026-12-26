@@ -150,7 +150,7 @@ test.describe("Checklist v1.7 — Kho nguyên liệu & Định mức", () => {
     expect(afterExt).toBe(afterFund);
     await loginUi(page, BEP_USERNAME);
     await page.goto(`${baseUrl}/kho-nguyen-lieu`);
-    await expect(page.getByRole("heading", { name: "Kho nguyên liệu" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Kho nguyên liệu", exact: true })).toBeVisible();
   });
 
   test("Mẻ 64 hũ nhân tỷ lệ 64/63 và cộng đúng giá vốn vào UC-32 (SCR-09); thiếu tồn BIZ-024 rollback", async ({ page }) => {
