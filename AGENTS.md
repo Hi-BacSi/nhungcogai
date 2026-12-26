@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `v1.7` (`df56fda`) và `v1.7.1` (`09a8d58`, tag `v1.7.1`) đã merge `main`; nhánh `fix/uc37-don-lich-su-ngay-mua` hoàn tất hiển thị/lọc/sắp xếp đơn lịch sử theo `paid_at` + mã đơn theo `paid_date` trên `SCR-05` (không sửa DB/migration), sửa 2 điểm review, ghi nợ `TD-037`, `npm test` 525/525 xanh, E2E 54/54 xanh, build 22/22 trang (2 commit, chưa push).
-- **Việc tiếp theo:** chờ Chủ dự án duyệt `git status`/`git log -2` rồi `git push -u origin fix/uc37-don-lich-su-ngay-mua` mở PR vào `main`; sau merge/deploy tiếp tục dọn nhóm nợ `TD-035`–`TD-037`.
+- **Đang dừng ở đâu:** `v1.7.2` (`d44e296`, PR #50) đã merge `main`, UAT Staging 5/5 và deploy lên Production (`app.nhungcogai.com`, 3/3 container healthy, 0 migration mới, backup `pre-v1.7.2-20261226-140803.sql.gz`); `npm test` 525/525 xanh, E2E 54/54 xanh, build 22/22 trang.
+- **Việc tiếp theo:** dọn nhóm nợ kỹ thuật `TD-035`–`TD-037` hoặc triển khai yêu cầu mới trên nhánh cắt từ `main` (`d44e296`).
 - **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright và `git commit`/`git checkout` chạy ngoài sandbox; không chạy `npm run build` khi `next dev` bật; DB/container tạm phải xoá sau kiểm chứng; không hardcode ngày tuyệt đối trong test so với hôm nay.
