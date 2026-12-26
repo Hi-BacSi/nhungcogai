@@ -1,14 +1,26 @@
 /**
  * api/batches.ts — Gọi API mẻ nấu & lô tồn kho (`UC-04`, `docs/api.md` Mục 2.3).
  *
- * Chỉ gọi qua `apiRequest`; không giữ state React. Không tự tính mã lỗi —
- * mọi câu tiếng Việt lấy nguyên văn từ `docs/bang-ma-loi.md` qua `ApiError`.
+ * Hỗ trợ cả `MANUAL` (nhập tay) và `RECIPE` (theo định mức kho FIFO, v1.7).
  */
 
 import { apiRequest } from "@/api/client";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 
-export type FundingSource = "BRANCH_FUND" | "EXTERNAL_OUT_OF_POCKET";
+export type FundingSource = "BRANCH_FUND" | "EXTERNAL_OUT_OF_POCKET" | "INGREDIENT_STOCK";
+export type IngredientCostSource = "MANUAL" | "RECIPE";
+
+export interface BatchIngredientSnapshot {
+  ingredient_id: number;
+  ingredient_name?: string | null;
+  unit?: string | null;
+  ingredient_receipt_id?: number;
+  receipt_code?: string | null;
+  received_date?: string | null;
+  quantity_used: number;
+  unit_cost_vnd: number;
+  total_cost_vnd: number;
+}
 
 export interface BatchItem {
   id: number | string;
@@ -29,9 +41,32 @@ export interface BatchItem {
   ingredient_cost_vnd: number;
   unit_actual_cost_vnd: number;
   funding_source: FundingSource;
+  recipe_id?: number | null;
+  ingredient_cost_source?: IngredientCostSource;
+  ingredients?: BatchIngredientSnapshot[];
   purchase_note?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface RecipePreviewLine {
+  ingredient_id: number;
+  ingredient_code?: string | null;
+  ingredient_name?: string | null;
+  unit?: string | null;
+  quantity_per_batch?: number;
+  suggested_quantity?: number;
+  quantity: number;
+  on_hand: number;
+  sufficient: boolean;
+}
+
+export interface RecipePreviewResponse {
+  recipe_id: number;
+  recipe_name?: string | null;
+  standard_output_quantity: number;
+  ratio: number;
+  lines: RecipePreviewLine[];
 }
 
 export interface BatchListParams {
@@ -57,7 +92,10 @@ export interface CreateBatchPayload {
   /** `YYYY-MM-DD` theo `Asia/Ho_Chi_Minh`. */
   cooked_date: string;
   initial_quantity: number;
-  ingredient_cost_vnd: number;
+  ingredient_cost_source?: IngredientCostSource;
+  recipe_id?: number;
+  ingredient_usage?: Array<{ ingredient_id: number; quantity: number }>;
+  ingredient_cost_vnd?: number;
   funding_source?: FundingSource;
   purchase_note?: string | null;
 }
@@ -87,6 +125,18 @@ export function fetchBatches(
 
 export function createBatch(payload: CreateBatchPayload): Promise<BatchItem> {
   return apiRequest<BatchItem>("/batches", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function previewRecipeBatch(payload: {
+  branch_id?: number;
+  product_id: number;
+  initial_quantity: number;
+  overrides?: Array<{ ingredient_id: number; quantity: number }>;
+}): Promise<RecipePreviewResponse> {
+  return apiRequest<RecipePreviewResponse>("/batches/recipe-preview", {
     method: "POST",
     body: JSON.stringify(payload),
   });

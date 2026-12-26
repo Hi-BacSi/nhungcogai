@@ -84,6 +84,7 @@ const entriesQuerySchema = z
         "MARKETING_EXPENSE",
         "COD_REMITTANCE",
         "OPENING_BALANCE",
+        "INGREDIENT_RECEIPT",
       ])
       .optional(),
     from: ymdQuery,

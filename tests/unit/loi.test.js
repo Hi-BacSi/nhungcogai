@@ -14,8 +14,8 @@ import {
  * Không cần mạng, không cần PostgreSQL.
  */
 describe("loi.js — bảng mã lỗi", () => {
-  it("có đủ 40 mã theo docs/bang-ma-loi.md v1.7", () => {
-    expect(Object.keys(ERROR_CATALOG)).toHaveLength(40);
+  it("có đủ 44 mã theo docs/bang-ma-loi.md v1.8", () => {
+    expect(Object.keys(ERROR_CATALOG)).toHaveLength(44);
   });
 
   it("nhận diện mã đúng/sai", () => {
@@ -31,6 +31,10 @@ describe("loi.js — bảng mã lỗi", () => {
     expect(isKnownErrorCode("BIZ-021")).toBe(true);
     expect(isKnownErrorCode("BIZ-022")).toBe(true);
     expect(isKnownErrorCode("BIZ-023")).toBe(true);
+    expect(isKnownErrorCode("BIZ-024")).toBe(true);
+    expect(isKnownErrorCode("BIZ-025")).toBe(true);
+    expect(isKnownErrorCode("BIZ-026")).toBe(true);
+    expect(isKnownErrorCode("BIZ-027")).toBe(true);
     expect(isKnownErrorCode("BIZ-999")).toBe(false);
   });
 });
@@ -97,6 +101,13 @@ describe("translateError — dịch mã lỗi sang mã HTTP", () => {
     expect(translateError(new AppError("BIZ-021")).httpStatus).toBe(422);
     expect(translateError(new AppError("BIZ-022")).httpStatus).toBe(409);
     expect(translateError(new AppError("BIZ-023")).httpStatus).toBe(409);
+  });
+
+  it("BIZ-024/025/027 -> 409 và BIZ-026 -> 422 theo v1.8 (UC-38)", () => {
+    expect(translateError(new AppError("BIZ-024")).httpStatus).toBe(409);
+    expect(translateError(new AppError("BIZ-025")).httpStatus).toBe(409);
+    expect(translateError(new AppError("BIZ-026")).httpStatus).toBe(422);
+    expect(translateError(new AppError("BIZ-027")).httpStatus).toBe(409);
   });
 
   it("DB-001 -> 500", () => {

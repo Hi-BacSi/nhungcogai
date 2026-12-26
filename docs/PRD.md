@@ -1,6 +1,6 @@
-# PRD — Những Cô Gái (v1.1)
+# PRD — Những Cô Gái (v1.7)
 
-> **Cập nhật:** 2026-12-23 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2, Phạm vi v1.3, Phạm vi v1.4 & Phạm vi v1.5 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
+> **Cập nhật:** 2026-12-24 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2, Phạm vi v1.3, Phạm vi v1.4, Phạm vi v1.5, Phạm vi v1.6 & Phạm vi v1.7 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
 
 ## 1. Mục tiêu sản phẩm & Danh sách vai trò (Actor)
 
@@ -87,7 +87,17 @@
 |---|---|---|
 | **v1.6 — Thu hẹp tài chính** | `UC-01`, `UC-32`, `UC-31`, `UC-29`, `UC-30`, `UC-33` + đối soát `UC-04/06/07/09/14` | Đổi quy tắc phạm vi `ACCOUNTANT` sang bắt buộc 1 chi nhánh (radio 1 chi nhánh trên `SCR-18`, Migration `009` + cập nhật seed); ẩn khối/cột `Tổng hợp` và lọc đúng 1 chi nhánh trên `SCR-09` cùng file xuất CSV/PDF; thu hẹp `SCR-12`, `SCR-13`, `SCR-14` và 6 màn hình đối soát theo chi nhánh; chặn vượt phạm vi bằng `403 AUTH-002` + `audit_logs.AUTH_DENIED`. |
 
-**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (10 Use Case còn lại ngoài v1.0, v1.1, v1.2, v1.3, v1.4, v1.5 & v1.6):**
+### Đợt nâng cấp v1.7 — Kho nguyên liệu & Định mức công thức theo chi nhánh (2026-12-24)
+
+> **Chốt ngày 2026-12-24:** Phân loại **Mức 3 (Thêm phân hệ / Thay đổi lớn xuyên phân hệ)** với bộ 8 quyết định `1B–8A`: xuất nguyên liệu FIFO theo từng lô nhập (`1B`), vẫn quản lý tồn gia vị nhỏ + kiểm kê điều chỉnh có lý do (`2A`), ghi sổ quỹ `UC-31` 1 lần lúc nhập kho (`INGREDIENT_RECEIPT`) và không kiểm số dư quỹ `E4` khi mẻ nấu dùng kho (`INGREDIENT_STOCK`) để không trùng chi phí với `UC-32` (`3A`), phân quyền nhập kho theo chi nhánh (`4A`), sửa trực tiếp định mức kèm snapshot mẻ (`5A`), nhân tỷ lệ số hộp thực tế so với chuẩn 63 hũ (`6A`), chặn mẻ khi thiếu tồn nguyên liệu (`7A`), không quản lý hạn dùng nguyên liệu (`8A`). Thêm 2 Use Case `UC-38` (`SCR-19` `/kho-nguyen-lieu`), `UC-39` (`SCR-20` `/dinh-muc-cong-thuc`), cập nhật `UC-04` (`SCR-03`), `UC-31`, `UC-32` và Migration `010`.
+
+| Đợt | Thứ tự | Nội dung khép vòng & Màn hình |
+|---|---|---|
+| **v1.7 — Bước 1** | `UC-38` | Nhập kho & tồn kho nguyên liệu theo chi nhánh (`SCR-19` `/kho-nguyen-lieu`): danh mục nguyên liệu, phiếu nhập = lô FIFO, tồn theo `(chi nhánh, nguyên liệu)`, kiểm kê điều chỉnh có lý do, ghi `cashbook_entries` `INGREDIENT_RECEIPT` một lần khi nhập từ `BRANCH_FUND`. |
+| **v1.7 — Bước 2** | `UC-39` | Định mức công thức theo chi nhánh (`SCR-20` `/dinh-muc-cong-thuc`, chỉ `ADMIN` sửa): chuẩn 63 hũ và dòng nguyên liệu; seed sẵn Sài Gòn / Sữa chua nếp cẩm gồm 63 hũ đựng, 2 hộp sữa tươi, 2 hộp sữa đặc, 0,5 kg nếp cẩm, 0,8 kg đường, 0,02 kg muối. |
+| **v1.7 — Bước 3** | `UC-04` (mở rộng) | Tại `SCR-03`: chọn `Nhập tay (MANUAL)` hoặc `Theo định mức kho (RECIPE)`; nhân tỷ lệ số hộp thực tế, kiểm đủ tồn từng nguyên liệu (`BIZ-024`), trừ FIFO trong 1 transaction `FOR UPDATE`, ghi snapshot `production_batch_ingredients`, tính `ingredient_cost_vnd` / `unit_actual_cost_vnd`; **không kiểm số dư quỹ `E4`** và **không ghi lại `cashbook_entries`** khi dùng `INGREDIENT_STOCK`. |
+
+**Nhóm đẩy sang [danh-sach-no.md](usecase/danh-sach-no.md) (10 Use Case còn lại ngoài v1.0, v1.1, v1.2, v1.3, v1.4, v1.5, v1.6 & v1.7):**
 - **BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4):** cụm Gói tháng 4 tuần (`UC-19`, `UC-21`, `UC-22`, `UC-24`).
 - **BẢN SAU — Could (5 UC, ưu tiên 7–11):** Cảnh báo hạn tự động (`UC-08`), bảo lưu gói (`UC-23`), giảm giá người quen (`UC-12`), xem nhật ký nhạy cảm (`UC-34`), bật/tắt chi nhánh (`UC-03`).
 - **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
@@ -107,7 +117,7 @@
 | Tài liệu | Vai trò & Trạng thái |
 |---|---|
 | [yeu-cau.md](yeu-cau.md) | Yêu cầu phi chức năng (6 hạng mục: tải ~100 user, iOS/laptop, ~40 bản ghi cũ, NĐ 13/2023, VPS Oracle 0đ, hạn v1.0 ~1 tuần) |
-| [man-hinh.md](man-hinh.md) | Đặc tả 18 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2 + `SCR-16` cho v1.3 + `SCR-17` cho v1.4 + `SCR-18` cho v1.5), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
+| [man-hinh.md](man-hinh.md) | Đặc tả 20 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2 + `SCR-16` cho v1.3 + `SCR-17` cho v1.4 + `SCR-18` cho v1.5 + `SCR-19`..`SCR-20` cho v1.7), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
 | [kien-truc.md](kien-truc.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) | Kiến trúc hệ thống & ADR 001 (`Accepted`: Mức 3 — Next.js 15 + Express + PostgreSQL 16, `linux/arm64`) |
 | [database/so-do.md](database/so-do.md) · [phan-quyen.md](phan-quyen.md) | Sơ đồ CSDL PostgreSQL (FEFO, tiền `INTEGER` VND) & Đặc tả ma trận phân quyền 2 trục `AUTH-002` *(GĐ 3)* |
 | [api.md](api.md) | Đặc tả hợp đồng REST API thuần JSON giữa `src/web` và `src/api` *(GĐ 3)* |

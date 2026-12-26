@@ -24,6 +24,7 @@ export const SOURCE_TYPE_OPTIONS: Array<{ value: CashbookSourceType; label: stri
   { value: "MARKETING_EXPENSE", label: "Chi phí marketing" },
   { value: "COD_REMITTANCE", label: "Nộp tiền thu hộ" },
   { value: "OPENING_BALANCE", label: "Số dư đầu kỳ" },
+  { value: "INGREDIENT_RECEIPT", label: "Nhập kho nguyên liệu" },
 ];
 
 export const SOURCE_TYPE_LABEL: Record<CashbookSourceType, string> = {
@@ -34,6 +35,7 @@ export const SOURCE_TYPE_LABEL: Record<CashbookSourceType, string> = {
   MARKETING_EXPENSE: "Chi phí marketing",
   COD_REMITTANCE: "Nộp tiền thu hộ",
   OPENING_BALANCE: "Số dư đầu kỳ",
+  INGREDIENT_RECEIPT: "Nhập kho nguyên liệu",
 };
 
 export function directionTone(direction: CashbookDirection): BadgeTone {

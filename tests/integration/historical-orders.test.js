@@ -3,6 +3,7 @@ import request from "supertest";
 
 import { createApp } from "../../src/api/app.js";
 import { AUDIT_ACTIONS, ROLES, SCOPE_TYPES } from "../../src/api/config/roles.js";
+import { addDaysToYmd, formatLocalDateYmd } from "../../src/api/lib/date-vn.js";
 import { hashPassword } from "../../src/api/lib/password.js";
 
 const TEST_JWT_SECRET = "test-key-orders-".padEnd(36, "0");
@@ -722,13 +723,13 @@ describe("Checklist UC-37 — Nhập tay đơn hàng lịch sử (API Integratio
     expect(created.has_prior_delivery_history).toBe(true);
     expect(state.careReminders).toHaveLength(0);
 
-    // Ca B: đơn gần hôm nay (2026-12-21, +4 ngày = 2026-12-25 >= hôm nay 2026-12-22) bật nhắc → tạo 1 nhắc
+    // Ca B: đơn gần hôm nay (paid_date = hôm qua, +4 ngày = hôm nay +3 ngày >= hôm nay) bật nhắc → tạo 1 nhắc
     const rB = await request(app)
       .post("/api/orders/historical")
       .set("Cookie", admin)
       .send({
         branch_id: 1,
-        paid_date: "2026-12-21",
+        paid_date: addDaysToYmd(formatLocalDateYmd(), -1),
         payment_method: "CASH",
         delivery_method: "SELF_PICKUP",
         customer_phone: "0901234568",

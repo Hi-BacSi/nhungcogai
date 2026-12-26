@@ -8,7 +8,7 @@
  *
  * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
  *
- * Nguồn sự thật: docs/bang-ma-loi.md v1.7 — 40 mã (AUTH 6 · VAL 6 · BIZ 23 ·
+ * Nguồn sự thật: docs/bang-ma-loi.md v1.8 — 44 mã (AUTH 6 · VAL 6 · BIZ 27 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
@@ -214,6 +214,26 @@ export const ERROR_CATALOG = Object.freeze({
     httpStatus: 409,
     message:
       "Tên đăng nhập hoặc số điện thoại nhân sự đã tồn tại, vui lòng dùng thông tin khác.",
+  },
+  "BIZ-024": {
+    httpStatus: 409,
+    message:
+      "Tồn kho nguyên liệu không đủ để nấu mẻ này. Vui lòng nhập kho bổ sung trước.",
+  },
+  "BIZ-025": {
+    httpStatus: 409,
+    message:
+      "Mã hoặc tên nguyên liệu/phiếu nhập/định mức đã tồn tại, vui lòng kiểm tra lại.",
+  },
+  "BIZ-026": {
+    httpStatus: 422,
+    message:
+      "Chưa có định mức hợp lệ cho chi nhánh và sản phẩm này, vui lòng khai báo định mức trước hoặc chọn nhập tay.",
+  },
+  "BIZ-027": {
+    httpStatus: 409,
+    message:
+      "Lô nguyên liệu không đủ tồn để điều chỉnh hoặc xuất kho, vui lòng kiểm tra lại số lượng thực tế.",
   },
 });
 

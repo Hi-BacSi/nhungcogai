@@ -1,5 +1,5 @@
 /**
- * repositories/batch.repository.js — Truy vấn mẻ nấu & lô tồn tủ lạnh (UC-04, UC-06).
+ * repositories/batch.repository.js — Truy vấn mẻ nấu & lô tồn tủ lạnh (UC-04, UC-06, v1.7 RECIPE).
  *
  * Chỉ đọc/ghi PostgreSQL; không chứa luật nghiệp vụ, không ném `AppError`.
  * Mọi hàm nhận `client` tùy chọn để chạy trong `withTransaction`.
@@ -84,20 +84,7 @@ export function createBatchRepository(deps = {}) {
 
     /**
      * Danh sách mẻ nấu có lọc + phân trang (1 truy vấn đếm + 1 truy vấn JOIN, không N+1).
-     * @param {{
-     *   branchIds?: string[] | null,
-     *   isGlobal?: boolean,
-     *   branchId?: number | null,
-     *   productId?: number | null,
-     *   q?: string | null,
-     *   from: string,
-     *   to: string,
-     *   sortBy?: string,
-     *   sortDir?: "ASC" | "DESC",
-     *   page?: number,
-     *   limit?: number,
-     * }} params
-     * @returns {Promise<{ data: object[], total: number }>}
+     * Kèm snapshot nguyên liệu/lô xuất FIFO (`production_batch_ingredients`).
      */
     async listBatches({
       branchIds = null,
@@ -156,6 +143,25 @@ export function createBatchRepository(deps = {}) {
                 pb.unit_actual_cost_vnd,
                 pb.funding_source,
                 pb.purchase_note,
+                pb.recipe_id,
+                pb.ingredient_cost_source,
+                COALESCE((
+                  SELECT json_agg(json_build_object(
+                    'ingredient_id', i.id,
+                    'ingredient_name', i.name,
+                    'unit', i.unit,
+                    'ingredient_receipt_id', pbi.ingredient_receipt_id,
+                    'receipt_code', r.receipt_code,
+                    'received_date', TO_CHAR(r.received_date, 'YYYY-MM-DD'),
+                    'quantity_used', pbi.quantity_used::float8,
+                    'unit_cost_vnd', pbi.unit_cost_vnd,
+                    'total_cost_vnd', pbi.total_cost_vnd
+                  ) ORDER BY pbi.id ASC)
+                  FROM production_batch_ingredients pbi
+                  JOIN ingredients i ON i.id = pbi.ingredient_id
+                  JOIN ingredient_receipts r ON r.id = pbi.ingredient_receipt_id
+                  WHERE pbi.production_batch_id = pb.id AND pbi.deleted_at IS NULL
+                ), '[]'::json) AS ingredients,
                 pb.created_at,
                 pb.updated_at
          FROM production_batches pb
@@ -229,21 +235,6 @@ export function createBatchRepository(deps = {}) {
 
     /**
      * Chèn dòng `production_batches` và trả bản ghi vừa tạo.
-     * @param {{
-     *   branchId: number | string,
-     *   productId: number | string,
-     *   createdByUserId: number | string,
-     *   batchCode: string,
-     *   cookedDate: string,
-     *   expiresAt: string,
-     *   initialQuantity: number,
-     *   remainingQuantity: number,
-     *   ingredientCostVnd: number,
-     *   unitActualCostVnd: number,
-     *   fundingSource: string,
-     *   purchaseNote: string | null,
-     * }} payload
-     * @param {import("pg").PoolClient | null} [client]
      */
     async insertBatch(payload, client = null) {
       const runner = client ?? requirePool();
@@ -251,13 +242,14 @@ export function createBatchRepository(deps = {}) {
         `INSERT INTO production_batches (
            branch_id, product_id, created_by_user_id, batch_code,
            cooked_date, expires_at, initial_quantity, remaining_quantity,
-           ingredient_cost_vnd, unit_actual_cost_vnd, funding_source, purchase_note
-         ) VALUES ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12)
+           ingredient_cost_vnd, unit_actual_cost_vnd, funding_source, purchase_note,
+           recipe_id, ingredient_cost_source
+         ) VALUES ($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          RETURNING id, branch_id, product_id, created_by_user_id, batch_code,
                    TO_CHAR(cooked_date, 'YYYY-MM-DD') AS cooked_date, expires_at,
                    initial_quantity, remaining_quantity, ingredient_cost_vnd,
                    unit_actual_cost_vnd, funding_source, purchase_note,
-                   created_at, updated_at`,
+                   recipe_id, ingredient_cost_source, created_at, updated_at`,
         [
           payload.branchId,
           payload.productId,
@@ -271,9 +263,171 @@ export function createBatchRepository(deps = {}) {
           payload.unitActualCostVnd,
           payload.fundingSource,
           payload.purchaseNote,
+          payload.recipeId ?? null,
+          payload.ingredientCostSource ?? "MANUAL",
         ],
       );
       return rows[0] ?? null;
+    },
+
+    /**
+     * Tìm định mức active theo `(branch_id, product_id)` hoặc theo id (nếu truyền `recipeId`).
+     */
+    async findActiveRecipe(branchId, productId, { recipeId = null } = {}, client = null) {
+      const runner = client ?? requirePool();
+      const params = [branchId, productId];
+      let where = "r.branch_id = $1 AND r.product_id = $2 AND r.is_active = true AND r.deleted_at IS NULL";
+      if (recipeId != null) {
+        params.push(recipeId);
+        where += ` AND r.id = $${params.length}`;
+      }
+      const { rows } = await runner.query(
+        `SELECT r.id, r.name, r.standard_output_quantity,
+                COALESCE(
+                  json_agg(json_build_object(
+                    'ingredient_id', i.id,
+                    'ingredient_code', i.code,
+                    'ingredient_name', i.name,
+                    'unit', i.unit,
+                    'quantity_per_batch', ri.quantity_per_batch::float8
+                  ) ORDER BY i.name ASC, ri.id ASC) FILTER (WHERE ri.id IS NOT NULL),
+                  '[]'::json
+                ) AS items
+         FROM product_recipes r
+         LEFT JOIN recipe_items ri ON ri.recipe_id = r.id AND ri.deleted_at IS NULL
+         LEFT JOIN ingredients i ON i.id = ri.ingredient_id AND i.deleted_at IS NULL
+         WHERE ${where}
+         GROUP BY r.id
+         LIMIT 1`,
+        params,
+      );
+      return rows[0] ?? null;
+    },
+
+    /**
+     * Khóa các lô còn tồn của danh sách nguyên liệu theo FIFO `FOR UPDATE` trong 1 truy vấn duy nhất.
+     */
+    async findReceiptsForUpdateByIngredients({ branchId, ingredientIds }, client) {
+      if (!ingredientIds.length) return [];
+      const { rows } = await client.query(
+        `SELECT id, ingredient_id, receipt_code, TO_CHAR(received_date, 'YYYY-MM-DD') AS received_date,
+                remaining_quantity::float8 AS remaining_quantity, unit_cost_vnd
+         FROM ingredient_receipts
+         WHERE branch_id = $1
+           AND ingredient_id = ANY($2::bigint[])
+           AND deleted_at IS NULL
+           AND remaining_quantity > 0
+         ORDER BY ingredient_id ASC, received_date ASC, created_at ASC, id ASC
+         FOR UPDATE`,
+        [branchId, ingredientIds],
+      );
+      return rows.map((r) => ({
+        ...r,
+        id: Number(r.id),
+        ingredient_id: Number(r.ingredient_id),
+        remaining_quantity: Number(r.remaining_quantity),
+        unit_cost_vnd: Number(r.unit_cost_vnd),
+      }));
+    },
+
+    /** Tổng tồn khả dụng theo từng nguyên liệu (dùng cho preview, không khóa). */
+    async getOnHandByIngredients(branchId, ingredientIds, client = null) {
+      if (!ingredientIds.length) return new Map();
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT ingredient_id, COALESCE(SUM(remaining_quantity), 0)::float8 AS on_hand
+         FROM ingredient_receipts
+         WHERE branch_id = $1 AND deleted_at IS NULL AND remaining_quantity > 0
+           AND ingredient_id = ANY($2::bigint[])
+         GROUP BY ingredient_id`,
+        [branchId, ingredientIds],
+      );
+      return new Map(rows.map((r) => [Number(r.ingredient_id), Number(r.on_hand)]));
+    },
+
+    /** Cập nhật `remaining_quantity` hàng loạt bằng `UNNEST`. */
+    async updateReceiptRemainingBatch(updates, client) {
+      if (!updates.length) return;
+      await client.query(
+        `UPDATE ingredient_receipts r
+            SET remaining_quantity = x.remaining_quantity, updated_at = NOW()
+           FROM UNNEST($1::bigint[], $2::numeric[]) AS x(id, remaining_quantity)
+          WHERE r.id = x.id`,
+        [updates.map((u) => u.id), updates.map((u) => u.remainingQuantity)],
+      );
+    },
+
+    /** Chèn hàng loạt snapshot `production_batch_ingredients` bằng `UNNEST`. */
+    async insertBatchIngredients(rows, client) {
+      if (!rows.length) return [];
+      const { rows: inserted } = await client.query(
+        `INSERT INTO production_batch_ingredients (
+           production_batch_id, ingredient_id, ingredient_receipt_id, recipe_id,
+           quantity_used, unit_cost_vnd, total_cost_vnd
+         )
+         SELECT x.production_batch_id, x.ingredient_id, x.ingredient_receipt_id, x.recipe_id,
+                x.quantity_used, x.unit_cost_vnd, x.total_cost_vnd
+         FROM UNNEST(
+           $1::bigint[], $2::bigint[], $3::bigint[], $4::bigint[],
+           $5::numeric[], $6::integer[], $7::integer[]
+         ) AS x(
+           production_batch_id, ingredient_id, ingredient_receipt_id, recipe_id,
+           quantity_used, unit_cost_vnd, total_cost_vnd
+         )
+         RETURNING id, production_batch_id, ingredient_id, ingredient_receipt_id, recipe_id,
+                   quantity_used::float8 AS quantity_used, unit_cost_vnd, total_cost_vnd`,
+        [
+          rows.map((r) => r.productionBatchId),
+          rows.map((r) => r.ingredientId),
+          rows.map((r) => r.ingredientReceiptId),
+          rows.map((r) => r.recipeId ?? null),
+          rows.map((r) => r.quantityUsed),
+          rows.map((r) => r.unitCostVnd),
+          rows.map((r) => r.totalCostVnd),
+        ],
+      );
+      return inserted;
+    },
+
+    /** Chèn hàng loạt `ingredient_stock_movements` loại `ISSUE_BATCH` bằng `UNNEST`. */
+    async insertStockMovements(rows, client) {
+      if (!rows.length) return [];
+      const { rows: inserted } = await client.query(
+        `INSERT INTO ingredient_stock_movements (
+           branch_id, ingredient_id, ingredient_receipt_id, production_batch_id,
+           created_by_user_id, movement_type, quantity_delta, unit_cost_vnd,
+           total_value_vnd, reason_code, note
+         )
+         SELECT x.branch_id, x.ingredient_id, x.ingredient_receipt_id, x.production_batch_id,
+                x.created_by_user_id, x.movement_type, x.quantity_delta, x.unit_cost_vnd,
+                x.total_value_vnd, x.reason_code, x.note
+         FROM UNNEST(
+           $1::bigint[], $2::bigint[], $3::bigint[], $4::bigint[], $5::bigint[],
+           $6::text[], $7::numeric[], $8::integer[], $9::integer[], $10::text[], $11::text[]
+         ) AS x(
+           branch_id, ingredient_id, ingredient_receipt_id, production_batch_id,
+           created_by_user_id, movement_type, quantity_delta, unit_cost_vnd,
+           total_value_vnd, reason_code, note
+         )
+         RETURNING id, branch_id, ingredient_id, ingredient_receipt_id, production_batch_id,
+                   created_by_user_id, movement_type,
+                   quantity_delta::float8 AS quantity_delta, unit_cost_vnd,
+                   total_value_vnd, reason_code, note, occurred_at, created_at`,
+        [
+          rows.map((r) => r.branchId),
+          rows.map((r) => r.ingredientId),
+          rows.map((r) => r.ingredientReceiptId),
+          rows.map((r) => r.productionBatchId),
+          rows.map((r) => r.createdByUserId),
+          rows.map((r) => r.movementType),
+          rows.map((r) => r.quantityDelta),
+          rows.map((r) => r.unitCostVnd),
+          rows.map((r) => r.totalValueVnd),
+          rows.map((r) => r.reasonCode ?? null),
+          rows.map((r) => r.note ?? null),
+        ],
+      );
+      return inserted;
     },
   };
 }

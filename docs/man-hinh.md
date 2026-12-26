@@ -1,6 +1,6 @@
-# Đặc tả Màn hình & Wireframe Mức thấp — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5)
+# Đặc tả Màn hình & Wireframe Mức thấp — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.7)
 
-> **Phạm vi tài liệu:** Đặc tả **8 Use Case thuộc nhóm BẢN ĐẦU (Must)** (`SCR-01`..`SCR-10`) theo [pham-vi.md](usecase/pham-vi.md) và [use-case.md](usecase/use-case.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`, **4 Use Case thuộc Phạm vi v1.1** (`SCR-11`..`SCR-14`): `UC-07`, `UC-31`, `UC-29`, `UC-30`, **2 Use Case thuộc Phạm vi v1.2** (`SCR-15` + hồ sơ chăm sóc khách): `UC-25`, `UC-26`, **2 Use Case thuộc Phạm vi v1.3** (`SCR-16` + Hồ sơ khách 360°): `UC-35`, `UC-36`, **1 Use Case thuộc Phạm vi v1.4** (`SCR-17`): `UC-37`, và **1 Use Case thuộc Phạm vi v1.5** (`SCR-18`): `UC-33` (tổng **18 UC / 18 màn hình chính** + trang Hồ sơ khách 360° `/khach-hang/[id]`).
+> **Phạm vi tài liệu:** Đặc tả **8 Use Case thuộc nhóm BẢN ĐẦU (Must)** (`SCR-01`..`SCR-10`) theo [pham-vi.md](usecase/pham-vi.md) và [use-case.md](usecase/use-case.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`, **4 Use Case thuộc Phạm vi v1.1** (`SCR-11`..`SCR-14`): `UC-07`, `UC-31`, `UC-29`, `UC-30`, **2 Use Case thuộc Phạm vi v1.2** (`SCR-15` + hồ sơ chăm sóc khách): `UC-25`, `UC-26`, **2 Use Case thuộc Phạm vi v1.3** (`SCR-16` + Hồ sơ khách 360°): `UC-35`, `UC-36`, **1 Use Case thuộc Phạm vi v1.4** (`SCR-17`): `UC-37`, **1 Use Case thuộc Phạm vi v1.5** (`SCR-18`): `UC-33`, và **2 Use Case thuộc Phạm vi v1.7** (`SCR-19` `/kho-nguyen-lieu`, `SCR-20` `/dinh-muc-cong-thuc`): `UC-38`, `UC-39` (tổng **20 UC / 20 màn hình chính** + trang Hồ sơ khách 360° `/khach-hang/[id]`).
 >
 > **5 ràng buộc cắt gọn đã áp dụng (theo `pham-vi.md`):**
 > 1. **Seed sẵn (`UC-01`):** 5 tài khoản founder/vai trò và 2 chi nhánh (`Sài Gòn — Đang hoạt động`, `Bảo Lộc — Chưa khai trương`) được khởi tạo sẵn từ Bản đầu; từ v1.5 đã bổ sung màn hình quản trị tài khoản nhân sự `SCR-18` (`/tai-khoan`) cho `UC-33`, vẫn **chưa** tạo màn hình bật/tắt chi nhánh (`UC-03`) hay xem nhật ký (`UC-34`).
@@ -19,7 +19,7 @@
 |---|---|---|---|---|
 | `UC-01` | **SCR-01: Đăng nhập** (`/login`) | Cả 5 chức vụ (`Chủ shop (Admin)`, `Sale & CSKH`, `Vận hành chi nhánh`, `Giao hàng`, `Kế toán`), hỗ trợ multi-role; từ chối tài khoản bị khóa hoặc chưa gán chức vụ/phạm vi. | **Loading:** Khi mở `/login` để dò phiên hiện tại, ẩn hoàn toàn form và chỉ hiển thị chỉ báo *"Đang kiểm tra phiên đăng nhập..."* để không chớp form; khi bấm `Đăng nhập`, nút hiển thị spinner & khóa double-submit.<br>**Empty:** Form trống sạch (không hiện cảnh báo lỗi) khi chưa đăng nhập mở `/login` hoặc bị `AdminLayout` chuyển về do chưa có phiên; nếu bỏ trống tài khoản/mật khẩu, báo `VAL-001` dưới từng ô trước khi gửi.<br>**Error:** Sai tài khoản/MK hiển thị lỗi chung (không lộ sai ô nào); sai 5 lần khóa 15 phút kèm giờ mở khóa; chưa phân quyền/bị khóa hiện thông báo liên hệ Admin; chỉ hiện `AUTH-001` khi hết phiên giữa lúc đang thao tác (chuyển về `/login?reason=expired`), không hiện `AUTH-001` khi chưa đăng nhập.<br>**Success:** Nếu mở `/login` khi đã có phiên JWT `HttpOnly` hợp lệ thì tự chuyển hướng thẳng tới màn hình mặc định theo vai trò; khi đăng nhập mới thành công, nạp bộ quyền 2 trục (Chức vụ × Chi nhánh) và chuyển tới màn hình làm việc mặc định theo vai trò. | `POST /api/auth/login` · `POST /api/auth/refresh` · `GET /api/auth/me` · `POST /api/auth/logout` · `GET /api/branches` |
 | `UC-02` | **SCR-02: Danh mục Sản phẩm & Combo** (`/san-pham`) | `Chủ shop (Admin)`: toàn quyền thêm/sửa/ngưng bán.<br>`Kế toán`: chỉ xem (kèm giá vốn tham chiếu).<br>`Sale & CSKH`: chỉ xem giá bán (ẩn cột giá vốn).<br>`Vận hành`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton bảng sản phẩm + bảng combo.<br>**Empty:** `"Chưa có sản phẩm nào"` + nút `Thêm sản phẩm` (chỉ Admin thấy).<br>**Error:** `VAL-001` dưới trường khi tên trống, `BIZ-001` khi tên trùng, `VAL-003` khi giá bán/giá vốn ≤ 0, hạn ≤ 0, hộp tặng < 0; `BIZ-002` khi xóa SP đang có đơn `Chờ soạn` (chỉ cho `Ngưng bán`); `AUTH-002` nếu không phải Admin cố lưu/sửa; `APP-000` + nút `Thử lại`.<br>**Success:** Hiển thị bảng SP & cấu hình Combo 5/10/20 đúng theo quyền xem giá vốn; cập nhật mới áp dụng từ thời điểm lưu và ghi log nền `UC-34`. | `GET /api/products` · `POST /api/products` · `PATCH /api/products/:id` · `PATCH /api/products/:id/status` · `POST /api/products/:id/combos` · `PATCH /api/combos/:id` |
-| `UC-04` | **SCR-03: Ghi nhận Mẻ nấu & Nhập lô** (`/me-nau`) | `Vận hành chi nhánh (Bếp & Kho)`: tạo & xem mẻ tại đúng 1 chi nhánh được gán (khóa cứng chi nhánh).<br>`Chủ shop (Admin)`: toàn quyền mọi chi nhánh đang hoạt động.<br>`Kế toán`: chỉ xem/đối soát giá vốn mẻ **trên đúng 1 chi nhánh được gán** (khóa cứng chi nhánh — v1.6).<br>`Sale & CSKH`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton danh sách mẻ gần đây + khóa nút `Lưu mẻ nấu` khi đang gửi.<br>**Empty:** `"Chưa có mẻ nấu nào trong kỳ"` + gợi ý nhập mẻ đầu tiên (nếu có quyền tạo).<br>**Error:** `VAL-001` khi thiếu SP/ngày nấu; `VAL-003` khi số hộp ≤ 0 hoặc bỏ trống/nhập `0` chi phí nguyên liệu; `VAL-004` khi ngày nấu ở tương lai; cảnh báo xác nhận khi chi phí bất thường so với định mức 4.500đ/hộp; `AUTH-002` khi sai chức vụ/khác chi nhánh.<br>**Success:** Tự tính `Ngày hết hạn = ngày nấu + hạn SP` (+9 ngày), `Giá vốn/hộp = chi phí ÷ số hộp`, tạo mã lô mới và cộng tồn vào `SCR-04`. | `GET /api/branches` · `GET /api/products/options` · `GET /api/batches` · `POST /api/batches` |
+| `UC-04` | **SCR-03: Ghi nhận Mẻ nấu & Nhập lô** (`/me-nau`) | `Vận hành chi nhánh (Bếp & Kho)`: tạo & xem mẻ tại đúng 1 chi nhánh được gán (khóa cứng chi nhánh).<br>`Chủ shop (Admin)`: toàn quyền mọi chi nhánh đang hoạt động.<br>`Kế toán`: chỉ xem/đối soát giá vốn mẻ **trên đúng 1 chi nhánh được gán** (khóa cứng chi nhánh — v1.6).<br>`Sale & CSKH`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton danh sách mẻ gần đây + khóa nút `Lưu mẻ nấu` khi đang gửi.<br>**Empty:** `"Chưa có mẻ nấu nào trong kỳ"` + gợi ý nhập mẻ đầu tiên (nếu có quyền tạo).<br>**Error:** `VAL-001` khi thiếu SP/ngày nấu; `VAL-003` khi số hộp ≤ 0 hoặc bỏ trống/nhập `0` chi phí nguyên liệu (chế độ `MANUAL`); `VAL-004` khi ngày nấu ở tương lai; cảnh báo xác nhận khi chi phí bất thường so với định mức 4.500đ/hộp; `BIZ-024` (`409`) khi tồn nguyên liệu không đủ ở chế độ `RECIPE` (báo thiếu từng nguyên liệu); `BIZ-026` (`422`) khi chưa có định mức active; `AUTH-002` khi sai chức vụ/khác chi nhánh.<br>**Success:** Chọn `Nhập tay (MANUAL)` hoặc `Theo định mức kho (RECIPE)` (v1.7); ở `RECIPE` nhân tỷ lệ `số hộp thực tế / standard_output_quantity` (`6A`), hiển thị bảng lượng đề xuất cho sửa trước khi lưu, kiểm đủ tồn rồi trừ FIFO từng lô (`1B`) và ghi snapshot nguyên liệu; **không kiểm số dư quỹ `E4`** và **không ghi lại `cashbook_entries`** khi dùng `INGREDIENT_STOCK` (`3A`). Tự tính `Ngày hết hạn = ngày nấu + hạn SP` (+9 ngày), `Giá vốn/hộp = chi phí ÷ số hộp`, tạo mã lô mới và cộng tồn vào `SCR-04`. | `GET /api/branches` · `GET /api/products/options` · `GET /api/batches` · `POST /api/batches` · `POST /api/batches/recipe-preview` · `GET /api/recipes` |
 | `UC-06` | **SCR-04: Tồn kho Tủ lạnh (FEFO)** (`/ton-kho`) | `Vận hành chi nhánh`: xem & thao tác trong 1 chi nhánh được gán.<br>`Chủ shop (Admin)`: xem gộp và lọc tách Sài Gòn / Bảo Lộc.<br>`Sale & CSKH`: chỉ xem `Tồn khả dụng để bán` (ẩn giá vốn lô).<br>`Kế toán`: chỉ xem/đối soát tồn & giá vốn **trên đúng 1 chi nhánh được gán** (khóa cứng chi nhánh — v1.6).<br>`Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton 3 thẻ tóm tắt + bảng lô FEFO.<br>**Empty:** `"Tủ lạnh chưa có lô nào"` và `Tồn khả dụng để bán = 0 hộp` + nút `Ghi nhận mẻ nấu` (ẩn với Sale/Kế toán).<br>**Error:** `AUTH-002` nếu xem chi nhánh ngoài phạm vi hoặc cố chỉnh sửa khi không có quyền; `APP-000`/`DB-001` kèm nút `Tải lại`.<br>**Success:** Sắp xếp lô theo hạn dùng gần nhất trước (FEFO); gắn nhãn `Còn hạn` / `Sắp hết hạn` (≤ 2 ngày) / `Đã quá hạn` (> 9 ngày) và **tự loại lô quá hạn khỏi `Tồn khả dụng để bán`**. | `GET /api/branches` · `GET /api/inventory/batches` |
 | `UC-09`, `UC-14` | **SCR-05: Danh sách Đơn hàng** (`/don-hang`) | `Sale & CSKH`: xem, lọc, tạo/sửa/hủy đơn trong phạm vi chi nhánh.<br>`Chủ shop (Admin)`: toàn quyền (kể cả hủy đơn đã thu tiền và nút `+ Nhập đơn lịch sử` sang `SCR-17`).<br>`Vận hành chi nhánh`: xem đơn `Chờ soạn`, `Chờ mẻ mới`, `Sẵn sàng giao` tại chi nhánh để nhận soạn.<br>`Kế toán`: chỉ xem đơn **trên đúng 1 chi nhánh được gán** (khóa cứng chi nhánh — v1.6).<br>`Giao hàng`: bị chặn ở danh sách chung (dùng `SCR-08`). | **Loading:** Skeleton bộ lọc chip trạng thái + bảng đơn hàng.<br>**Empty:** `"Chưa có đơn hàng phù hợp bộ lọc"` + nút `Tạo đơn mới` (hiện với Sale/Admin) hoặc `Xóa bộ lọc`.<br>**Error:** `AUTH-002` khi xem chi nhánh ngoài phạm vi hoặc Shipper mở danh sách chung; `APP-000` + `Thử lại`.<br>**Success:** Danh sách đơn rõ mã đơn, khách, sản phẩm/combo, tổng hộp thực xuất (gồm hộp tặng), nhãn `Freeship đơn đầu`, nhãn `Đơn lịch sử` (khi `is_historical = true`), chi nhánh, người đang soạn, trạng thái (`Chờ mẻ mới` / `Chờ soạn` / `Sẵn sàng giao` / `Đang giao` / `Hoàn tất` / `Đã hủy`). | `GET /api/branches` · `GET /api/orders` |
 | `UC-09` | **SCR-06: Tạo / Sửa Đơn hàng** (`/don-hang/tao`, `/don-hang/:id/sua`) | `Sale & CSKH` (trong phạm vi chi nhánh) và `Chủ shop (Admin)` (toàn quyền).<br>`Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002`. | **Loading:** Khóa nút `Lưu đơn hàng` + spinner khi kiểm tra tồn & lưu.<br>**Empty:** Form mặc định chi nhánh đang hoạt động (vô hiệu hóa `Bảo Lộc — Chưa khai trương`), 1 dòng sản phẩm trống.<br>**Error:** `VAL-001` khi thiếu tên/địa chỉ giao tận nơi/ngày hẹn giao; `VAL-002` khi sai định dạng SĐT; `VAL-003` khi SL ≤ 0; `VAL-004` khi ngày hẹn quá khứ; `BIZ-012` khi gửi đổi 5 lần tích → 2 hũ mà khách **không ở `4/5`** hoặc khách đã có một đơn đang mở mang hộp tặng tích điểm; `BIZ-013` khi đơn chưa đủ 5 hũ *Sữa chua nếp cẩm* **trả tiền**; `VAL-006` khi gõ tìm khách dưới 3 ký tự; `APP-003` khi tra cứu khách quá nhanh vượt ngưỡng; `BIZ-011` khi SĐT đã có đơn `Chờ soạn` trong cùng ngày tại cùng chi nhánh (chặn lưu); `BIZ-004` khi không đủ tồn khả dụng (kể cả thiếu hộp tặng kèm/hàng quá hạn); `BIZ-007` khi sửa đơn `Hoàn tất`; `AUTH-002` khi thao tác ngoài chi nhánh.<br>**Success:** Ô **Số điện thoại\*** đứng **trước** ô **Tên khách hàng\*** và dùng `inputmode="tel"` để bàn phím số tự bật; SĐT dán vào được **tự làm sạch** (bỏ khoảng trắng/dấu chấm/gạch nối, `+84`/`84` → `0`) và điền ngay khi đủ 10 số. Khi gõ **≥ 3 ký tự** (đầu số, 4 số cuối hoặc tên có/không dấu) hiện **hộp gợi ý tối đa 5 khách** ngay dưới ô SĐT, mỗi dòng `Tên · SĐT · x/5 lần` (kèm badge `Đủ tặng 2 hũ khi mua ≥ 5 hũ` khi `4/5`); bấm 1 dòng là điền trọn tên + SĐT + địa chỉ + thẻ tích điểm. Tự tra cứu Thẻ tích điểm theo SĐT (khách mới → badge `Khách mới (0/5 lần)` + bắt nhập tên; khách cũ → hiện tên, **lịch sử mua hàng gần nhất** và tiến độ `x/5 lần`), cho **tự động** gắn `Đơn thứ 5 → Tặng 2 hũ` khi khách đang `4/5` và đơn có ≥ 5 hũ *Sữa chua nếp cẩm* **trả tiền**; tự cộng hộp tặng kèm combo và hộp tặng tích điểm (hiện tách `Hộp tính tiền` / `Hộp tặng combo 0đ` / `Hộp tặng tích điểm 0đ` / `Tổng thực xuất`), tự gắn `Freeship đơn đầu` nếu SĐT chưa có đơn `Hoàn tất` **giao tận nơi** (`INTERNAL_BIKE`; đơn `SELF_PICKUP`/mua tại quầy không làm mất quyền freeship), lưu đơn sang `Chờ soạn` (đủ hàng) hoặc `Chờ mẻ mới` (hẹn ngày sau); **lưu đơn KHÔNG đổi số dư thẻ** (vẫn `4/5`) — điểm chỉ chốt khi `SCR-08`/`UC-16` thu tiền hoàn tất (đơn thứ 5 ghi cặp `EARN +1` + `REDEEM -5` để thẻ về `0/5`). | `GET /api/branches` · `GET /api/products/options` · `GET /api/inventory/batches` · `GET /api/customers` · `GET /api/orders/:id` · `POST /api/orders` · `PATCH /api/orders/:id` |
@@ -35,6 +35,8 @@
 | `UC-35`, `UC-36` | **SCR-16: Quản lý Khách hàng & Hồ sơ 360°** (`/khach-hang`, `/khach-hang/[id]`) *(v1.3)* | `Chủ shop (Admin)`: toàn quyền mọi chi nhánh (tạo/sửa, chọn/đổi Người phụ trách & chi nhánh chính trong modal tạo/sửa trên cả `/khach-hang` và `/khach-hang/[id]`, lọc theo Người phụ trách, khởi tạo số lần tích `0..4`, nhập CSV/Excel, Ẩn danh Cách A, nút `+ Nhập đơn lịch sử`).<br>`Sale & CSKH`: xem khách trong phạm vi chi nhánh, tạo mới & nạp CSV trong chi nhánh, chỉ sửa khách mình phụ trách (`care_owner_user_id = mình`).<br>`Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002` (ẩn menu). | **Loading:** Skeleton thanh lọc + bảng danh sách khách hàng (hoặc 3 tab trên `/khach-hang/[id]`).<br>**Empty:** `"Chưa có khách hàng phù hợp bộ lọc"` + nút `+ Thêm khách hàng` và `Nhập từ CSV/Excel` (hoặc `Xóa bộ lọc`).<br>**Error:** `VAL-001`/`VAL-002` dưới từng ô form; `BIZ-018` khi trùng SĐT hoặc khách đã ẩn danh; `BIZ-019` khi file import > 500 dòng hoặc không có dòng hợp lệ; `BIZ-010` khi ẩn danh thiếu lý do; `AUTH-002` khi sai chức vụ/chi nhánh hoặc `Sale & CSKH` cố sửa khách không phụ trách; `APP-000` + `Thử lại`.<br>**Success:** Danh sách khách phân trang kèm bộ lọc (`chi nhánh`, `người phụ trách` — dành cho `Admin`, `nguồn khách`, `nhãn`, `trạng thái chăm sóc`, `lâu chưa mua`), 4 chỉ số động (`Tổng đơn`, `Tổng hộp`, `Tổng chi tiêu`, `Ngày mua gần nhất`), luồng xem trước & lưu CSV/Excel; modal tạo/sửa của `Admin` có ô chọn `Người phụ trách` từ toàn bộ `ADMIN`/`SALE_CSKH` đang hoạt động (gán từng khách; khi đổi tự chuyển lịch nhắc `PENDING` hiện có sang người mới); trang `/khach-hang/[id]` hiển thị Hồ sơ 360° gồm 3 tab `Đơn hàng` (bấm sang `SCR-07`, có badge `Đơn lịch sử`), `Thẻ tích điểm`, `Lịch sử chăm sóc` (`UC-26`), nút tạo đơn nhanh (`SCR-06`), nút `+ Nhập đơn lịch sử` (chỉ `Admin`, rẽ sang `SCR-17`) và nút `Ẩn danh khách` (chỉ `Admin`). | `GET /api/auth/me` · `GET /api/branches` · `GET /api/customers/directory` · `GET /api/customers/care-owners` · `POST /api/customers` · `GET /api/customers/:id` · `PATCH /api/customers/:id` · `POST /api/customers/:id/anonymize` · `GET /api/customers/import-template` · `POST /api/customers/imports` · `GET /api/customers/:id/care-history` · `POST /api/customers/:id/care-notes` · `POST /api/customers/:id/resume-care` |
 | `UC-37` | **SCR-17: Nhập tay Đơn hàng lịch sử** (`/don-hang/lich-su/tao`) *(v1.4)* | `Chủ shop (Admin)`: toàn quyền mọi chi nhánh (nhập đơn lịch sử, sửa giá vốn tham chiếu, bật/tắt `apply_loyalty`, hủy đơn lịch sử).<br>`Sale & CSKH`, `Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002` (ẩn nút `+ Nhập đơn lịch sử`). | **Loading:** Khóa nút `Lưu đơn lịch sử` + spinner khi đang tra khách/tính giá vốn/lưu.<br>**Empty:** Form trống sạch với `paid_date` mặc định hôm qua, chi nhánh hoạt động đầu tiên và 1 dòng sản phẩm trống.<br>**Error:** `VAL-001`/`VAL-002` dưới từng ô (SĐT sai, thiếu ngày bán/sản phẩm); `VAL-003` khi số lượng ≤ 0 hoặc giá vốn < 0; `VAL-004` khi ngày bán ở tương lai; `BIZ-003` khi chi nhánh `NOT_OPENED`/`PAUSED`; `BIZ-020` khi khách đã có `OPENING_BALANCE` mà vẫn bật `apply_loyalty`; `BIZ-012`/`BIZ-013` khi sai luật đổi thưởng; `AUTH-002` khi không phải `Admin`; `APP-000` + `Thử lại`.<br>**Success:** Tạo đơn `COMPLETED`/`PAID` có cờ `is_historical = true` & `historical_cogs_vnd` (mặc định theo giá vốn tham chiếu gồm hộp tặng, Admin sửa tay được), ghi `order_payments.paid_at` đúng ngày quá khứ để cộng vào `UC-32` kỳ quá khứ, tự tạo khách mới nếu SĐT chưa có (`has_prior_delivery_history` theo phương thức giao), cộng điểm có kiểm soát (`OPENING_BALANCE` guard), không trừ kho FEFO và không ghi sổ quỹ `UC-31`; hiển thị nhãn `Đơn lịch sử` trên `SCR-05`/`SCR-07`/`SCR-16`. | `GET /api/auth/me` · `GET /api/branches` · `GET /api/products/options` · `GET /api/customers` · `POST /api/orders/historical` |
 | `UC-33` | **SCR-18: Tài khoản nhân sự & Phân quyền** (`/tai-khoan`) *(v1.5)* | `Chủ shop (Admin)`: toàn quyền mọi chi nhánh (tạo/cập nhật/khóa-mở khóa tài khoản nhân sự, đặt lại mật khẩu, thu hồi phiên `user_sessions`, gán multi-role kèm phạm vi chi nhánh `GLOBAL` hoặc `BRANCH`; `Kế toán` bắt buộc chọn **radio đúng 1 chi nhánh** (`BRANCH`), bỏ khóa `Toàn hệ thống` — v1.6 `1B`).<br>`Sale & CSKH`, `Vận hành`, `Giao hàng`, `Kế toán`: chặn `AUTH-002` (ẩn menu). | **Loading:** Skeleton bảng danh sách tài khoản nhân sự + khóa nút lưu trong modal khi đang gửi.<br>**Empty:** `"Chưa có tài khoản nhân sự nào phù hợp bộ lọc"` + nút `+ Tạo tài khoản` (chỉ Admin thấy).<br>**Error:** `VAL-001` khi thiếu họ tên/tên đăng nhập/mật khẩu; `VAL-002` khi SĐT sai định dạng (10 số); `BIZ-021` khi chưa chọn chức vụ nào hoặc gán `Vận hành chi nhánh` / `Kế toán` sai phạm vi (bắt buộc đúng 1 chi nhánh, cấm `GLOBAL`); `BIZ-022` khi gỡ/khóa `Admin` cuối cùng hoặc tự khóa chính mình (`E6`); `BIZ-023` khi trùng tên đăng nhập/SĐT (`E7`); `AUTH-002` khi không phải `Admin`; `APP-002` khi không tìm thấy tài khoản; `APP-000` + `Thử lại`.<br>**Success:** Hiển thị danh sách tài khoản kèm trạng thái `Đang hoạt động`/`Đã khóa`, các chức vụ & phạm vi chi nhánh, số phiên đang mở; modal tạo/cập nhật nhân sự chọn multi-role × chi nhánh (`Admin` khóa `Toàn hệ thống`; `Kế toán` và `Vận hành chi nhánh` bắt buộc chọn radio đúng 1 chi nhánh — v1.6 `1B`); nút khóa/mở khóa, đặt lại mật khẩu, thu hồi mọi phiên; mọi thay đổi ghi log nền `audit_logs` (`USER_CREATED`, `USER_UPDATED`, `USER_STATUS_CHANGED`, `USER_PASSWORD_RESET`, `USER_SESSIONS_REVOKED`); khóa tài khoản/đặt lại mật khẩu thu hồi ngay phiên đang mở (`user_sessions`). | `GET /api/auth/me` · `GET /api/branches` · `GET /api/users` · `GET /api/users/roles` · `POST /api/users` · `GET /api/users/:id` · `PATCH /api/users/:id` · `PATCH /api/users/:id/status` · `POST /api/users/:id/reset-password` · `POST /api/users/:id/revoke-sessions` |
+| `UC-38` | **SCR-19: Kho nguyên liệu** (`/kho-nguyen-lieu`) *(v1.7)* | `Vận hành chi nhánh (Bếp & Kho)`: nhập kho, kiểm kê điều chỉnh, xem tồn/lô tại đúng 1 chi nhánh được gán.<br>`Chủ shop (Admin)`: toàn quyền mọi chi nhánh + quản lý danh mục nguyên liệu.<br>`Kế toán`: chỉ xem/đối soát trên đúng 1 chi nhánh được gán.<br>`Sale & CSKH`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton bảng tồn nguyên liệu + danh sách lô FIFO.<br>**Empty:** `"Kho nguyên liệu chưa có phiếu nhập nào"` + nút `+ Nhập kho` (hiện với Vận hành/Admin).<br>**Error:** `VAL-001`/`VAL-003` khi thiếu/sai số lượng, đơn giá; `VAL-004` khi ngày nhập tương lai; `BIZ-010` khi thiếu lý do kiểm kê; `BIZ-025` khi trùng mã phiếu nhập/tên nguyên liệu; `BIZ-027` khi điều chỉnh giảm vượt tồn/lô đã hết; `AUTH-002` khi sai vai trò/chi nhánh hoặc Kế toán cố ghi.<br>**Success:** Tồn tổng theo `(chi nhánh, nguyên liệu)` = tổng `remaining_quantity` của lô nhập FIFO (không quản lý hạn dùng `8A`); phiếu nhập từ `BRANCH_FUND` ghi đúng 1 dòng `cashbook_entries` `INGREDIENT_RECEIPT`; kiểm kê điều chỉnh có lý do, ghi `audit_logs` `INGREDIENT_RECEIPT_RECORDED` / `INGREDIENT_STOCK_ADJUSTED`. | `GET /api/branches` · `GET /api/ingredients` · `GET /api/ingredient-receipts` · `POST /api/ingredient-receipts` · `GET /api/ingredient-stock` · `POST /api/ingredient-stock/adjustments` |
+| `UC-39` | **SCR-20: Định mức công thức** (`/dinh-muc-cong-thuc`) *(v1.7)* | `Chủ shop (Admin)`: tạo, sửa trực tiếp định mức đang dùng mọi chi nhánh.<br>`Vận hành chi nhánh`: chỉ xem định mức đúng 1 chi nhánh, áp định mức khi lưu mẻ ở `SCR-03`; không sửa.<br>`Kế toán`: chỉ xem trên đúng 1 chi nhánh được gán.<br>`Sale & CSKH`, `Giao hàng`: chặn `AUTH-002`. | **Loading:** Skeleton danh sách định mức + bảng dòng nguyên liệu.<br>**Empty:** `"Chưa có định mức nào cho chi nhánh này"` + nút `+ Tạo định mức` (chỉ Admin).<br>**Error:** `VAL-001`/`VAL-003` khi thiếu sản phẩm/chuẩn ≤ 0/lượng nguyên liệu ≤ 0; `BIZ-025` khi trùng định mức active/tên; `BIZ-026` khi định mức không hợp lệ; `AUTH-002` khi vai trò không phải Admin cố sửa hoặc sai chi nhánh.<br>**Success:** Định mức theo `(chi nhánh, sản phẩm)` với số hộp chuẩn (mặc định 63) và dòng nguyên liệu; seed Sài Gòn gồm 63 hũ đựng, 2 sữa tươi, 2 sữa đặc, 0,5 kg nếp cẩm, 0,8 kg đường, 0,02 kg muối; sửa định mức áp cho mẻ mới, mẻ cũ giữ snapshot `production_batch_ingredients` (`5A`); ghi `audit_logs` `RECIPE_CREATED` / `RECIPE_UPDATED`. | `GET /api/branches` · `GET /api/products/options` · `GET /api/ingredients` · `GET /api/recipes` · `POST /api/recipes` · `GET /api/recipes/:id` · `PATCH /api/recipes/:id` |
 
 ---
 
@@ -65,6 +67,8 @@ flowchart TD
     SCR16["SCR-16: Quản lý Khách hàng & Hồ sơ 360° (/khach-hang)"]
     SCR17["SCR-17: Nhập tay Đơn hàng lịch sử (/don-hang/lich-su/tao)"]
     SCR18["SCR-18: Tài khoản nhân sự (/tai-khoan)"]
+    SCR19["SCR-19: Kho nguyên liệu (/kho-nguyen-lieu)"]
+    SCR20["SCR-20: Định mức công thức (/dinh-muc-cong-thuc)"]
 
     SCR01 -->|"Xác thực thành công"| MENU
 
@@ -83,6 +87,9 @@ flowchart TD
     MENU -->|"Admin / Sale & CSKH"| SCR16
     MENU -->|"Chỉ Admin (từ SCR-05 / SCR-16)"| SCR17
     MENU -->|"Chỉ Admin"| SCR18
+    MENU -->|"Admin / Bếp / Kế toán"| SCR19
+    MENU -->|"Admin / Bếp / Kế toán (xem)"| SCR20
+    SCR19 -->|"Chọn định mức khi nấu mẻ"| SCR03
     SCR15 -->|"Mở lịch sử / Tạo đơn mới"| SCR06
     SCR15 -->|"Mở Hồ sơ khách 360°"| SCR16
     SCR16 -->|"Tạo đơn mới (prefill SĐT)"| SCR06
@@ -129,8 +136,10 @@ flowchart TD
 | **Khách hàng** (`SCR-16`) *(v1.3)* | Toàn quyền *(mọi chi nhánh, đổi phụ trách, ẩn danh)* | Xem trong chi nhánh, tạo/nhập CSV, sửa khách mình phụ trách | Ẩn | Ẩn | Ẩn |
 | **Nhập tay Đơn hàng lịch sử** (`SCR-17`, nút trên `SCR-05`/`SCR-16`) *(v1.4)* | Toàn quyền *(mọi chi nhánh)* | Ẩn | Ẩn | Ẩn | Ẩn |
 | **Tài khoản nhân sự** (`SCR-18`) *(v1.5)* | Toàn quyền *(mọi chi nhánh)* | Ẩn | Ẩn | Ẩn | Ẩn |
+| **Kho nguyên liệu** (`SCR-19`) *(v1.7)* | Toàn quyền *(mọi chi nhánh)* | Ẩn | Nhập kho, kiểm kê, xem tồn *(1 chi nhánh)* | Ẩn | Chỉ xem đối soát *(1 chi nhánh)* |
+| **Định mức công thức** (`SCR-20`) *(v1.7)* | Toàn quyền *(tạo/sửa mọi chi nhánh)* | Ẩn | Chỉ xem & áp định mức *(1 chi nhánh)* | Ẩn | Chỉ xem *(1 chi nhánh)* |
 
-> **Ghi chú điều hướng Sidebar (v1.1, v1.2, v1.3 & v1.4):** Sidebar trái chia **3 nhóm** accordion (`Bán hàng`, `Kho & Sản xuất`, `Tài chính`), trong đó `SCR-13` (`/chi-phi`) và `SCR-14` (`/chi-phi-marketing`) gộp dưới mục **Chi phí** kèm thanh tab chuyển đổi và hỗ trợ thu gọn sidebar trên desktop; từ v1.2 bổ sung `SCR-15` (`Chăm sóc khách hàng`) và từ v1.3 bổ sung `SCR-16` (`Khách hàng`) vào nhóm **Bán hàng** (hiển thị cho `ADMIN` và `SALE_CSKH`); từ v1.4 bổ sung nút `+ Nhập đơn lịch sử` (rẽ sang `SCR-17`) trên `SCR-05` và `SCR-16` (chỉ hiển thị cho `ADMIN`); từ v1.5 bổ sung mục `SCR-18` (`Tài khoản nhân sự` — `/tai-khoan`) chỉ hiển thị cho `ADMIN` (vị trí nhóm menu sẽ chốt cùng Chủ dự án khi duyệt kế hoạch).
+> **Ghi chú điều hướng Sidebar (v1.1, v1.2, v1.3 & v1.4):** Sidebar trái chia **3 nhóm** accordion (`Bán hàng`, `Kho & Sản xuất`, `Tài chính`), trong đó `SCR-13` (`/chi-phi`) và `SCR-14` (`/chi-phi-marketing`) gộp dưới mục **Chi phí** kèm thanh tab chuyển đổi và hỗ trợ thu gọn sidebar trên desktop; từ v1.2 bổ sung `SCR-15` (`Chăm sóc khách hàng`) và từ v1.3 bổ sung `SCR-16` (`Khách hàng`) vào nhóm **Bán hàng** (hiển thị cho `ADMIN` và `SALE_CSKH`); từ v1.4 bổ sung nút `+ Nhập đơn lịch sử` (rẽ sang `SCR-17`) trên `SCR-05` và `SCR-16` (chỉ hiển thị cho `ADMIN`); từ v1.5 bổ sung mục `SCR-18` (`Tài khoản nhân sự` — `/tai-khoan`) chỉ hiển thị cho `ADMIN` (vị trí nhóm menu sẽ chốt cùng Chủ dự án khi duyệt kế hoạch); từ v1.7 bổ sung `SCR-19` (`Kho nguyên liệu` — `/kho-nguyen-lieu`) và `SCR-20` (`Định mức công thức` — `/dinh-muc-cong-thuc`) vào nhóm **Kho & Sản xuất**.
 
 ---
 
@@ -167,6 +176,10 @@ flowchart TD
 - **PHẠM VI v1.5:**
   - `UC-33` (Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ) → `SCR-18` (`/tai-khoan`) ✅
   → **Kết quả:** **1 / 1 Use Case v1.5 đã có màn hình phủ đủ luồng chính và ngoại lệ.**
+- **PHẠM VI v1.7:**
+  - `UC-38` (Nhập kho & tồn kho nguyên liệu theo chi nhánh) → `SCR-19` (`/kho-nguyen-lieu`) ✅
+  - `UC-39` (Định mức công thức mẻ nấu theo chi nhánh) → `SCR-20` (`/dinh-muc-cong-thuc`) ✅
+  → **Kết quả:** **2 / 2 Use Case v1.7 đã có màn hình phủ đủ luồng chính và ngoại lệ.**
 
 ### 3.2 Kiểm tra Màn hình → Use Case
 - `SCR-01` → `UC-01` ✅
@@ -187,7 +200,9 @@ flowchart TD
 - `SCR-16` → `UC-35`, `UC-36` ✅
 - `SCR-17` → `UC-37` ✅
 - `SCR-18` → `UC-33` ✅
-→ **Kết quả:** **0 màn hình mồ côi** (mọi màn hình `SCR-01`..`SCR-18` đều ánh xạ vào 18 UC thuộc phạm vi v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5).
+- `SCR-19` → `UC-38` ✅
+- `SCR-20` → `UC-39` ✅
+→ **Kết quả:** **0 màn hình mồ côi** (mọi màn hình `SCR-01`..`SCR-20` đều ánh xạ vào 20 UC thuộc phạm vi v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.7).
 
 ### 3.3 Kiểm tra rò rỉ phạm vi (Bản sau / Won't)
 - **Không** có màn hình cho `UC-03` (Quản lý chi nhánh), `UC-08` (Cảnh báo hạn cron), `UC-12` (Giảm giá người quen), `UC-18` (Đơn vị vận chuyển ngoài), `UC-19..24` (Gói tháng), `UC-34` (Màn hình xem nhật ký nhạy cảm).
@@ -776,3 +791,72 @@ flowchart TD
 | `[6]` | Thu hồi phiên | Nguy hiểm | `Chủ shop (Admin)` | Thu hồi toàn bộ phiên đang mở của tài khoản (`user_sessions.revoked_at = NOW()`) và ghi `audit_logs` (`USER_SESSIONS_REVOKED`) |
 | `[7]` | Lưu tài khoản | Chính | `Chủ shop (Admin)` | Kiểm ràng buộc multi-role/phạm vi (`BIZ-021`), trùng định danh (`BIZ-023`), chặn gỡ `Admin` cuối cùng (`BIZ-022`) → lưu và ghi `audit_logs` (`USER_CREATED` / `USER_UPDATED`, kể cả khi tự sửa quyền theo `E8`) |
 | `[8]` | Hủy | Phụ | `Chủ shop (Admin)` | Đóng modal không lưu thay đổi |
+
+
+---
+
+### SCR-19: Kho nguyên liệu (`/kho-nguyen-lieu`) — `UC-38` *(v1.7)*
+
+```text
++------------------------------------------------------------------+
+| [Menu] | KHO NGUYÊN LIỆU          [ [1] + Nhập kho ] [ [2] Kiểm kê ]|
+|        |---------------------------------------------------------|
+|        | Chi nhánh: [ Sài Gòn (khóa nếu là Bếp SG) v ]  [Tải lại] |
+|        |---------------------------------------------------------|
+|        | TỒN NGUYÊN LIỆU (tổng các lô nhập còn hàng — FIFO 1B)  |
+|        | Nguyên liệu | ĐVT | Tồn hiện tại | Lô còn hàng (số HS) |
+|        | Đường       | kg  | 12,500 kg    | 3 lô                |
+|        | Muối        | kg  | 0,900 kg     | 2 lô                |
+|        | Sữa đặc     | hộp | 18 hộp       | 2 lô                |
+|        | Sữa tươi     | hộp | 12 hộp       | 1 lô                |
+|        | Hũ đựng     | hũ  | 300 hũ       | 1 lô                |
+|        | Nếp cẩm     | kg  | 8,000 kg     | 2 lô                |
+|        |---------------------------------------------------------|
+|        | LỊCH SỬ LÔ NHẬP (FIFO) — không quản lý hạn dùng (8A)   |
+|        | Mã phiếu | Ngày nhập | SL nhập | Còn lại | Đơn giá | Nguồn|
+|        | PN-SG-01 | 24/12     | 5,0 kg  | 5,0 kg  | 25.000  | Quỹ  |
+|        |---------------------------------------------------------|
+|        | Form Nhập kho: Nguyên liệu*, Ngày*, SL*, Đơn giá*,     |
+|        | Nguồn tiền (Quỹ CN/Chi riêng)*, Kênh (TM/CK), Ghi chú  |
+|        | [ [3] Lưu phiếu nhập ]             [ [4] Hủy ]          |
+|        | Form Kiểm kê: Nguyên liệu*, SL thực tế*, Lý do*         |
++------------------------------------------------------------------+
+```
+
+| Số nút | Nhãn nút | Loại | Ai bấm được | Hành động / Đích |
+|---|---|---|---|---|
+| `[1]` | + Nhập kho | Chính | `Vận hành (1 CN)`, `Chủ shop (Admin)` | Mở form phiếu nhập = lô FIFO; validate `VAL-001`/`VAL-003`/`VAL-004`, `BIZ-025`; nếu `BRANCH_FUND` ghi 1 lần `cashbook_entries` `INGREDIENT_RECEIPT` (`3A`); ghi `audit_logs.INGREDIENT_RECEIPT_RECORDED` |
+| `[2]` | Kiểm kê | Phụ | `Vận hành (1 CN)`, `Chủ shop (Admin)` | Mở form điều chỉnh tồn có lý do bắt buộc (`BIZ-010`); trừ FIFO hoặc tạo lô điều chỉnh; chặn vượt tồn `BIZ-027`; ghi `INGREDIENT_STOCK_ADJUSTED` |
+| `[3]` | Lưu phiếu nhập | Chính | `Vận hành (1 CN)`, `Chủ shop (Admin)` | Gọi `POST /api/ingredient-receipts`, cập nhật tồn và lịch sử lô |
+| `[4]` | Hủy | Phụ | `Vận hành (1 CN)`, `Chủ shop (Admin)` | Đóng form không lưu |
+
+---
+
+### SCR-20: Định mức công thức (`/dinh-muc-cong-thuc`) — `UC-39` *(v1.7)*
+
+```text
++------------------------------------------------------------------+
+| [Menu] | ĐỊNH MỨC CÔNG THỨC            [ [1] + Tạo định mức ]     |
+|        |---------------------------------------------------------|
+|        | Chi nhánh*: [ Sài Gòn v ]   Sản phẩm*: [ Sữa chua nếp cẩm v ]|
+|        | Tên định mức: [ Mẻ chuẩn 63 hũ ]  Số hộp chuẩn*: [ 63 ]  |
+|        |---------------------------------------------------------|
+|        | DÒNG NGUYÊN LIỆU (tiêu hao / 1 mẻ chuẩn — 5A, 6A)     |
+|        | Nguyên liệu   | Lượng / mẻ | ĐVT  | Ghi chú            |
+|        | Hũ đựng       | 63         | hũ   |                    |
+|        | Sữa tươi       | 2          | hộp  |                    |
+|        | Sữa đặc       | 2          | hộp  |                    |
+|        | Nếp cẩm       | 0,5        | kg   |                    |
+|        | Đường         | 0,8        | kg   |                    |
+|        | Muối          | 0,02       | kg   |                    |
+|        | [ [2] Thêm dòng ]  [ [3] Lưu định mức ]  [ [4] Hủy ]  |
++------------------------------------------------------------------+
+```
+
+| Số nút | Nhãn nút | Loại | Ai bấm được | Hành động / Đích |
+|---|---|---|---|---|
+| `[1]` | + Tạo định mức | Chính | `Chủ shop (Admin)` | Mở form định mức active cho `(chi nhánh, sản phẩm)`; validate `VAL-001`/`VAL-003`, `BIZ-025`, `BIZ-026`; ghi `RECIPE_CREATED` |
+| `[2]` | Thêm dòng | Phụ | `Chủ shop (Admin)` | Thêm dòng nguyên liệu (mỗi nguyên liệu tối đa 1 dòng trong định mức active) |
+| `[3]` | Lưu định mức | Chính | `Chủ shop (Admin)` | Gọi `POST/PATCH /api/recipes`; mẻ cũ giữ snapshot, mẻ mới dùng định mức mới (`5A`); ghi `RECIPE_UPDATED` |
+| `[4]` | Hủy | Phụ | `Chủ shop (Admin)` | Đóng form không lưu |
+| `[5]` | Xem (chỉ đọc) | Phụ | `Vận hành (1 CN)`, `Kế toán (1 CN)` | Xem định mức theo chi nhánh; không hiện nút lưu (`AUTH-002` nếu cố ghi) |

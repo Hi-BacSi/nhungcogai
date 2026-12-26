@@ -34,6 +34,8 @@ import { createMarketingExpenseRepository } from "./repositories/marketing-expen
 import { createCareReminderRepository } from "./repositories/care-reminder.repository.js";
 import { createReportRepository } from "./repositories/report.repository.js";
 import { createUserRepository } from "./repositories/user.repository.js";
+import { createIngredientRepository } from "./repositories/ingredient.repository.js";
+import { createRecipeRepository } from "./repositories/recipe.repository.js";
 import { createHealthService } from "./services/health.service.js";
 import { createAuthService } from "./services/auth.service.js";
 import { createBranchService } from "./services/branch.service.js";
@@ -51,6 +53,8 @@ import { createMarketingExpenseService } from "./services/marketing-expense.serv
 import { createCareReminderService } from "./services/care-reminder.service.js";
 import { createReportService } from "./services/report.service.js";
 import { createUserService } from "./services/user.service.js";
+import { createIngredientService } from "./services/ingredient.service.js";
+import { createRecipeService } from "./services/recipe.service.js";
 
 const DEV_TEST_FALLBACK_JWT_SECRET =
   "dev-test-only-jwt-secret-must-be-replaced-in-env-32-chars";
@@ -126,6 +130,8 @@ export function createApp(deps = {}) {
     deps.marketingExpenseRepository ?? createMarketingExpenseRepository();
   const careReminderRepository = deps.careReminderRepository ?? createCareReminderRepository();
   const userRepository = deps.userRepository ?? createUserRepository();
+  const ingredientRepository = deps.ingredientRepository ?? createIngredientRepository();
+  const recipeRepository = deps.recipeRepository ?? createRecipeRepository();
   const operatingExpenseCashbookRepository =
     deps.cashbookRepository ?? cashbookWriteRepository ?? createCashbookRepository();
   const careReminderWriteService =
@@ -195,6 +201,15 @@ export function createApp(deps = {}) {
     auditLogRepository,
     passwordRounds: deps.passwordRounds,
   });
+  const ingredientService = createIngredientService({
+    ingredientRepository,
+    auditLogRepository,
+    cashbookRepository: cashbookWriteRepository,
+  });
+  const recipeService = createRecipeService({
+    recipeRepository,
+    auditLogRepository,
+  });
 
   const authn = createAuthnMiddleware({ authService });
   const authz = createAuthz({ auditLogRepository });
@@ -261,6 +276,8 @@ export function createApp(deps = {}) {
     careReminderService,
     reportService,
     userService,
+    ingredientService,
+    recipeService,
     authn,
     authz,
     loginRateLimiters,

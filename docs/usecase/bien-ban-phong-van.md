@@ -733,3 +733,25 @@ Không phát sinh Use Case mới; vẫn thuộc `UC-09` (tìm/tạo hồ sơ kh�
 7. **Câu 7 — Lọc chi nhánh `SCR-12` & `SCR-13`:** Tự động khóa cứng đúng 1 chi nhánh theo `1B` (không có tùy chọn "Tất cả chi nhánh").
 
 **Ảnh hưởng hồ sơ:** không thêm Use Case mới; cập nhật nối tiếp 10 tệp `docs/`, tạo Migration `009_v1_6_accountant_branch_scope.{up,down}.sql` tương thích ngược, giữ nguyên `ADR 001`, `ADR 002` và `kien-truc.md`.
+
+
+---
+
+## Bổ sung nghiệp vụ Kho nguyên liệu & Định mức công thức (v1.7 — 2026-12-24)
+
+**Bối cảnh:** Chủ dự án duyệt bổ sung phân hệ **Kho nguyên liệu** theo chi nhánh và **Định mức công thức** cho mẻ nấu để tự động trừ tồn kho nguyên liệu và tính giá vốn mẻ nấu tại `UC-04` (`SCR-03`). Phân loại **Mức 3 (Thêm phân hệ / Thay đổi lớn xuyên phân hệ)**; giữ nguyên `ADR 001`, `ADR 002`.
+
+**8 quyết định đã chốt (Chủ dự án — 2026-12-24):**
+
+1. **`1B` — Đơn giá xuất nguyên liệu:** Xuất theo **đúng lô nhập (FIFO từng phiếu nhập)**. Mỗi phiếu nhập lưu số lượng còn lại và đơn giá nhập; xuất lô cũ nhất trước (`received_date ASC, created_at ASC, id ASC`), hết lô mới sang lô kế tiếp.
+2. **`2A` — Gia vị nhỏ khó cân đong (đường, muối):** Vẫn quản lý tồn kho theo đơn vị nhập (kg/bao/lọ), trừ theo định mức mỗi mẻ; cho phép **kiểm kê điều chỉnh** có lý do để khớp tồn thực tế.
+3. **`3A` — Ghi sổ quỹ `UC-31` khi nhập kho:** Ghi giảm quỹ **1 lần lúc nhập kho** nếu nguồn tiền là `BRANCH_FUND` (`source_type = INGREDIENT_RECEIPT`); khi lưu mẻ nấu từ kho (`funding_source = INGREDIENT_STOCK`) **không ghi lại** dòng chi quỹ, chỉ tính giá vốn mẻ cho `UC-32` — tách bạch dòng tiền (ngày chi tiền mua) với giá vốn (kỳ tiêu hao).
+4. **`4A` — Phân quyền:** `Chủ shop (Admin)` toàn quyền mọi chi nhánh + tạo/sửa định mức; `Vận hành chi nhánh (Bếp & Kho)` đúng 1 chi nhánh được nhập kho, kiểm kê, xem tồn, áp định mức khi nấu; `Kế toán` đúng 1 chi nhánh chỉ xem/đối soát; `Sale & CSKH`, `Giao hàng` chặn `403 AUTH-002`.
+5. **`5A` — Sửa định mức theo thời gian:** Sửa trực tiếp định mức đang dùng; mẻ đã lưu giữ snapshot qua `production_batch_ingredients`; mẻ mới áp định mức mới.
+6. **`6A` — Mẻ khác chuẩn 63 hũ:** Tự nhân tỷ lệ `số hộp thực tế / standard_output_quantity` cho mọi nguyên liệu; hiển thị bảng lượng đề xuất cho phép sửa trước khi lưu.
+7. **`7A` — Tồn nguyên liệu không đủ:** Chặn lưu mẻ, báo thiếu từng nguyên liệu (kèm tồn khả dụng), không trừ kho, không tạo lô thành phẩm.
+8. **`8A` — Lô/hạn dùng & kiểm kê:** Lưu lô theo phiếu nhập để tính giá FIFO nhưng **không quản lý hạn sử dụng nguyên liệu**; tồn hiển thị theo `(chi nhánh, nguyên liệu)`; cho phép kiểm kê điều chỉnh có lý do.
+
+**Định lượng mẫu định mức 63 hũ Sài Gòn:** 63 hũ đựng, 2 hộp sữa tươi, 2 hộp sữa đặc, 0,5 kg nếp cẩm, **0,8 kg đường**, **0,02 kg muối** `{vd: 0.8}` / `{vd: 0.02}`.
+
+**Quy tắc `UC-04` khi dùng `INGREDIENT_STOCK`:** Mẻ lấy nguyên liệu từ kho **không kiểm số dư quỹ `E4`** và không ghi `cashbook_entries`; dòng tiền nguyên liệu đã ghi một lần ở phiếu nhập `INGREDIENT_RECEIPT` (`UC-31`). Giá vốn mẻ = tổng thành tiền các lô nguyên liệu xuất FIFO, đưa vào `UC-32` qua `production_batches.ingredient_cost_vnd` (không cộng trùng dòng tiền nhập kho). Mẻ `MANUAL` giữ nguyên hành vi cũ.

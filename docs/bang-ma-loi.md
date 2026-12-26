@@ -97,6 +97,10 @@
 | `BIZ-021` | `422` | Cấu hình chức vụ / phạm vi chi nhánh không hợp lệ khi cấp hoặc cập nhật tài khoản nhân sự: chưa chọn chức vụ nào, `Vận hành chi nhánh` không gắn đúng 1 chi nhánh, hoặc `Admin`/`Kế toán` không phải `GLOBAL` (`UC-33` E4/E5) | Cấu hình chức vụ chưa hợp lệ: cần chọn ít nhất 1 chức vụ và Vận hành chi nhánh phải thuộc đúng 1 chi nhánh. |
 | `BIZ-022` | `409` | Gỡ chức vụ `Admin` cuối cùng, khóa tài khoản `Admin` đang hoạt động cuối cùng hoặc tự khóa chính mình (`UC-33` E6) | Phải còn ít nhất 1 Chủ shop (Admin) đang hoạt động trong hệ thống. |
 | `BIZ-023` | `409` | Trùng tên đăng nhập (`username`) hoặc số điện thoại nhân sự (`UC-33` E7) | Tên đăng nhập hoặc số điện thoại nhân sự đã tồn tại, vui lòng dùng thông tin khác. |
+| `BIZ-024` | `409` | Tồn kho nguyên liệu không đủ khi lưu mẻ nấu theo định mức kho (`UC-04` E7/v1.7, `7A`) | Tồn kho nguyên liệu không đủ để nấu mẻ này. Vui lòng nhập kho bổ sung trước. |
+| `BIZ-025` | `409` | Trùng mã/tên nguyên liệu, trùng mã phiếu nhập hoặc trùng định mức active cùng `(chi nhánh, sản phẩm)` (`UC-38`, `UC-39`) | Mã hoặc tên nguyên liệu/phiếu nhập/định mức đã tồn tại, vui lòng kiểm tra lại. |
+| `BIZ-026` | `422` | Định mức công thức không hợp lệ hoặc chưa có định mức active cho `(chi nhánh, sản phẩm)` (`UC-04` E8, `UC-39` E1) | Chưa có định mức hợp lệ cho chi nhánh và sản phẩm này, vui lòng khai báo định mức trước hoặc chọn nhập tay. |
+| `BIZ-027` | `409` | Điều chỉnh giảm vượt tồn kho hoặc lô nhập đã hết/không đủ để trừ kho (`UC-38` E4) | Lô nguyên liệu không đủ tồn để điều chỉnh hoặc xuất kho, vui lòng kiểm tra lại số lượng thực tế. |
 
 > **Quy ước bổ sung mã mới ở Giai đoạn 5:** đặt mã theo nhóm `<NHÓM>-<SỐ>` (`AUTH` · `VAL` · `BIZ` · `APP` · `DB`) và tăng số tiếp theo trong nhóm; ghi rõ mã HTTP (`400` khi thiếu/sai dữ liệu, `404` khi không tìm thấy bản ghi, `409` khi xung đột trạng thái/nghiệp vụ, `422` khi dữ liệu đúng kiểu nhưng vi phạm quy tắc); câu tiếng Việt phải ngắn, nói được người dùng cần làm gì tiếp.
 
@@ -117,3 +121,4 @@
 | 2026-12-22 | Nâng lên v1.5 cho Phạm vi v1.3 (`UC-35`, `UC-36`): bổ sung **`BIZ-018`** (`409` trùng SĐT hoặc hồ sơ đã ẩn danh) và **`BIZ-019`** (`422` dữ liệu/tệp nhập khách không hợp lệ, vượt 500 dòng hoặc không có dòng hợp lệ) — tổng **36 mã** |
 | 2026-12-22 | Nâng lên v1.6 cho Phạm vi v1.4 (`UC-37`): bổ sung **`BIZ-020`** (`409` khách đã có `OPENING_BALANCE` khi bật `apply_loyalty` trên đơn lịch sử) — tổng **37 mã** |
 | 2026-12-23 | Nâng lên v1.7 cho Phạm vi v1.5 (`UC-33`): bổ sung **`BIZ-021`** (`422` cấu hình chức vụ/phạm vi chi nhánh không hợp lệ), **`BIZ-022`** (`409` gỡ/khóa `Admin` cuối cùng hoặc tự khóa chính mình) và **`BIZ-023`** (`409` trùng tên đăng nhập/SĐT nhân sự) — tổng **40 mã** |
+| 2026-12-24 | Nâng lên v1.8 cho Phạm vi v1.7 (`UC-38`, `UC-39`): bổ sung **`BIZ-024`** (`409` tồn kho nguyên liệu không đủ), **`BIZ-025`** (`409` trùng mã/tên nguyên liệu/phiếu nhập/định mức), **`BIZ-026`** (`422` định mức không hợp lệ hoặc chưa có định mức active), **`BIZ-027`** (`409` điều chỉnh/xuất vượt tồn lô) — tổng **44 mã** |

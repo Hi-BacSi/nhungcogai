@@ -418,3 +418,17 @@ tháng gần nhất.
    - Hỗ trợ cờ `apply_loyalty` (mặc định `true` khi có SĐT): áp dụng đúng chu kỳ đơn thứ 5 (`EARN +1` hoặc cặp `EARN +1` + `REDEEM -5` tặng 2 hũ khi khách `4/5` và đơn có ≥ 5 hũ *Sữa chua nếp cẩm* trả tiền); **chặn `409 BIZ-020`** nếu khách đã có bút toán `OPENING_BALANCE` để chống cộng trùng điểm.
    - Mặc định **không** tự tạo nhắc chăm sóc `care_reminders`; nếu bật `create_care_reminder = true`, chỉ tạo khi khách đủ điều kiện `UC-25` và `due_date >= hôm nay (UTC+7)` (không sinh nhắc quá hạn cho đơn cũ).
 5. **Xử lý nhập nhầm (`7`):** chỉ `Admin` hủy đơn lịch sử qua `POST /api/orders/:id/cancel` kèm lý do bắt buộc (`422 BIZ-010`), ghi `audit_logs.ORDER_PAID_CANCELLED`, tự hoàn điểm (`EARN_REVERT`/`REDEEM_REVERT`) nếu đơn từng ghi sổ tích điểm, loại khỏi `UC-32` và chỉ số khách.
+
+
+---
+
+## Bổ sung nghiệp vụ Kho nguyên liệu & Định mức công thức (v1.7 — 2026-12-24)
+
+> Chốt từ yêu cầu bổ sung **Kho nguyên liệu theo chi nhánh** và **Định mức công thức** cho mẻ nấu, phân loại **Mức 3 (Thêm phân hệ / Thay đổi lớn xuyên phân hệ)** trên nền `v1.6.1`.
+
+1. **Danh mục & nhập kho nguyên liệu theo chi nhánh (`UC-38`, `SCR-19`):** quản lý các nguyên liệu (seed 6 mục: đường, muối, sữa đặc, sữa tươi, hũ đựng, nếp cẩm) kèm đơn vị nhập; nhập kho tạo **phiếu nhập = lô FIFO** lưu `quantity_received`, `remaining_quantity`, `unit_cost_vnd`, `total_cost_vnd`; không quản lý hạn sử dụng nguyên liệu (`8A`); cho phép **kiểm kê điều chỉnh** có lý do (`2A`).
+2. **Đơn giá xuất FIFO (`1B`):** xuất kho theo đúng lô nhập cũ nhất trước (`received_date ASC, created_at ASC, id ASC`), hết lô mới sang lô kế tiếp; lưu vết từng lô đã xuất trong `production_batch_ingredients` và sổ `ingredient_stock_movements`.
+3. **Định mức công thức theo chi nhánh (`UC-39`, `SCR-20`):** định mức gắn `(branch_id, product_id)` với số hộp chuẩn (`standard_output_quantity`, mặc định 63) và danh sách nguyên liệu tiêu hao; sửa trực tiếp định mức đang dùng (`5A`), mẻ đã lưu giữ snapshot.
+4. **Tích hợp `UC-04` (`SCR-03`):** chọn nguồn chi phí `Nhập tay (MANUAL)` hoặc `Theo định mức kho (RECIPE)`; khi dùng định mức nhân tỷ lệ `số hộp thực tế / standard_output_quantity` cho mọi nguyên liệu, hiển thị bảng lượng đề xuất cho sửa trước khi lưu (`6A`); nếu tồn kho thiếu bất kỳ nguyên liệu nào → chặn toàn bộ mẻ kèm `BIZ-024` (`7A`).
+5. **Tách bạch sổ quỹ `UC-31` và lãi lỗ `UC-32` (`3A`):** phiếu nhập lấy từ `BRANCH_FUND` ghi **1 lần** `cashbook_entries` (`source_type = INGREDIENT_RECEIPT`); mẻ nấu dùng kho (`funding_source = INGREDIENT_STOCK`) **không ghi lại sổ quỹ** và **không kiểm số dư quỹ `E4`**, chỉ đưa tổng giá vốn nguyên liệu xuất FIFO vào `production_batches.ingredient_cost_vnd` / `unit_actual_cost_vnd` để `UC-32` tính giá vốn. Mẻ `MANUAL` giữ hành vi cũ (ghi `BATCH_INGREDIENT` và kiểm `E4`).
+6. **Phân quyền 2 trục (`4A`):** `ADMIN` toàn quyền mọi chi nhánh + tạo/sửa danh mục nguyên liệu & định mức; `BRANCH_OPS` đúng 1 chi nhánh được nhập kho, kiểm kê, xem tồn/lô, áp định mức khi nấu nhưng không sửa định mức; `ACCOUNTANT` đúng 1 chi nhánh chỉ xem/đối soát; `SALE_CSKH`, `SHIPPER` chặn `403 AUTH-002` + `audit_logs.AUTH_DENIED`.

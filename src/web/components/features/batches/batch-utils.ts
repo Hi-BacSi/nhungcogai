@@ -31,8 +31,9 @@ export function computeUnitActualCost(
   return Math.round(ingredientCostVnd / initialQuantity);
 }
 
-/** Nhãn tiếng Việt của nguồn chi (`E4`). */
+/** Nhãn tiếng Việt của nguồn chi (`E4`, v1.7). */
 export function fundingSourceLabel(source: string | null | undefined): string {
+  if (source === "INGREDIENT_STOCK") return "Kho nguyên liệu";
   return source === "EXTERNAL_OUT_OF_POCKET" ? "Ứng ngoài quỹ" : "Quỹ chi nhánh";
 }
 

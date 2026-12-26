@@ -187,6 +187,28 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 ---
 
+## 1H. Phạm vi v1.7 — Kho nguyên liệu & Định mức công thức theo chi nhánh
+
+> **Chốt phạm vi:** 2026-12-24 — Chủ dự án duyệt **Mức 3 (Thêm phân hệ / Thay đổi lớn xuyên phân hệ)** theo bộ 8 quyết định `1B–8A`; không sửa `ADR 001`/`002`, tạo Migration `010` thuần bổ sung tương thích ngược.
+
+| Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.7 |
+|---|---|---|---|---|
+| 1 | `UC-38` | Nhập kho & tồn kho nguyên liệu theo chi nhánh | `SCR-19` (`/kho-nguyen-lieu`) | Quản lý nhập kho nguyên liệu đầu vào theo từng chi nhánh, lô nhập FIFO (`1B`), kiểm kê điều chỉnh có lý do (`2A`), ghi sổ quỹ 1 lần lúc nhập (`3A`), không quản lý hạn dùng nguyên liệu (`8A`). |
+| 2 | `UC-39` | Định mức công thức theo chi nhánh | `SCR-20` (`/dinh-muc-cong-thuc`) | Khai báo định mức tiêu hao cho 1 mẻ chuẩn 63 hũ theo chi nhánh + sản phẩm; sửa trực tiếp định mức kèm snapshot mẻ (`5A`). |
+| 3 | `UC-04` (mở rộng) | Ghi nhận mẻ nấu theo định mức kho | `SCR-03` (`/me-nau`) | Tự nhân tỷ lệ số hộp thực tế (`6A`), kiểm đủ tồn rồi trừ FIFO và tính giá vốn mẻ; chặn khi thiếu tồn (`7A`); dùng `INGREDIENT_STOCK` không kiểm số dư quỹ `E4`, không ghi trùng sổ quỹ (`3A`). |
+
+- **Bảng phụ thuộc cụm v1.7:**
+
+| Mã | Phải xong trước (phụ thuộc cứng) | Ghi chú |
+|---|---|---|
+| `UC-38` | `UC-01`, `UC-31` (đã có) | Tạo 6 bảng mới + mở rộng `cashbook_entries`, `production_batches`, `audit_logs`. |
+| `UC-39` | `UC-02`, `UC-38` | Định mức gắn chi nhánh + sản phẩm, tham chiếu danh mục nguyên liệu. |
+| `UC-04` (mở rộng) | `UC-04`, `UC-38`, `UC-39` | Chỉ dùng chế độ `RECIPE` khi chi nhánh có định mức active; mẻ `MANUAL` giữ nguyên. |
+
+- **Ràng buộc cắt gọn v1.7:** không quản lý lô hạn dùng nguyên liệu (`8A`); không đổi ADR/stack; không sửa migration `001`–`009`; không tự chạy migration trên CSDL thật.
+
+---
+
 ## 2. Ngoài phạm vi BẢN ĐẦU — BẢN SAU còn lại (Should / Could)
 
 Toàn bộ 9 use case còn lại dưới đây (sau khi chuyển `UC-07`, `UC-29`, `UC-30`, `UC-31` sang
