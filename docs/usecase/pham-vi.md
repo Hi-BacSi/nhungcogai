@@ -319,6 +319,8 @@ flowchart LR
 
 ## 7. Giả định & ràng buộc
 
+- **Landing Page công khai Hướng 1 (`nhungcogai.com`, bổ sung 2026-12-26):** phục vụ khách B2C xem thông tin 9 phần và chốt đơn qua Zalo `0911 682 786` / Hotline, **không** gọi API hay ghi DB nên không làm tăng phạm vi Use Case hệ thống nội bộ. Luồng B2C tự đặt hàng vào hệ thống nội bộ vẫn để ở pha sau.
+
 - **Người dùng duy nhất ở phiên bản đầu:** 5 founder ngang quyền `Chủ shop (Admin)`; chưa
   có nhân sự thuê ngoài → chưa cần giao diện quản trị tài khoản (`UC-33`).
 - **Số chi nhánh:** tối đa 2 (Sài Gòn đang chạy, Bảo Lộc chưa khai trương); tồn kho và quỹ
