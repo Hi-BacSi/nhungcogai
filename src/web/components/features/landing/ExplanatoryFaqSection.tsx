@@ -7,35 +7,31 @@ export function ExplanatoryFaqSection() {
   const [open, setOpen] = useState(false);
 
   return (
-    <section className="mx-auto max-w-[1200px] px-4 py-10 lg:py-14">
-      <h2 className="text-xl font-bold leading-snug sm:text-2xl" style={{ color: "var(--color-primary)" }}>
-        {EXPLANATORY_DATA.h2}
-      </h2>
-      <p className="mt-4 text-sm leading-relaxed sm:text-base" style={{ color: "var(--color-text)" }}>
-        &ldquo;{EXPLANATORY_DATA.paragraph}&rdquo;
-      </p>
+    <section className="bg-[#f5ede0] py-[48px]">
+      <div className="mx-auto max-w-[880px] px-5">
+        <h2 className="mb-[14px] text-[24px] font-extrabold leading-[1.2] tracking-[-0.015em] text-[var(--color-primary)] sm:text-[30px] lg:text-[34px]">
+          {EXPLANATORY_DATA.h2}
+        </h2>
+        <p className="mb-[20px] text-[15.5px] leading-relaxed text-[var(--color-text)]">
+          &ldquo;{EXPLANATORY_DATA.paragraph}&rdquo;
+        </p>
 
-      <div className="mt-5">
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
-          className="ncg-touch-target inline-flex items-center rounded-[var(--radius-control)] border px-5 text-sm font-semibold"
-          style={{ borderColor: "var(--color-primary)", color: "var(--color-primary)", backgroundColor: "#ffffff" }}
+          aria-controls="faq-list"
+          className="ncg-touch-target inline-flex items-center justify-center rounded-[8px] border-[1.5px] border-[var(--color-primary)] bg-white px-[22px] text-[14px] font-bold text-[var(--color-primary)] transition hover:bg-[#fcf3f8]"
         >
           {open ? "Thu gọn câu hỏi" : "Đọc thêm"}
         </button>
 
         {open && (
-          <div id="faq-list" className="mt-4 grid gap-3 md:grid-cols-2">
+          <div id="faq-list" className="mt-[18px] grid gap-[14px] sm:grid-cols-2">
             {EXPLANATORY_DATA.faqs.map((item) => (
-              <div key={item.q} className="ncg-card p-4">
-                <h3 className="text-sm font-semibold" style={{ color: "var(--color-primary)" }}>
-                  {item.q}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--color-text-muted)" }}>
-                  {item.a}
-                </p>
+              <div key={item.q} className="rounded-[14px] border border-[var(--color-border)] bg-white px-[18px] py-[16px]">
+                <h3 className="mb-[6px] text-[14.5px] font-extrabold text-[var(--color-primary)]">{item.q}</h3>
+                <p className="text-[14px] text-[var(--color-text-muted)]">{item.a}</p>
               </div>
             ))}
           </div>

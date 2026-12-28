@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildZaloLeadMessage,
   buildZaloOrderMessage,
   normalizeVietnamPhone,
+  validateLeadForm,
   validateOrderForm,
 } from "../../src/web/lib/landing-zalo.ts";
 
-describe("Checklist Landing Page — Tiện ích đặt hàng Zalo", () => {
+describe("Checklist Landing Page v7 — Tiện ích đặt hàng & Cẩm nang Zalo", () => {
   it("normalizeVietnamPhone chuẩn hóa +84, 84 và ký tự ngăn cách về 10 số bắt đầu bằng 0", () => {
     expect(normalizeVietnamPhone("0911 682 786")).toBe("0911682786");
     expect(normalizeVietnamPhone("+84 911-682-786")).toBe("0911682786");
@@ -14,57 +16,71 @@ describe("Checklist Landing Page — Tiện ích đặt hàng Zalo", () => {
     expect(normalizeVietnamPhone("(0911) 682 786")).toBe("0911682786");
   });
 
-  it("validateOrderForm báo lỗi tiếng Việt đúng từng trường khi thiếu hoặc sai định dạng", () => {
-    const emptyErr = validateOrderForm(
-      { packageId: "combo-10", name: "", phone: "", address: "" },
-      "order",
-    );
+  it("validateOrderForm bắt địa chỉ khi giao tận nơi và bỏ qua khi nhận tại quầy", () => {
+    const deliveryErr = validateOrderForm({
+      packageId: "combo-10",
+      deliveryMethod: "delivery",
+      name: "Minh Anh",
+      phone: "0911682786",
+      address: "",
+    });
+    expect(deliveryErr.address).toContain("Vui lòng nhập địa chỉ");
+
+    const pickupSgErr = validateOrderForm({
+      packageId: "combo-10",
+      deliveryMethod: "pickup-sg",
+      name: "Minh Anh",
+      phone: "0911682786",
+      address: "",
+    });
+    expect(pickupSgErr).toEqual({});
+
+    const pickupBlErr = validateOrderForm({
+      packageId: "single",
+      deliveryMethod: "pickup-bl",
+      name: "Lan",
+      phone: "+84912682786",
+      address: "",
+    });
+    expect(pickupBlErr).toEqual({});
+  });
+
+  it("validateLeadForm kiểm tra Tên và Số Zalo bắt buộc", () => {
+    const emptyErr = validateLeadForm({ name: "M", phone: "123" });
     expect(emptyErr.name).toContain("Vui lòng nhập tên");
     expect(emptyErr.phone).toContain("10 chữ số");
-    expect(emptyErr.address).toContain("Vui lòng nhập địa chỉ");
-
-    const badPhone = validateOrderForm(
-      { packageId: "single", name: "An", phone: "12345", address: "123 Lê Lợi" },
-      "order",
-    );
-    expect(badPhone.phone).toBeDefined();
-
-    const trialErr = validateOrderForm(
-      { packageId: "", name: "Minh Anh", phone: "0911682786", address: "209 Đường số 8" },
-      "trial",
-    );
-    expect(trialErr).toEqual({});
+    expect(validateLeadForm({ name: "Minh Anh", phone: "0911682786" })).toEqual({});
   });
 
-  it("buildZaloOrderMessage tạo tin nhắn đủ Gói chọn, Tên, Số Zalo/SĐT, Địa chỉ", () => {
-    const msg = buildZaloOrderMessage(
-      {
-        packageId: "combo-20",
-        name: "  Minh Anh ",
-        phone: "+84 911 682 786",
-        address: "209 Đường số 8, Phường 11, Gò Vấp, TPHCM",
-      },
-      "order",
-    );
-    expect(msg).toContain("Combo 20 Hũ");
-    expect(msg).toContain("180.000 đ");
-    expect(msg).toContain("Tên: Minh Anh");
-    expect(msg).toContain("Số Zalo/SĐT: 0911682786");
-    expect(msg).toContain("Địa chỉ: 209 Đường số 8, Phường 11, Gò Vấp, TPHCM");
-  });
+  it("buildZaloOrderMessage và buildZaloLeadMessage tạo đủ thông tin chuẩn", () => {
+    const orderMsg = buildZaloOrderMessage({
+      packageId: "combo-20",
+      deliveryMethod: "delivery",
+      name: " Minh Anh ",
+      phone: "+84 911 682 786",
+      address: "209 Đường số 8, P.11, Gò Vấp",
+    });
+    expect(orderMsg).toContain("Combo 20 hũ");
+    expect(orderMsg).toContain("Thành 23 hũ");
+    expect(orderMsg).toContain("180.000 đ");
+    expect(orderMsg).toContain("Giao lạnh tận nơi");
+    expect(orderMsg).toContain("Tên: Minh Anh");
+    expect(orderMsg).toContain("Số Zalo/SĐT: 0911682786");
+    expect(orderMsg).toContain("Địa chỉ: 209 Đường số 8, P.11, Gò Vấp");
 
-  it("buildZaloOrderMessage ở chế độ dùng thử 2 hũ có nhãn ưu đãi riêng", () => {
-    const msg = buildZaloOrderMessage(
-      {
-        packageId: "",
-        name: "Lan",
-        phone: "0911682786",
-        address: "Quận 1, TPHCM",
-      },
-      "trial",
-    );
-    expect(msg).toContain("Ưu đãi dùng thử 2 hũ");
-    expect(msg).toContain("Tên: Lan");
-    expect(msg).toContain("Địa chỉ: Quận 1, TPHCM");
+    const pickupMsg = buildZaloOrderMessage({
+      packageId: "combo-10",
+      deliveryMethod: "pickup-bl",
+      name: "Lan",
+      phone: "0911682786",
+      address: "",
+    });
+    expect(pickupMsg).toContain("Nhận tại quầy Bảo Lộc");
+    expect(pickupMsg).not.toContain("Địa chỉ:");
+
+    const leadMsg = buildZaloLeadMessage({ name: "Lan", phone: "0911 682 786" });
+    expect(leadMsg).toContain("Cẩm nang 5 dấu hiệu sạch lành");
+    expect(leadMsg).toContain("KHACHMOI");
+    expect(leadMsg).toContain("0911682786");
   });
 });

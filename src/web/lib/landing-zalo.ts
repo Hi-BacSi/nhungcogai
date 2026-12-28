@@ -1,14 +1,17 @@
 import {
-  LANDING_ADDRESS,
+  DELIVERY_METHODS,
+  LANDING_ADDRESS_BL,
+  LANDING_ADDRESS_SG,
   LANDING_TEL_URL,
   LANDING_ZALO_URL,
   PRICING_PACKAGES,
 } from "./landing-data";
 
-export type LandingOrderMode = "order" | "trial";
+export type LandingDeliveryMethod = (typeof DELIVERY_METHODS)[number]["id"];
 
 export interface LandingOrderValues {
   packageId: string;
+  deliveryMethod: LandingDeliveryMethod;
   name: string;
   phone: string;
   address: string;
@@ -21,93 +24,115 @@ export interface LandingOrderErrors {
   address?: string;
 }
 
-export const TRIAL_PACKAGE_LABEL = "Ưu đãi dùng thử 2 hũ miễn phí ship";
+export interface LandingLeadValues {
+  name: string;
+  phone: string;
+}
 
-export { LANDING_ADDRESS, LANDING_TEL_URL, LANDING_ZALO_URL };
+export interface LandingLeadErrors {
+  name?: string;
+  phone?: string;
+}
+
+export { LANDING_ADDRESS_BL, LANDING_ADDRESS_SG, LANDING_TEL_URL, LANDING_ZALO_URL };
 
 export function normalizeVietnamPhone(raw: string): string {
   let s = String(raw ?? "")
     .trim()
     .replace(/[\s.\-()]/g, "");
-  if (s.startsWith("+84")) {
-    s = "0" + s.slice(3);
-  } else if (s.startsWith("84") && s.length === 11) {
-    s = "0" + s.slice(2);
-  }
+  if (s.startsWith("+84")) s = "0" + s.slice(3);
+  else if (s.startsWith("84") && s.length === 11) s = "0" + s.slice(2);
   return s;
 }
 
-export function getPackageDisplayLabel(packageId: string, mode: LandingOrderMode): string {
-  if (mode === "trial") {
-    return TRIAL_PACKAGE_LABEL;
-  }
+export function getPackageDisplayLabel(packageId: string): string {
   const pkg = PRICING_PACKAGES.find((item) => item.id === packageId);
   if (!pkg) return "";
   const unit = pkg.priceUnit ? ` ${pkg.priceUnit}` : "";
-  return `${pkg.name} — ${pkg.priceLabel}${unit}`;
+  const note = pkg.note ? ` (${pkg.note})` : "";
+  return `${pkg.name}${note} — ${pkg.priceLabel}${unit}`;
+}
+
+export function getDeliveryMethodLabel(method: LandingDeliveryMethod): string {
+  return DELIVERY_METHODS.find((m) => m.id === method)?.label ?? method;
+}
+
+export function validateNameField(name: string): string | undefined {
+  if (name.trim().length < 2) {
+    return "Vui lòng nhập tên của bạn (tối thiểu 2 ký tự).";
+  }
+  return undefined;
+}
+
+export function validatePhoneField(phone: string): string | undefined {
+  if (!/^0\d{9}$/.test(normalizeVietnamPhone(phone))) {
+    return "Vui lòng nhập số Zalo/SĐT gồm 10 chữ số bắt đầu bằng 0.";
+  }
+  return undefined;
 }
 
 export function validateOrderField(
   field: keyof LandingOrderValues,
   values: LandingOrderValues,
-  mode: LandingOrderMode,
 ): string | undefined {
   if (field === "packageId") {
-    if (mode === "trial") return undefined;
-    if (!values.packageId || !PRICING_PACKAGES.some((p) => p.id === values.packageId)) {
+    if (!PRICING_PACKAGES.some((p) => p.id === values.packageId)) {
       return "Vui lòng chọn gói sản phẩm.";
     }
     return undefined;
   }
-  if (field === "name") {
-    if (values.name.trim().length < 2) {
-      return "Vui lòng nhập tên của bạn (tối thiểu 2 ký tự).";
-    }
-    return undefined;
-  }
-  if (field === "phone") {
-    const normalized = normalizeVietnamPhone(values.phone);
-    if (!/^0\d{9}$/.test(normalized)) {
-      return "Vui lòng nhập số Zalo/SĐT gồm 10 chữ số bắt đầu bằng 0.";
-    }
-    return undefined;
-  }
-  if (field === "address") {
+  if (field === "name") return validateNameField(values.name);
+  if (field === "phone") return validatePhoneField(values.phone);
+  if (field === "address" && values.deliveryMethod === "delivery") {
     if (values.address.trim().length < 5) {
       return "Vui lòng nhập địa chỉ giao hàng (tối thiểu 5 ký tự).";
     }
-    return undefined;
   }
   return undefined;
 }
 
-export function validateOrderForm(
-  values: LandingOrderValues,
-  mode: LandingOrderMode,
-): LandingOrderErrors {
+export function validateOrderForm(values: LandingOrderValues): LandingOrderErrors {
   const errors: LandingOrderErrors = {};
   const fields: (keyof LandingOrderValues)[] =
-    mode === "trial" ? ["name", "phone", "address"] : ["packageId", "name", "phone", "address"];
-
+    values.deliveryMethod === "delivery"
+      ? ["packageId", "name", "phone", "address"]
+      : ["packageId", "name", "phone"];
   for (const field of fields) {
-    const err = validateOrderField(field, values, mode);
-    if (err) errors[field] = err;
+    const err = validateOrderField(field, values);
+    if (err && field !== "deliveryMethod") errors[field] = err;
   }
   return errors;
 }
 
-export function buildZaloOrderMessage(
-  values: LandingOrderValues,
-  mode: LandingOrderMode,
-): string {
-  const pkgLabel = getPackageDisplayLabel(values.packageId, mode);
-  const phone = normalizeVietnamPhone(values.phone);
-  return [
+export function validateLeadForm(values: LandingLeadValues): LandingLeadErrors {
+  const errors: LandingLeadErrors = {};
+  const nameErr = validateNameField(values.name);
+  const phoneErr = validatePhoneField(values.phone);
+  if (nameErr) errors.name = nameErr;
+  if (phoneErr) errors.phone = phoneErr;
+  return errors;
+}
+
+export function buildZaloOrderMessage(values: LandingOrderValues): string {
+  const lines = [
     "Xin chào Những Cô Gái, mình muốn đặt Sữa chua nếp cẩm:",
-    `- Gói chọn: ${pkgLabel}`,
+    `- Gói chọn: ${getPackageDisplayLabel(values.packageId)}`,
+    `- Hình thức nhận: ${getDeliveryMethodLabel(values.deliveryMethod)}`,
     `- Tên: ${values.name.trim()}`,
-    `- Số Zalo/SĐT: ${phone}`,
-    `- Địa chỉ: ${values.address.trim()}`,
+    `- Số Zalo/SĐT: ${normalizeVietnamPhone(values.phone)}`,
+  ];
+  if (values.deliveryMethod === "delivery") {
+    lines.push(`- Địa chỉ: ${values.address.trim()}`);
+  }
+  return lines.join("\n");
+}
+
+export function buildZaloLeadMessage(values: LandingLeadValues): string {
+  return [
+    "Xin chào Những Cô Gái, cho mình nhận miễn phí Cẩm nang 5 dấu hiệu sạch lành nhé!",
+    `- Tên: ${values.name.trim()}`,
+    `- Số Zalo/SĐT: ${normalizeVietnamPhone(values.phone)}`,
+    "- Mã quà tặng: KHACHMOI",
   ].join("\n");
 }
 

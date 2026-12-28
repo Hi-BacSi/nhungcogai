@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `v1.7.2` (`d44e296`, PR #50) đã deploy Production (`app.nhungcogai.com`); nhánh `feat/landing-page-nhungcogai` (cắt từ `2ddea73`) đã hoàn tất Landing Page công khai `nhungcogai.com` (Hướng 1 — Zalo/Hotline) với 2 commit cục bộ (code `132bfdc` + đóng phiên), `npm test` 529/529 xanh, E2E 58/58 xanh, build 23/23 trang, chưa push.
-- **Việc tiếp theo:** chờ Chủ dự án duyệt để `git push -u origin feat/landing-page-nhungcogai` mở PR vào `main`; sau đó cập nhật ảnh thật hoặc dọn nợ `TD-035`–`TD-038`.
+- **Đang dừng ở đâu:** `v1.7.2` (`d44e296`, PR #50) đã deploy Production (`app.nhungcogai.com`); nhánh `feat/landing-page-nhungcogai` (PR #52, commit code `8f11b60` + đóng phiên `2026-12-28`) hoàn tất Landing Page v7 (ảnh thật `.jpg`, Zalo Hướng 1, SEO/GEO), `build` 25/25 trang, `npm test` 529/529, E2E 58/58 xanh, chưa `git push`.
+- **Việc tiếp theo:** chờ Chủ dự án duyệt để `git push origin feat/landing-page-nhungcogai` cập nhật PR #52 vào `main`; sau đó dọn nợ `TD-035`–`TD-038`.
 - **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright và `git commit`/`git checkout` chạy ngoài sandbox; sau Playwright phải `npm run build` lại trước `next start`; không chạy `npm run build` khi `next dev` bật; không hardcode ngày tuyệt đối trong test so với hôm nay.

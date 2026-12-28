@@ -8,6 +8,7 @@ import { LANDING_SEO_METADATA } from "@/lib/landing-data";
 const ADMIN_METADATA: Metadata = {
   title: "Những Cô Gái",
   description: "Hệ thống quản lý vận hành sữa chua nếp cẩm — Sài Gòn & Bảo Lộc",
+  robots: { index: false, follow: false },
 };
 
 function isAdminHost(rawHost: string): boolean {

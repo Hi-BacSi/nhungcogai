@@ -1,42 +1,57 @@
-export const LANDING_CTA_LABEL = "ĐẶT HŨ TƯƠI NGAY";
+export const LANDING_SITE_URL = "https://nhungcogai.com";
+export const LANDING_CTA_LABEL = "ĐẶT HÀNG NGAY";
 export const LANDING_PHONE_DISPLAY = "0911 682 786";
 export const LANDING_PHONE_RAW = "0911682786";
 export const LANDING_ZALO_URL = "https://zalo.me/0911682786";
 export const LANDING_TEL_URL = "tel:0911682786";
-export const LANDING_ADDRESS = "209 Đường số 8, Phường 11, Gò Vấp, TPHCM";
+export const LANDING_ADDRESS_SG = "209 Đường số 8, Phường 11, Gò Vấp, TPHCM";
+export const LANDING_ADDRESS_BL = "40 Phan Đăng Lưu, Phường 1, Bảo Lộc";
+
+export const LANDING_IMAGES = {
+  logo: "/images/landing/logo.jpg",
+  hero: "/images/landing/hero.jpg",
+  value: "/images/landing/value.jpg",
+  trust: "/images/landing/trust.jpg",
+  video: "/images/landing/video.jpg",
+} as const;
+
 export const LANDING_SEO_METADATA = {
-  title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ủ Mới Mỗi Ngày, Sạch Lành Êm Bụng",
+  title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ăn Ngon Sạch Lành",
   description:
-    "Sữa chua nếp cẩm thủ công Những Cô Gái ủ mới mỗi ngày — Cam kết 3 Không: không đường hóa học, không chất bảo quản, không hàng tồn qua ngày. Đặt giao lạnh qua Zalo 0911 682 786.",
+    "Sữa chua nếp cẩm thủ công Những Cô Gái ủ mới mỗi ngày — Cam kết 3 Không: không đường hóa học, không chất bảo quản, không hàng tồn quá hạn. Freeship từ 10 hũ trong 2km. Hotline/Zalo 0911 682 786.",
+  alternates: { canonical: `${LANDING_SITE_URL}/` },
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website" as const,
+    locale: "vi_VN",
+    url: `${LANDING_SITE_URL}/`,
+    siteName: "Sữa Chua Nếp Cẩm Những Cô Gái",
+    title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ăn Ngon Sạch Lành",
+    description:
+      "Ủ mới mỗi ngày, sạch lành, êm bụng. Cam kết 3 Không, hạn dùng 9 ngày (ngon nhất 5 ngày đầu ở 2–4°C). Đặt giao lạnh qua Zalo 0911 682 786.",
+    images: [{ url: `${LANDING_SITE_URL}${LANDING_IMAGES.hero}`, alt: "Sữa chua nếp cẩm Những Cô Gái" }],
+  },
+  twitter: {
+    card: "summary_large_image" as const,
+    title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ăn Ngon Sạch Lành",
+    description: "Ủ mới mỗi ngày — Cam kết 3 Không. Đặt giao lạnh qua Zalo 0911 682 786.",
+    images: [`${LANDING_SITE_URL}${LANDING_IMAGES.hero}`],
+  },
 };
 
-export const NAV_LINKS = [
-  { label: "Bảng giá", href: "#bang-gia" },
-  { label: "Cam kết 3 Không", href: "#cam-ket-3-khong" },
-  { label: "Cách đặt hàng", href: "#cach-dat-hang" },
+export const DELIVERY_METHODS = [
+  { id: "delivery", label: "Giao lạnh tận nơi" },
+  { id: "pickup-sg", label: "Nhận tại quầy Gò Vấp (209 Đường số 8, P.11)" },
+  { id: "pickup-bl", label: "Nhận tại quầy Bảo Lộc (40 Phan Đăng Lưu, P.1)" },
 ] as const;
 
 export const HERO_DATA = {
-  h1: "SỮA CHUA NẾP CẨM Ủ MỚI MỖI NGÀY",
+  h1: "ĂN NGON SẠCH LÀNH — CHỦ ĐỘNG SỐNG KHỎE MỖI NGÀY",
   subtitle:
-    "Bữa xế & món tráng miệng sạch 100% tự nhiên — Ngon chuẩn vị truyền thống, giúp bạn chủ động sống khỏe mỗi ngày.",
-  secondaryCta: "Nhận ưu đãi dùng thử 2 hũ",
-  imageTitle: "Ảnh Hero: Khách hàng trẻ mỉm cười cầm hũ thủy tinh sữa chua nếp cẩm mát lạnh",
-  imageRatio: "4/3" as const,
-  valueStack: [
-    {
-      title: "Sạch chuẩn nguồn gốc",
-      desc: "Nguyên liệu tự nhiên minh bạch, cam kết 3 Không.",
-    },
-    {
-      title: "Nhẹ bụng dễ tiêu",
-      desc: "Lên men tự nhiên, vị chua thanh dịu êm bụng.",
-    },
-    {
-      title: "Tươi mới mỗi ngày",
-      desc: "Ủ mới trong ngày, giao lạnh tận cửa.",
-    },
-  ],
+    "Sữa chua nếp cẩm ủ mới mỗi ngày — Ngon chuẩn vị truyền thống, nhẹ bụng dễ tiêu cho cả gia đình.",
+  leadLinkLabel: "Hoặc nhận miễn phí Cẩm nang 5 dấu hiệu sạch lành →",
+  imageAlt: "Hũ sữa chua nếp cẩm Những Cô Gái ủ mới mỗi ngày",
+  valueStack: ["Sạch chuẩn nguồn gốc", "Nhẹ bụng dễ tiêu", "Ủ mới mỗi ngày"],
 } as const;
 
 export const STAKES_DATA = {
@@ -62,24 +77,20 @@ export const STAKES_DATA = {
 } as const;
 
 export const VALUE_PROP_DATA = {
-  h2: "CHỌN SỐNG CÓ GU & CHỦ ĐỘNG CHĂM SÓC SỨC KHỎE MỖI NGÀY",
-  imageTitle: "Ảnh cận cảnh: Thìa múc sữa chua trắng mịn hòa cùng nếp cẩm tím dẻo bóng",
+  h2: "Ủ MỚI MỖI NGÀY — SẠCH LÀNH — ÊM BỤNG",
+  imageAlt: "Cận cảnh sữa chua trắng mịn hòa cùng nếp cẩm tím dẻo bóng",
   benefits: [
     {
-      title: "Sạch chuẩn nguồn gốc",
-      desc: "Thay thế hoàn toàn đồ ngọt công nghiệp nhiều phụ gia bằng nguyên liệu tự nhiên minh bạch.",
+      title: "Lên men tự nhiên trong ngày",
+      desc: "Không hàng tồn quá hạn, luôn tươi mới khi đến tay bạn.",
     },
     {
-      title: "Nhẹ bụng dễ tiêu",
-      desc: "Sữa chua ủ men tự nhiên giúp khỏe tiêu hóa, ăn mỗi ngày không lo nóng trong hay tích đường thừa.",
+      title: "Sữa tươi tiệt trùng & nếp cẩm tuyển chọn",
+      desc: "Không đường hóa học, không chất bảo quản.",
     },
     {
-      title: "Tươi mới mỗi ngày",
-      desc: "Ủ mới trong ngày không lưu kho, luôn sẵn sàng trong tủ lạnh gia đình hoặc bàn làm việc.",
-    },
-    {
-      title: "Giao lạnh tận cửa",
-      desc: "Đặt nhanh qua Zalo/Website, nhận hàng mát lạnh trong ngày hoặc ghé trực tiếp quầy.",
+      title: "Chua thanh dịu nhẹ",
+      desc: "Tốt cho tiêu hóa cả nhà, thay thế hoàn toàn đồ ngọt công nghiệp.",
     },
   ],
   closing:
@@ -88,15 +99,16 @@ export const VALUE_PROP_DATA = {
 
 export const GUIDE_DATA = {
   h2: "NHỮNG CÔ GÁI — BẠN ĐỒNG HÀNH CHO BỮA PHỤ SẠCH LÀNH",
+  imageAlt: "Ba hũ sữa chua nếp cẩm Những Cô Gái tươi ngon",
   empathy:
     "Chúng tôi hiểu cảm giác muốn tìm một món mát lành cho bản thân và gia đình, nhưng lại ngại đồ ngọt công nghiệp nhiều phụ gia và thấp thỏm trước những hũ đồ ăn trôi nổi không rõ nguồn gốc.",
   commitments: [
-    "1. KHÔNG đường hóa học",
-    "2. KHÔNG chất bảo quản",
-    "3. KHÔNG hàng tồn qua ngày",
+    { num: "01", text: "1. KHÔNG đường hóa học" },
+    { num: "02", text: "2. KHÔNG chất bảo quản" },
+    { num: "03", text: "3. KHÔNG hàng tồn quá hạn" },
   ],
   commitmentNote:
-    "Ủ lên men tự nhiên mỗi sáng từ sữa tươi sạch và nếp cẩm tuyển chọn.",
+    "Lên men tự nhiên trong ngày từ sữa tươi tiệt trùng & nếp cẩm tuyển chọn — chua thanh dịu nhẹ, tốt cho tiêu hóa cả nhà.",
   testimonials: [
     {
       quote:
@@ -114,10 +126,12 @@ export const GUIDE_DATA = {
 export interface LandingPackage {
   id: "single" | "combo-5" | "combo-10" | "combo-20";
   name: string;
+  priceValue: number;
   priceLabel: string;
   priceUnit?: string;
   badge?: string;
   bonus?: string;
+  note?: string;
   desc: string;
   featured?: boolean;
 }
@@ -126,55 +140,60 @@ export const PRICING_PACKAGES: LandingPackage[] = [
   {
     id: "single",
     name: "Hũ lẻ ăn thử / mang đi",
+    priceValue: 9000,
     priceLabel: "9.000 đ",
     priceUnit: "/ hũ",
-    desc: "Ghé mua ngay tại quầy hoặc ăn xế trong ngày.",
+    desc: "Ghé mua trực tiếp tại quầy hoặc ăn xế trong ngày.",
   },
   {
     id: "combo-5",
-    name: "Combo 5 Hũ — Bữa Xế Tuần",
+    name: "Combo 5 hũ — Gói Bữa Xế Tuần",
+    priceValue: 45000,
     priceLabel: "45.000 đ",
-    badge: "Freeship từ 5 hũ",
-    desc: "Đủ 5 ngày đi làm nhẹ bụng, thay thế hoàn toàn đồ ngọt công nghiệp.",
+    desc: "Đủ 5 ngày đi làm nhẹ bụng, thay đồ ngọt công nghiệp.",
   },
   {
     id: "combo-10",
-    name: "Combo 10 Hũ — Gói Gia Đình",
+    name: "Combo 10 hũ — Gói Gia Đình",
+    priceValue: 90000,
     priceLabel: "90.000 đ",
-    badge: "Phổ biến nhất",
-    bonus: "TẶNG THÊM 1 HŨ",
-    desc: "Trữ sẵn tủ lạnh cho cả gia đình, dùng ngon nhất trong 5 ngày đầu ở 2–4°C.",
+    badge: "Bán chạy nhất",
+    bonus: "TẶNG 1 HŨ • Freeship trong 2km",
+    note: "Thành 11 hũ tươi mới",
+    desc: "Trữ tủ lạnh cho cả nhà, ngon nhất trong 5 ngày đầu ở 2–4°C.",
     featured: true,
   },
   {
     id: "combo-20",
-    name: "Combo 20 Hũ — Gói Văn Phòng / Tụ Họp",
+    name: "Combo 20 hũ — Gói Văn Phòng / Tụ Họp",
+    priceValue: 180000,
     priceLabel: "180.000 đ",
-    bonus: "TẶNG THÊM 3 HŨ",
-    desc: "Đặt chung cho nhóm đồng nghiệp hoặc tiệc nhẹ gia đình, giao lạnh tận nơi.",
+    bonus: "TẶNG 3 HŨ • Freeship trong 2km",
+    note: "Thành 23 hũ tươi mới",
+    desc: "Cho nhóm đồng nghiệp hoặc tiệc nhẹ gia đình, giao lạnh tận nơi.",
   },
 ];
 
 export const LOYALTY_BANNER_TEXT =
-  "🎁 Thẻ thành viên Zalo: Tích đủ 5 lần mua — Tặng thêm 2 hũ miễn phí.";
+  "🎁 Freeship từ 10 hũ trong bán kính 2km • Thẻ thành viên Zalo: Tích đủ 5 lần mua — Tặng thêm 2 hũ miễn phí.";
 
 export const PLAN_DATA = {
-  h2: "LỘ TRÌNH 3 BƯỚC SỐNG XANH MỖI NGÀY",
+  h2: "CHĂM SÓC TIÊU HÓA CẢ NHÀ CHỈ VỚI 3 BƯỚC",
   steps: [
     {
-      num: "1",
-      title: "Đặt lịch giao định kỳ (hoặc đặt lẻ)",
-      desc: "Chọn số lượng hũ tươi phù hợp cho bữa xế văn phòng hoặc tủ lạnh gia đình.",
+      num: "01",
+      title: "CHỌN COMBO PHÙ HỢP",
+      desc: "Dễ dàng chọn hũ lẻ ăn thử hoặc Combo 5 – 10 – 20 hũ đúng nhu cầu bữa xế hay tủ lạnh gia đình.",
     },
     {
-      num: "2",
-      title: "Nhận mẻ ủ mới trong ngày",
-      desc: "Sữa chua lên men tự nhiên, giao lạnh tận cửa không qua lưu kho dài ngày.",
+      num: "02",
+      title: "NHẬN MẺ Ủ MỚI TRONG NGÀY",
+      desc: "Không phải chờ đợi hay lo hàng tồn — ghé quầy lấy liền hoặc nhận giao lạnh tận cửa chỉ trong ngày.",
     },
     {
-      num: "3",
-      title: "Thay thế đồ ngọt công nghiệp",
-      desc: "Dùng 1 hũ mỗi ngày để nhẹ bụng, khỏe tiêu hóa và an tâm cho cả nhà.",
+      num: "03",
+      title: "THƯỞNG THỨC & AN TÂM ÊM BỤNG",
+      desc: "Cả nhà có sẵn món ngon 3 Không mát lành mỗi ngày, nhẹ bụng dễ tiêu mà chẳng còn lo phụ gia.",
     },
   ],
 } as const;
@@ -186,29 +205,42 @@ export const EXPLANATORY_DATA = {
   faqs: [
     {
       q: "Sữa chua không chất bảo quản để được bao lâu?",
-      a: "Bảo quản ngăn mát 2–4°C, dùng ngon nhất trong 5 ngày đầu.",
+      a: "Bảo quản ngăn mát 2–4°C, hạn sử dụng 9 ngày, dùng ngon nhất trong 5 ngày đầu.",
     },
     {
       q: "Nguyên liệu nấu mỗi ngày gồm những gì?",
-      a: "Sữa tươi sạch, nếp cẩm tuyển chọn và men ủ tự nhiên — Cam kết 3 Không.",
+      a: "Sữa tươi tiệt trùng, nếp cẩm tuyển chọn và men ủ tự nhiên — Cam kết 3 Không.",
     },
     {
       q: "Giao hàng đảm bảo độ lạnh ra sao?",
-      a: "Đóng gói giữ lạnh giao tận nơi trong ngày, Freeship từ 5 hũ.",
+      a: "Đóng gói giữ lạnh giao tận nơi trong ngày, Freeship từ 10 hũ trong 2km.",
     },
     {
       q: "Mua trực tiếp ở đâu?",
-      a: "Quầy 209 Đường số 8, Phường 11, Gò Vấp, TPHCM.",
+      a: "Quầy 209 Đường số 8, Phường 11, Gò Vấp, TPHCM hoặc 40 Phan Đăng Lưu, Phường 1, Bảo Lộc.",
     },
   ],
 } as const;
 
-export const VIDEO_TRIAL_DATA = {
+export const VIDEO_LEAD_DATA = {
   videoTitle:
-    'Quy Trình Ủ Mẻ Sữa Chua Nếp Cẩm Sạch "3 Không" Trong Ngày Tại Những Cô Gái',
-  videoPlaceholderTitle: "Khung video 16:9 — Quy trình ủ mẻ sữa chua nếp cẩm",
-  trialTitle: "CHƯA CHẮC HỢP VỊ? NHẬN NGAY ƯU ĐÃI DÙNG THỬ 2 HŨ (FREESHIP)",
-  trialButtonLabel: "NHẬN ƯU ĐÃI DÙNG THỬ",
+    "Bên Trong Một Mẻ Sữa Chua Nếp Cẩm Ủ Mới Mỗi Sáng Tại Những Cô Gái Có Gì?",
+  videoAlt: "Khay sữa chua nếp cẩm mới ủ mỗi sáng",
+  videoCaption: "Video quy trình dưới 3 phút (16:9)",
+  videoPoints: [
+    "Cận cảnh nguồn sữa tươi tiệt trùng & nếp cẩm tuyển chọn mỗi sáng.",
+    "Quy trình nấu và ủ lên men tự nhiên trong ngày — hoàn toàn sạch sẽ, minh bạch.",
+    "Kiểm chứng trực tiếp cam kết 3 Không trước khi đặt hàng.",
+  ],
+  ebookTag: "Cẩm nang miễn phí • PDF",
+  ebookTitle: "5 Dấu Hiệu Nhận Biết Đồ Ăn Vặt & Sữa Chua Sạch Lành",
+  leadTitle:
+    "NHẬN MIỄN PHÍ: 5 DẤU HIỆU NHẬN BIẾT ĐỒ ĂN VẶT & SỮA CHUA CHỨA ĐƯỜNG HÓA HỌC, CHẤT BẢO QUẢN",
+  leadDesc:
+    "Kèm bí quyết bảo quản mẻ sữa chua sạch lành chuẩn 2–4°C cho tủ lạnh gia đình — và mã quà tặng thêm 1 hũ tươi cho đơn đầu tiên qua Zalo.",
+  leadButtonLabel: "NHẬN CẨM NANG MIỄN PHÍ",
+  leadThanksTitle:
+    "Cảm ơn bạn! Cẩm nang sẽ được gửi qua Zalo. P.S. Nhắn mã KHACHMOI qua Zalo 0911 682 786 để được tặng thêm 1 hũ tươi khi đặt thử đơn đầu tiên nhé!",
 } as const;
 
 export const FOOTER_DATA = {
@@ -216,7 +248,9 @@ export const FOOTER_DATA = {
   tagline: "Ủ mới mỗi ngày • Sạch lành • Êm bụng",
   directLabel: "Quầy mua trực tiếp",
   hotlineLabel: "Hotline / Zalo đặt giao lạnh",
-  qrPlaceholderTitle: "QR Zalo đặt hàng nhanh",
+  qrLabel: "QR Zalo đặt hàng nhanh (1:1)",
+  disclaimer:
+    "Cam kết 3 Không: không đường hóa học, không chất bảo quản, không hàng tồn quá hạn. Bảo quản ngăn mát 2–4°C, hạn sử dụng 9 ngày, dùng ngon nhất trong 5 ngày đầu.",
   links: [
     "Về chúng tôi",
     "Cam kết VSATTP",

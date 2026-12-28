@@ -1,49 +1,39 @@
-import { GUIDE_DATA } from "@/lib/landing-data";
+import { GUIDE_DATA, LANDING_IMAGES } from "@/lib/landing-data";
 
 export function GuideSection() {
   return (
-    <section
-      id="cam-ket-3-khong"
-      className="py-10 lg:py-14"
-      style={{ backgroundColor: "#f5ede0" }}
-    >
-      <div className="mx-auto max-w-[1200px] px-4">
-        <h2
-          className="text-xl font-bold leading-snug sm:text-2xl"
-          style={{ color: "var(--color-primary)" }}
-        >
+    <section id="cam-ket-3-khong" className="bg-white py-[68px]">
+      <div className="mx-auto max-w-[1200px] px-5">
+        <h2 className="mb-[14px] text-[24px] font-extrabold leading-[1.2] tracking-[-0.015em] text-[var(--color-primary)] sm:text-[30px] lg:text-[34px]">
           {GUIDE_DATA.h2}
         </h2>
-        <p className="mt-3 text-sm leading-relaxed sm:text-base" style={{ color: "var(--color-text)" }}>
+        <p className="mb-[26px] max-w-[740px] text-[16px] text-[var(--color-text-muted)]">
           &ldquo;{GUIDE_DATA.empathy}&rdquo;
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          {GUIDE_DATA.commitments.map((item) => (
-            <div
-              key={item}
-              className="ncg-card flex items-center justify-center p-4 text-center"
-              style={{ borderColor: "var(--color-success)" }}
-            >
-              <span className="text-sm font-bold" style={{ color: "var(--color-success)" }}>
-                {item}
-              </span>
+        <div className="grid items-center gap-[24px] md:grid-cols-2">
+          <div className="aspect-[4/3] overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[#f5ede0] shadow-[var(--shadow-card)]">
+            <img src={LANDING_IMAGES.trust} alt={GUIDE_DATA.imageAlt} className="h-full w-full object-cover" />
+          </div>
+          <div>
+            <div className="mb-[12px] grid gap-[12px] sm:grid-cols-3">
+              {GUIDE_DATA.commitments.map((item) => (
+                <div key={item.num} className="rounded-[14px] border-[1.5px] border-[var(--color-success)] bg-white p-[18px] shadow-[var(--shadow-card)]">
+                  <div className="ncg-num text-[26px] font-extrabold leading-none text-[var(--color-success)]">{item.num}</div>
+                  <div className="mt-[8px] text-[15px] font-extrabold text-[var(--color-primary)]">{item.text}</div>
+                </div>
+              ))}
             </div>
-          ))}
+            <p className="text-[13.5px] text-[var(--color-text-muted)]">{GUIDE_DATA.commitmentNote}</p>
+          </div>
         </div>
-        <p className="mt-3 text-center text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {GUIDE_DATA.commitmentNote}
-        </p>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="mt-[26px] grid gap-[18px] md:grid-cols-2">
           {GUIDE_DATA.testimonials.map((item) => (
-            <blockquote key={item.author} className="ncg-card p-5">
-              <p className="text-sm italic leading-relaxed" style={{ color: "var(--color-text)" }}>
-                &ldquo;{item.quote}&rdquo;
-              </p>
-              <footer className="mt-3 text-xs font-semibold" style={{ color: "var(--color-primary)" }}>
-                — {item.author}
-              </footer>
+            <blockquote key={item.author} className="rounded-[16px] border border-[var(--color-border)] bg-white p-[24px] shadow-[var(--shadow-card)]">
+              <div className="mb-[8px] text-[14px] tracking-[2px] text-[#d99b26]" aria-label="5 sao">★★★★★</div>
+              <p className="text-[15px] italic text-[var(--color-text)]">&ldquo;{item.quote}&rdquo;</p>
+              <footer className="mt-[10px] text-[13px] font-bold text-[var(--color-primary)]">— {item.author}</footer>
             </blockquote>
           ))}
         </div>
