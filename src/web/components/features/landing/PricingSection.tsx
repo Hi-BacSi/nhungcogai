@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { LANDING_CTA_LABEL, LOYALTY_BANNER_TEXT, PRICING_PACKAGES } from "@/lib/landing-data";
 
 interface PricingSectionProps {
@@ -20,6 +21,9 @@ export function PricingSection({ onOrderClick }: PricingSectionProps) {
             {PRICING_PACKAGES.map((pkg) => (
               <article key={pkg.id} className={`flex flex-col justify-between rounded-[16px] bg-white p-[22px] ${pkg.featured ? "border-2 border-[var(--color-primary)] shadow-[0_16px_32px_-12px_rgba(94,35,70,0.28)]" : "border border-[var(--color-border)] shadow-[var(--shadow-card)]"}`}>
                 <div>
+                  <div className="relative mb-[14px] aspect-square w-full overflow-hidden rounded-[12px] bg-[#faf7f2]">
+                    <Image src={pkg.image} alt={pkg.imageAlt} fill sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 25vw" className="object-cover" />
+                  </div>
                   <div className="mb-[10px] flex min-h-[24px] flex-wrap gap-[6px]">
                     {pkg.badge && <span className="rounded-[6px] bg-[var(--color-primary)] px-[9px] py-[4px] text-[11.5px] font-extrabold text-white">{pkg.badge}</span>}
                     {pkg.bonus && <span className="rounded-[6px] bg-[#eaf5ef] px-[9px] py-[4px] text-[11.5px] font-extrabold text-[var(--color-success)]">{pkg.bonus}</span>}

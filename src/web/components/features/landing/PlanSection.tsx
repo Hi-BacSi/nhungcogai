@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Fragment } from "react";
 import { LANDING_CTA_LABEL, PLAN_DATA } from "@/lib/landing-data";
 
@@ -17,6 +18,9 @@ export function PlanSection({ onOrderClick }: PlanSectionProps) {
           {PLAN_DATA.steps.map((step, idx) => (
             <Fragment key={step.num}>
               <article className="h-full rounded-[16px] border border-[var(--color-border)] bg-white p-[24px] shadow-[var(--shadow-card)]">
+                <div className="relative mb-[14px] aspect-square w-full overflow-hidden rounded-[12px] bg-[#faf7f2]">
+                  <Image src={step.image} alt={step.imageAlt} fill sizes="(max-width: 767px) 100vw, 33vw" className="object-cover" />
+                </div>
                 <div className="ncg-num text-[40px] font-extrabold leading-none text-[var(--color-primary)]">{step.num}</div>
                 <h3 className="mt-[12px] mb-[6px] text-[16px] font-extrabold text-[var(--color-text)]">{step.title}</h3>
                 <p className="text-[14.5px] text-[var(--color-text-muted)]">{step.desc}</p>
