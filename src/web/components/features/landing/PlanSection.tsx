@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { LANDING_CTA_LABEL, PLAN_DATA } from "@/lib/landing-data";
 
 interface PlanSectionProps {
@@ -6,42 +7,34 @@ interface PlanSectionProps {
 
 export function PlanSection({ onOrderClick }: PlanSectionProps) {
   return (
-    <section
-      id="cach-dat-hang"
-      className="py-10 lg:py-14"
-      style={{ backgroundColor: "#f5ede0" }}
-    >
-      <div className="mx-auto max-w-[1200px] px-4">
-        <h2 className="text-xl font-bold leading-snug sm:text-2xl" style={{ color: "var(--color-primary)" }}>
+    <section className="bg-[#faf7f2] pt-[16px] pb-[48px]">
+      <div className="mx-auto max-w-[1200px] px-5">
+        <h2 className="text-center text-[24px] font-extrabold leading-[1.2] tracking-[-0.015em] text-[var(--color-primary)] sm:text-[30px] lg:text-[34px]">
           {PLAN_DATA.h2}
         </h2>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {PLAN_DATA.steps.map((step) => (
-            <article key={step.num} className="ncg-card p-5">
-              <span
-                className="ncg-num block text-4xl font-extrabold leading-none"
-                style={{ color: "var(--color-primary)" }}
-                aria-hidden="true"
-              >
-                {step.num}
-              </span>
-              <h3 className="mt-3 text-base font-bold" style={{ color: "var(--color-text)" }}>
-                {step.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--color-text-muted)" }}>
-                {step.desc}
-              </p>
-            </article>
+        <div className="mt-[24px] grid items-stretch gap-[14px] md:grid-cols-[1fr_32px_1fr_32px_1fr] md:items-center">
+          {PLAN_DATA.steps.map((step, idx) => (
+            <Fragment key={step.num}>
+              <article className="h-full rounded-[16px] border border-[var(--color-border)] bg-white p-[24px] shadow-[var(--shadow-card)]">
+                <div className="ncg-num text-[40px] font-extrabold leading-none text-[var(--color-primary)]">{step.num}</div>
+                <h3 className="mt-[12px] mb-[6px] text-[16px] font-extrabold text-[var(--color-text)]">{step.title}</h3>
+                <p className="text-[14.5px] text-[var(--color-text-muted)]">{step.desc}</p>
+              </article>
+              {idx < PLAN_DATA.steps.length - 1 && (
+                <div className="hidden items-center justify-center text-[26px] font-extrabold text-[var(--color-success)] md:flex" aria-hidden="true">
+                  →
+                </div>
+              )}
+            </Fragment>
           ))}
         </div>
 
-        <div className="mt-6 flex justify-center">
+        <div className="mt-[26px] text-center">
           <button
             type="button"
             onClick={onOrderClick}
-            className="ncg-touch-target inline-flex items-center justify-center rounded-[var(--radius-control)] px-6 text-sm font-bold tracking-wide text-white"
-            style={{ backgroundColor: "var(--color-primary)" }}
+            className="ncg-touch-target inline-flex items-center justify-center rounded-[8px] bg-[var(--color-primary)] px-[22px] text-[14px] font-bold tracking-[0.03em] text-[#faf7f2] transition hover:bg-[#3a122a]"
           >
             {LANDING_CTA_LABEL}
           </button>

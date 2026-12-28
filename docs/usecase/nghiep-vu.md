@@ -185,7 +185,7 @@ phạm vi việc) · **Chỉ xem** · **—** (Không truy cập)*
 | 3 | Không làm ở v1.0 | **Không in hóa đơn bill nhiệt**, **không quản lý mở/đóng ca két tiền** (kể cả tính tiền thối, quét mã vạch, chiết khấu tay) |
 | 4 | Khách vãng lai | Được bán **không lưu SĐT**: đơn `SELF_PICKUP`, `customer_id = NULL`, tên ghi `Khách vãng lai`; **không tích điểm**, **không đổi thưởng**, **không ảnh hưởng Freeship** |
 | 5 | Freeship đơn đầu | Chỉ xét đơn `COMPLETED` **giao tận nơi** (`INTERNAL_BIKE`); đơn `SELF_PICKUP` (mua tại quầy hoặc ghé lấy) **không** làm mất quyền Freeship đơn giao đầu tiên |
-| Ghi chú kênh Landing Page | Phân biệt rõ: kênh Landing Page công khai (`nhungcogai.com`) dùng chính sách marketing *Freeship từ 5 hũ* / *dùng thử 2 hũ* (chốt thủ công qua Zalo), độc lập với quy tắc tự động *Freeship đơn đầu* (`INTERNAL_BIKE`) của hệ thống nội bộ (`app.nhungcogai.com`) |
+| Ghi chú kênh Landing Page | Phân biệt rõ: kênh Landing Page công khai (`nhungcogai.com`) dùng chính sách marketing *Freeship từ 10 hũ trong bán kính 2km* / mã `KHACHMOI` tặng 1 hũ đơn đầu (chốt thủ công qua Zalo), độc lập với quy tắc tự động *Freeship đơn đầu* (`INTERNAL_BIKE`) của hệ thống nội bộ (`app.nhungcogai.com`) |
 | 6 | Một giao dịch | `Thu tiền & Xuất tủ ngay` = tạo đơn + trừ kho FEFO + thu tiền + ghi sổ tích điểm (`+1` lần, hoặc `+1` rồi `-5` để **reset `0/5`** nếu là đơn thứ 5) trong **1 transaction**; lỗi giữa đường thì hoàn nguyên toàn bộ |
 | 7 | Quyền | `Admin` toàn quyền **hoặc** tài khoản kiêm `Sale & CSKH` + `Vận hành chi nhánh` tại đúng chi nhánh; thiếu 1 vai trò → `AUTH-002` |
 
