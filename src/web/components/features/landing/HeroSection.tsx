@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { HERO_DATA, LANDING_CTA_LABEL, LANDING_IMAGES } from "@/lib/landing-data";
 
 interface HeroSectionProps {
@@ -35,8 +36,8 @@ export function HeroSection({ onOrderClick, onLeadClick }: HeroSectionProps) {
             </div>
           </div>
 
-          <div className="aspect-[4/3] overflow-hidden rounded-[20px] border-[3px] border-white/20 bg-[#2f0e22] shadow-[0_24px_50px_rgba(0,0,0,0.35)]">
-            <img src={LANDING_IMAGES.hero} alt={HERO_DATA.imageAlt} className="h-full w-full object-cover" />
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] border-[3px] border-white/20 bg-[#2f0e22] shadow-[0_24px_50px_rgba(0,0,0,0.35)]">
+            <Image src={LANDING_IMAGES.hero} alt={HERO_DATA.imageAlt} fill priority sizes="(max-width: 1023px) 100vw, 42vw" className="object-cover" />
           </div>
         </div>
       </section>

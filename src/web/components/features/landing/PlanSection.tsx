@@ -8,7 +8,7 @@ interface PlanSectionProps {
 
 export function PlanSection({ onOrderClick }: PlanSectionProps) {
   return (
-    <section className="bg-[#faf7f2] pt-[16px] pb-[48px]">
+    <section id="lo-trinh" className="bg-[#faf7f2] pt-[16px] pb-[48px]">
       <div className="mx-auto max-w-[1200px] px-5">
         <h2 className="text-center text-[24px] font-extrabold leading-[1.2] tracking-[-0.015em] text-[var(--color-primary)] sm:text-[30px] lg:text-[34px]">
           {PLAN_DATA.h2}

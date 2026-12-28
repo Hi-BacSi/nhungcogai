@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {
   FOOTER_DATA,
   LANDING_ADDRESS_BL,
@@ -15,7 +16,7 @@ export function LandingFooter() {
         <div className="grid gap-[24px] border-b border-[var(--color-border)] pb-[32px] sm:grid-cols-[1.1fr_1.1fr_0.8fr]">
           <div>
             <div className="mb-[10px] flex items-center gap-2.5">
-              <img src={LANDING_IMAGES.logo} alt="Logo Những Cô Gái" className="h-[46px] w-[46px] rounded-full border border-[var(--color-border)] object-cover" />
+              <Image src={LANDING_IMAGES.logo} alt="Logo Những Cô Gái" width={46} height={46} className="h-[46px] w-[46px] rounded-full border border-[var(--color-border)] object-cover" />
               <div>
                 <p className="font-script text-[28px] leading-none text-[var(--color-primary)]">Những Cô Gái</p>
                 <p className="mt-0.5 text-[10px] font-extrabold tracking-[0.14em] text-[var(--color-text-muted)]">{FOOTER_DATA.brandSub}</p>
@@ -33,7 +34,7 @@ export function LandingFooter() {
           <div>
             <p className="mb-[6px] text-[12px] font-extrabold uppercase tracking-[0.1em] text-[var(--color-text-muted)]">Liên kết</p>
             <ul className="flex flex-col gap-1 text-[14px]">
-              {FOOTER_DATA.links.map((label) => <li key={label}><span className="inline-flex min-h-[34px] items-center">{label}</span></li>)}
+              {FOOTER_DATA.links.map((item) => <li key={item.label}><a href={item.href} className="inline-flex min-h-[34px] items-center hover:text-[var(--color-primary)] hover:underline">{item.label}</a></li>)}
             </ul>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { LANDING_CTA_LABEL, LANDING_IMAGES } from "@/lib/landing-data";
 
 interface LandingHeaderProps {
@@ -13,9 +14,11 @@ export function LandingHeader({ onOrderClick }: LandingHeaderProps) {
           className="ncg-touch-target flex items-center gap-2.5"
           aria-label="Sữa Chua Nếp Cẩm Những Cô Gái"
         >
-          <img
+          <Image
             src={LANDING_IMAGES.logo}
             alt="Logo Những Cô Gái"
+            width={46}
+            height={46}
             className="h-[46px] w-[46px] shrink-0 rounded-full border border-[var(--color-border)] object-cover"
           />
           <span className="flex flex-col">

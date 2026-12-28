@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { GUIDE_DATA, LANDING_IMAGES } from "@/lib/landing-data";
 
 export function GuideSection() {
@@ -12,8 +13,8 @@ export function GuideSection() {
         </p>
 
         <div className="grid items-center gap-[24px] md:grid-cols-2">
-          <div className="aspect-[4/3] overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[#f5ede0] shadow-[var(--shadow-card)]">
-            <img src={LANDING_IMAGES.trust} alt={GUIDE_DATA.imageAlt} className="h-full w-full object-cover" />
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[#f5ede0] shadow-[var(--shadow-card)]">
+            <Image src={LANDING_IMAGES.trust} alt={GUIDE_DATA.imageAlt} fill sizes="(max-width: 767px) 100vw, 50vw" className="object-cover" />
           </div>
           <div>
             <div className="mb-[12px] grid gap-[12px] sm:grid-cols-3">
