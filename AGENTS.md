@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `main` (`ec53cd0`, đã merge PR #53 Go-Live `nhungcogai.com` & `app.nhungcogai.com` + tài liệu vận hành); nhánh `feat/them-anh-landing-page` (PR #55, code `93d4f56` + đóng phiên Phiên 3, đã merge `origin/main` sạch conflict) hoàn tất bổ sung 10 ảnh `.jpg` tối ưu (1,7 MB) dùng `next/image` cho 3 khối Vấn đề/Bảng giá/3 bước, `build` 25/25, `npm test` 529/529, E2E xanh.
-- **Việc tiếp theo:** `git push origin feat/them-anh-landing-page` cập nhật PR #55 chờ CI xanh rồi merge vào `main` và deploy Production `/srv/nhungcogai-prod`; sau đó dọn nợ `TD-035`–`TD-038`.
+- **Đang dừng ở đâu:** `main` (`e0e3e95`, đã merge PR #55) đã Go-Live Production `/srv/nhungcogai-prod` (`nhungcogai.com` đủ 15 ảnh `.jpg` tối ưu & `app.nhungcogai.com` `200`, 3/3 container healthy, `.previous_image_tag = bfbdd72`).
+- **Việc tiếp theo:** nộp `https://nhungcogai.com/sitemap.xml` lên Google Search Console, kiểm tra preview Zalo/Facebook; mở phiên mới để dọn nợ `TD-035`–`TD-038`.
 - **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright và `git commit`/`git checkout`/`git push` chạy ngoài sandbox; sau Playwright phải `npm run build` lại trước `next start`; không chạy `npm run build` khi `next dev` bật; không hardcode ngày tuyệt đối trong test; không tạo trùng site `nhungcogai.com` trên UI 1Panel.
