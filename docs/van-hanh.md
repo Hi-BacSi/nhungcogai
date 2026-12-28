@@ -5,9 +5,9 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 0.6 |
-| **Cập nhật lần cuối** | 2026-12-21 |
-| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD; **Production `v1.0.0`** đã Go-Live tại `https://app.nhungcogai.com` (`/srv/nhungcogai-prod`, `docker-compose.prod.yml`, mạng `prod_internal`, cổng `127.0.0.1:3101` API / `127.0.0.1:3103` Web, tắt `/docs` ở OpenResty, user DB `app` 4 quyền). Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → staging: `/api/` & `/docs` tới `127.0.0.1:3001`, `/` tới `127.0.0.1:3003`; production: `/api/` tới `127.0.0.1:3101`, `/` tới `127.0.0.1:3103`, không mở `/docs`) |
+| **Phiên bản** | 0.7 |
+| **Cập nhật lần cuối** | 2026-12-28 |
+| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD; **Production** chạy cả **`https://app.nhungcogai.com`** (quản trị nội bộ) và **`https://nhungcogai.com`** (Landing Page v7 công khai, `www.nhungcogai.com` → `301` về `nhungcogai.com`) tại `/srv/nhungcogai-prod` (`docker-compose.prod.yml`, mạng `prod_internal`, cổng `127.0.0.1:3101` API / `127.0.0.1:3103` Web, tắt `/docs` ở OpenResty, user DB `app` 4 quyền). Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → staging: `/api/` & `/docs` tới `127.0.0.1:3001`, `/` tới `127.0.0.1:3003`; production `app.nhungcogai.com`: `/api/` tới `127.0.0.1:3101`, `/` tới `127.0.0.1:3103`, không mở `/docs`; production `nhungcogai.com`: router Traefik `site-nhungcogai-landing` trong `/opt/1panel/traefik-bridge/docker-compose.yml` + tệp `/opt/1panel/apps/openresty/openresty/conf/conf.d/nhungcogai.com.conf`, `www` → `301`, chặn `/api/` & `/docs` trả `404`, `/` tới `127.0.0.1:3103` — **lưu ý không tạo trùng site `nhungcogai.com` trên UI 1Panel** kẻo ghi đè tệp `conf.d/`) |
 
 ## 1. Môi trường
 
@@ -79,6 +79,8 @@ IMAGE_TAG=2f03c48 docker compose -f docker-compose.prod.yml up -d api web
 curl -fsS 'http://127.0.0.1:3101/api/health?check_db=true'  # container API + DB sống?
 curl -fsS http://127.0.0.1:3103/login                      # container Web sống?
 curl -fsS 'https://app.nhungcogai.com/api/health?check_db=true'  # trọn tuyến proxy HTTPS?
+curl -fsS -o /dev/null -w '%{http_code}\n' https://nhungcogai.com/       # Landing Page công khai (200)?
+curl -fsS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://www.nhungcogai.com/  # 301 → nhungcogai.com/?
 ```
 
 **Thứ tự an toàn:** sao lưu → migration → triển khai → kiểm tra → nếu lỗi thì quay lui (Mục 7).
