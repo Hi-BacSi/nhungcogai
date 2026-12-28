@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** `main` (`e0e3e95`, đã merge PR #55) đã Go-Live Production `/srv/nhungcogai-prod` (`nhungcogai.com` đủ 15 ảnh `.jpg` tối ưu & `app.nhungcogai.com` `200`, 3/3 container healthy, `.previous_image_tag = bfbdd72`).
-- **Việc tiếp theo:** nộp `https://nhungcogai.com/sitemap.xml` lên Google Search Console, kiểm tra preview Zalo/Facebook; mở phiên mới để dọn nợ `TD-035`–`TD-038`.
+- **Đang dừng ở đâu:** nhánh `fix/seo-geo-landing-page` (cắt từ `main` `088344c`) đã commit mốc xanh `83185e6` tối ưu SEO & GEO Landing Page `nhungcogai.com` (SSR 4 FAQ, 7 ảnh sang `next/image`, `metadataBase`/`robots.txt`/`sitemap.xml`/`noindex` `/login` & `(admin)`, JSON-LD `InStock`+`Offer`, đổi tên **Những Cô Gái - Sữa Chua Nếp Cẩm**), chưa `git push`.
+- **Việc tiếp theo:** chờ duyệt `git push -u origin fix/seo-geo-landing-page` để mở PR lên Staging/Production; nộp `https://nhungcogai.com/sitemap.xml` lên Google Search Console & Bing, kiểm tra Cloudflare Bot/Rich Results/PageSpeed; dọn nợ `TD-035`–`TD-038`.
 - **Lưu ý nóng:** Không sửa `001`–`010`; mẻ nấu `RECIPE` không ghi trùng `cashbook_entries`; lọc phiếu nhập dùng `received_date`; `git push` chờ xác nhận; `npm test`/Supertest/Docker/Playwright và `git commit`/`git checkout`/`git push` chạy ngoài sandbox; sau Playwright phải `npm run build` lại trước `next start`; không chạy `npm run build` khi `next dev` bật; không hardcode ngày tuyệt đối trong test; không tạo trùng site `nhungcogai.com` trên UI 1Panel.
