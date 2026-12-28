@@ -53,6 +53,21 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow).toBe(false);
+
+    const imgs = page.locator("main img");
+    await expect(imgs).toHaveCount(15);
+    const imgCount = await imgs.count();
+    for (let i = 0; i < imgCount; i += 1) {
+      const img = imgs.nth(i);
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(async () => img.evaluate((el) => el.complete && el.naturalWidth > 0), { timeout: 15000 })
+        .toBe(true);
+      const alt = (await img.getAttribute("alt"))?.trim() ?? "";
+      expect(alt.length).toBeGreaterThan(5);
+    }
+    const overflowAfterScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(overflowAfterScroll).toBe(false);
     expect(consoleErrors).toEqual([]);
     expect(apiRequests).toEqual([]);
 
@@ -118,6 +133,17 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
     test.setTimeout(120000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${baseUrl}/`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+
+    const mobileImgs = page.locator("main img");
+    const mobileImgCount = await mobileImgs.count();
+    for (let i = 0; i < mobileImgCount; i += 1) {
+      const img = mobileImgs.nth(i);
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(async () => img.evaluate((el) => el.complete && el.naturalWidth > 0), { timeout: 15000 })
+        .toBe(true);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 
     const ctaBoxes = await page.evaluate(() =>

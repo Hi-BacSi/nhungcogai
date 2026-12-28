@@ -13,6 +13,16 @@ export const LANDING_IMAGES = {
   value: "/images/landing/value.jpg",
   trust: "/images/landing/trust.jpg",
   video: "/images/landing/video.jpg",
+  stakeFindClean: "/images/landing/kho-tim-mon-sach-de-tru-san.jpg",
+  stakeWorried: "/images/landing/ay-nay-va-thap-thom-moi-khi-an.jpg",
+  stakeNoTradeoff: "/images/landing/khong-nen-phai-danh-doi.jpg",
+  pkgSingle: "/images/landing/hu-le-an-thu.jpg",
+  pkgCombo5: "/images/landing/combo-5-hu-goi-bua-xe-tuan.jpg",
+  pkgCombo10: "/images/landing/combo-10-hu-goi-gia-dinh.jpg",
+  pkgCombo20: "/images/landing/combo-20-hu-goi-van-phong.jpg",
+  planStep1: "/images/landing/buoc1-chon-combo-phu-hop.jpg",
+  planStep2: "/images/landing/buoc2-nhan-me-u-moi-trong-ngay.jpg",
+  planStep3: "/images/landing/buoc3-thuong-thuc-va-an-tam-em-bung.jpg",
 } as const;
 
 export const LANDING_SEO_METADATA = {
@@ -62,14 +72,20 @@ export const STAKES_DATA = {
     {
       title: "Khó tìm món sạch để trữ sẵn",
       desc: "Muốn tìm bữa xế hay món tráng miệng mát lành trong tủ lạnh, nhưng thị trường toàn đồ ngọt đóng hộp nhiều phụ gia hoặc đồ tự làm mập mờ xuất xứ.",
+      image: LANDING_IMAGES.stakeFindClean,
+      imageAlt: "Tủ lạnh trữ sẵn hũ sữa chua nếp cẩm sạch lành để bữa xế mỗi ngày",
     },
     {
       title: "Áy náy và thấp thỏm mỗi khi ăn",
       desc: "Vừa sợ đầy bụng, nóng trong, tích đường thừa cho bản thân, vừa bất an khi mua cho người thân vì không chắc món mình ăn có sạch thật không.",
+      image: LANDING_IMAGES.stakeWorried,
+      imageAlt: "Người thưởng thức sữa chua nếp cẩm thấp thỏm lo lắng về nguồn gốc và đường hóa học",
     },
     {
       title: "Không nên phải đánh đổi",
       desc: "Ăn ngon mỗi ngày không nên đánh đổi bằng sức khỏe hay sự lo âu; bạn xứng đáng được thưởng thức món quà truyền thống minh bạch nguyên liệu.",
+      image: LANDING_IMAGES.stakeNoTradeoff,
+      imageAlt: "Bữa phụ sữa chua nếp cẩm ngon lành không cần đánh đổi sức khỏe",
     },
   ],
   consequence:
@@ -133,6 +149,8 @@ export interface LandingPackage {
   bonus?: string;
   note?: string;
   desc: string;
+  image: string;
+  imageAlt: string;
   featured?: boolean;
 }
 
@@ -144,6 +162,8 @@ export const PRICING_PACKAGES: LandingPackage[] = [
     priceLabel: "9.000 đ",
     priceUnit: "/ hũ",
     desc: "Ghé mua trực tiếp tại quầy hoặc ăn xế trong ngày.",
+    image: LANDING_IMAGES.pkgSingle,
+    imageAlt: "Hũ lẻ sữa chua nếp cẩm Những Cô Gái ăn thử tại quầy",
   },
   {
     id: "combo-5",
@@ -151,6 +171,8 @@ export const PRICING_PACKAGES: LandingPackage[] = [
     priceValue: 45000,
     priceLabel: "45.000 đ",
     desc: "Đủ 5 ngày đi làm nhẹ bụng, thay đồ ngọt công nghiệp.",
+    image: LANDING_IMAGES.pkgCombo5,
+    imageAlt: "Combo 5 hũ sữa chua nếp cẩm gói bữa xế tuần",
   },
   {
     id: "combo-10",
@@ -161,6 +183,8 @@ export const PRICING_PACKAGES: LandingPackage[] = [
     bonus: "TẶNG 1 HŨ • Freeship trong 2km",
     note: "Thành 11 hũ tươi mới",
     desc: "Trữ tủ lạnh cho cả nhà, ngon nhất trong 5 ngày đầu ở 2–4°C.",
+    image: LANDING_IMAGES.pkgCombo10,
+    imageAlt: "Combo 10 hũ sữa chua nếp cẩm gói gia đình kèm tặng 1 hũ",
     featured: true,
   },
   {
@@ -171,6 +195,8 @@ export const PRICING_PACKAGES: LandingPackage[] = [
     bonus: "TẶNG 3 HŨ • Freeship trong 2km",
     note: "Thành 23 hũ tươi mới",
     desc: "Cho nhóm đồng nghiệp hoặc tiệc nhẹ gia đình, giao lạnh tận nơi.",
+    image: LANDING_IMAGES.pkgCombo20,
+    imageAlt: "Combo 20 hũ sữa chua nếp cẩm gói văn phòng tụ họp kèm tặng 3 hũ",
   },
 ];
 
@@ -184,16 +210,22 @@ export const PLAN_DATA = {
       num: "01",
       title: "CHỌN COMBO PHÙ HỢP",
       desc: "Dễ dàng chọn hũ lẻ ăn thử hoặc Combo 5 – 10 – 20 hũ đúng nhu cầu bữa xế hay tủ lạnh gia đình.",
+      image: LANDING_IMAGES.planStep1,
+      imageAlt: "Bước 1 chọn combo sữa chua nếp cẩm phù hợp cho gia đình hoặc văn phòng",
     },
     {
       num: "02",
       title: "NHẬN MẺ Ủ MỚI TRONG NGÀY",
       desc: "Không phải chờ đợi hay lo hàng tồn — ghé quầy lấy liền hoặc nhận giao lạnh tận cửa chỉ trong ngày.",
+      image: LANDING_IMAGES.planStep2,
+      imageAlt: "Bước 2 nhận mẻ sữa chua nếp cẩm ủ mới trong ngày",
     },
     {
       num: "03",
       title: "THƯỞNG THỨC & AN TÂM ÊM BỤNG",
       desc: "Cả nhà có sẵn món ngon 3 Không mát lành mỗi ngày, nhẹ bụng dễ tiêu mà chẳng còn lo phụ gia.",
+      image: LANDING_IMAGES.planStep3,
+      imageAlt: "Bước 3 thưởng thức sữa chua nếp cẩm Những Cô Gái và an tâm êm bụng",
     },
   ],
 } as const;

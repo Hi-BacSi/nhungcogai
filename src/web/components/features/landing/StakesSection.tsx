@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { STAKES_DATA } from "@/lib/landing-data";
 
 export function StakesSection() {
@@ -17,6 +18,9 @@ export function StakesSection() {
         <div className="grid gap-[16px] sm:grid-cols-3">
           {STAKES_DATA.problems.map((item, idx) => (
             <article key={item.title} className="rounded-[16px] border border-[var(--color-border)] bg-white p-[24px] shadow-[var(--shadow-card)]">
+              <div className="relative mb-[16px] aspect-square w-full overflow-hidden rounded-[12px] bg-[#faf7f2]">
+                <Image src={item.image} alt={item.imageAlt} fill sizes="(max-width: 639px) 100vw, 33vw" className="object-cover" />
+              </div>
               <span className="mb-[12px] inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[var(--color-primary)] text-[14px] font-extrabold text-white" aria-hidden="true">
                 {idx + 1}
               </span>
