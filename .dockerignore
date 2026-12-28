@@ -43,6 +43,7 @@ npm-debug.log*
 yarn-error.log*
 logs/
 .DS_Store
+**/.DS_Store
 Thumbs.db
 .vscode/
 .idea/

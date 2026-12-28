@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { LANDING_IMAGES, VIDEO_LEAD_DATA } from "@/lib/landing-data";
 import { copyTextSafely } from "@/lib/landing-zalo";
@@ -14,7 +15,7 @@ export function VideoTrialSection() {
       <div className="mx-auto max-w-[1200px] px-5">
         <div className="grid items-center gap-[26px] md:grid-cols-2">
           <div className="relative aspect-[16/9] overflow-hidden rounded-[18px] bg-[#3a122a] shadow-[0_22px_40px_-10px_rgba(58,18,42,0.32)]">
-            <img src={LANDING_IMAGES.video} alt={VIDEO_LEAD_DATA.videoAlt} className="h-full w-full object-cover" />
+            <Image src={LANDING_IMAGES.video} alt={VIDEO_LEAD_DATA.videoAlt} fill sizes="(max-width: 767px) 100vw, 50vw" className="object-cover" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-[10px] bg-gradient-to-b from-[#2a0d1e]/30 to-[#2a0d1e]/60 p-[18px] text-center text-white">
               <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full bg-white text-[22px] text-[var(--color-primary)] shadow-lg" aria-hidden="true">▶</div>
               <p className="text-[14.5px] font-bold">{VIDEO_LEAD_DATA.videoCaption}</p>
@@ -36,7 +37,9 @@ export function VideoTrialSection() {
             <div className="flex justify-center">
               <div className="w-[230px] -rotate-2 rounded-r-[14px] rounded-l-[6px] border-l-[6px] border-[#2b0d1f] bg-gradient-to-br from-[#5e2346] to-[#3a122a] p-[18px] text-[#faf7f2] shadow-xl">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#f4dce8]">{VIDEO_LEAD_DATA.ebookTag}</p>
-                <img src={LANDING_IMAGES.hero} alt={VIDEO_LEAD_DATA.ebookTitle} className="my-[10px] aspect-[4/3] w-full rounded-[8px] object-cover" />
+                <div className="relative my-[10px] aspect-[4/3] w-full overflow-hidden rounded-[8px]">
+                  <Image src={LANDING_IMAGES.hero} alt={VIDEO_LEAD_DATA.ebookTitle} fill sizes="230px" className="object-cover" />
+                </div>
                 <p className="text-[14.5px] font-extrabold leading-[1.3]">{VIDEO_LEAD_DATA.ebookTitle}</p>
               </div>
             </div>

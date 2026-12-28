@@ -28,7 +28,7 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
     page.on("request", (req) => { if (req.url().includes("/api/")) apiRequests.push(req.url()); });
 
     await page.goto(`${baseUrl}/`);
-    await expect(page).toHaveTitle(/Sữa Chua Nếp Cẩm Những Cô Gái/);
+    await expect(page).toHaveTitle(/Những Cô Gái - Sữa Chua Nếp Cẩm/);
     const wrapperBg = await page.evaluate(() => {
       const el = document.querySelector("main")?.parentElement;
       return el ? getComputedStyle(el).backgroundColor : "";
@@ -36,20 +36,23 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
     expect(wrapperBg).toBe("rgb(250, 247, 242)");
     await expect(page.locator("header nav")).toHaveCount(0);
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator("h1")).toHaveText("ĂN NGON SẠCH LÀNH — CHỦ ĐỘNG SỐNG KHỎE MỖI NGÀY");
+    await expect(page.locator("h1")).toHaveText("Những Cô Gái - Sữa Chua Nếp Cẩm");
+    await expect(page.getByText("TPHCM (Gò Vấp) & Bảo Lộc").first()).toBeVisible();
     await expect(page.getByText("Tích đủ 5 lần mua — Tặng thêm 2 hũ miễn phí")).toBeVisible();
-    await expect(page.getByText("Freeship từ 10 hũ trong bán kính 2km")).toBeVisible();
+    await expect(page.getByText("Freeship từ 10 hũ trong bán kính 2km").first()).toBeVisible();
     await expect(page.getByText("9.000 đ").first()).toBeVisible();
     await expect(page.getByText("45.000 đ").first()).toBeVisible();
     await expect(page.getByText("90.000 đ").first()).toBeVisible();
     await expect(page.getByText("180.000 đ").first()).toBeVisible();
     await expect(page.getByText("209 Đường số 8, Phường 11, Gò Vấp, TPHCM").first()).toBeVisible();
     await expect(page.getByText("40 Phan Đăng Lưu, Phường 1, Bảo Lộc").first()).toBeVisible();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nhungcogai.com/");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nhungcogai.com");
     await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
     const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
     expect(jsonLd).toContain("FAQPage");
     expect(jsonLd).toContain("FoodEstablishment");
+    expect(jsonLd).toContain("InStock");
+    expect(jsonLd).toContain('"@type":"Offer"');
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow).toBe(false);
@@ -75,9 +78,36 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
       const res = await request.get(`${baseUrl}${p}`);
       expect(res.status()).toBe(200);
     }
+
+    // HTML thô không chạy JS: đủ 4 câu FAQ, bảng thông số, mốc cập nhật, robots AI, sitemap canonical, login noindex
+    const rawHtml = await (await request.get(`${baseUrl}/`)).text();
+    expect(rawHtml).toContain("Sữa chua không chất bảo quản để được bao lâu?");
+    expect(rawHtml).toContain("Sữa chua nếp cẩm Những Cô Gái không dùng chất bảo quản có hạn sử dụng 9 ngày");
+    expect(rawHtml).toContain("Nguyên liệu nấu mỗi ngày gồm những gì?");
+    expect(rawHtml).toContain("Giao hàng đảm bảo độ lạnh ra sao?");
+    expect(rawHtml).toContain("Mua trực tiếp ở đâu?");
+    expect(rawHtml).toContain("Cập nhật: 12/2026");
+    expect(rawHtml).toContain("Hạn sử dụng &amp; Bảo quản");
+
+    const robotsTxt = await (await request.get(`${baseUrl}/robots.txt`)).text();
+    for (const bot of ["Googlebot", "OAI-SearchBot", "ChatGPT-User", "GPTBot", "PerplexityBot", "Perplexity-User", "Claude-SearchBot", "ClaudeBot", "Google-Extended"]) {
+      expect(robotsTxt).toContain(bot);
+    }
+    expect(robotsTxt).toContain("Disallow: /login");
+    expect(robotsTxt).toContain("Disallow: /api/");
+    expect(robotsTxt).toContain("Sitemap: https://nhungcogai.com/sitemap.xml");
+
+    const sitemapXml = await (await request.get(`${baseUrl}/sitemap.xml`)).text();
+    expect(sitemapXml).toContain("https://nhungcogai.com/");
+    expect(sitemapXml).not.toContain("trang-chu");
+
+    const loginHtml = await (await request.get(`${baseUrl}/login`)).text();
+    expect(loginHtml).toContain("noindex");
+
     const llms = await (await request.get(`${baseUrl}/llms.txt`)).text();
     expect(llms).toContain("KHACHMOI");
     expect(llms).toContain("Tặng thêm 2 hũ miễn phí");
+    expect(llms).toContain("Cập nhật:** 12/2026");
   });
 
   test("Modal đặt hàng (giao lạnh / nhận tại quầy), Pop-up & Banner Cẩm nang KHACHMOI, FAQ 9 ngày", async ({ page }) => {
@@ -123,10 +153,11 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
     await expect(page.getByRole("dialog").getByRole("status")).toContainText("KHACHMOI");
     await page.keyboard.press("Escape");
 
-    // FAQ Accordion
+    // FAQ Accordion — nội dung đã có sẵn trong HTML thô, nút Đọc thêm chỉ hiện lên
     await page.getByRole("button", { name: "Đọc thêm", exact: true }).click();
-    await expect(page.locator("#faq-list").getByText(/hạn sử dụng 9 ngày, dùng ngon nhất trong 5 ngày đầu/i)).toBeVisible();
+    await expect(page.locator("#faq-list").getByText(/hạn sử dụng 9 ngày.*dùng ngon nhất trong 5 ngày đầu/i)).toBeVisible();
     await page.getByRole("button", { name: "Thu gọn câu hỏi", exact: true }).click();
+    await expect(page.locator("#faq-list")).toBeHidden();
   });
 
   test("Mobile 390x844 không tràn ngang, vùng chạm >= 44px, khoảng cách >= 8px, input >= 16px", async ({ page }) => {

@@ -26,7 +26,8 @@ export const LANDING_IMAGES = {
 } as const;
 
 export const LANDING_SEO_METADATA = {
-  title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ăn Ngon Sạch Lành",
+  metadataBase: new URL(LANDING_SITE_URL),
+  title: "Những Cô Gái - Sữa Chua Nếp Cẩm — Ăn Ngon Sạch Lành",
   description:
     "Sữa chua nếp cẩm thủ công Những Cô Gái ủ mới mỗi ngày — Cam kết 3 Không: không đường hóa học, không chất bảo quản, không hàng tồn quá hạn. Freeship từ 10 hũ trong 2km. Hotline/Zalo 0911 682 786.",
   alternates: { canonical: `${LANDING_SITE_URL}/` },
@@ -35,15 +36,15 @@ export const LANDING_SEO_METADATA = {
     type: "website" as const,
     locale: "vi_VN",
     url: `${LANDING_SITE_URL}/`,
-    siteName: "Sữa Chua Nếp Cẩm Những Cô Gái",
-    title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ăn Ngon Sạch Lành",
+    siteName: "Những Cô Gái - Sữa Chua Nếp Cẩm",
+    title: "Những Cô Gái - Sữa Chua Nếp Cẩm — Ăn Ngon Sạch Lành",
     description:
       "Ủ mới mỗi ngày, sạch lành, êm bụng. Cam kết 3 Không, hạn dùng 9 ngày (ngon nhất 5 ngày đầu ở 2–4°C). Đặt giao lạnh qua Zalo 0911 682 786.",
-    images: [{ url: `${LANDING_SITE_URL}${LANDING_IMAGES.hero}`, alt: "Sữa chua nếp cẩm Những Cô Gái" }],
+    images: [{ url: `${LANDING_SITE_URL}${LANDING_IMAGES.hero}`, width: 1200, height: 800, alt: "Sữa chua nếp cẩm Những Cô Gái" }],
   },
   twitter: {
     card: "summary_large_image" as const,
-    title: "Sữa Chua Nếp Cẩm Những Cô Gái — Ăn Ngon Sạch Lành",
+    title: "Những Cô Gái - Sữa Chua Nếp Cẩm — Ăn Ngon Sạch Lành",
     description: "Ủ mới mỗi ngày — Cam kết 3 Không. Đặt giao lạnh qua Zalo 0911 682 786.",
     images: [`${LANDING_SITE_URL}${LANDING_IMAGES.hero}`],
   },
@@ -56,9 +57,9 @@ export const DELIVERY_METHODS = [
 ] as const;
 
 export const HERO_DATA = {
-  h1: "ĂN NGON SẠCH LÀNH — CHỦ ĐỘNG SỐNG KHỎE MỖI NGÀY",
+  h1: "Những Cô Gái - Sữa Chua Nếp Cẩm",
   subtitle:
-    "Sữa chua nếp cẩm ủ mới mỗi ngày — Ngon chuẩn vị truyền thống, nhẹ bụng dễ tiêu cho cả gia đình.",
+    "Sữa chua nếp cẩm thủ công ủ mới mỗi ngày tại TPHCM (Gò Vấp) & Bảo Lộc — Ngon chuẩn vị truyền thống, nhẹ bụng dễ tiêu cho cả gia đình.",
   leadLinkLabel: "Hoặc nhận miễn phí Cẩm nang 5 dấu hiệu sạch lành →",
   imageAlt: "Hũ sữa chua nếp cẩm Những Cô Gái ủ mới mỗi ngày",
   valueStack: ["Sạch chuẩn nguồn gốc", "Nhẹ bụng dễ tiêu", "Ủ mới mỗi ngày"],
@@ -232,24 +233,32 @@ export const PLAN_DATA = {
 
 export const EXPLANATORY_DATA = {
   h2: "MỌI ĐIỀU BẠN CẦN BIẾT VỀ MẺ SỮA CHUA Ủ MỚI MỖI NGÀY",
+  updatedLabel: "Cập nhật: 12/2026",
   paragraph:
-    "Nhiều người muốn tìm món ăn vặt ngon nhưng lại ngại đồ ngoài hàng nhiều đường hóa học hay trôi nổi không rõ nguồn gốc. Với Sữa chua nếp cẩm Những Cô Gái ủ mới mỗi ngày, bạn luôn có bữa phụ sạch lành và êm bụng. Chúng tôi tin rằng bạn xứng đáng được thưởng thức món quà truyền thống minh bạch nguyên liệu mà không phải đánh đổi sức khỏe tiêu hóa.",
+    "Mỗi sáng tại hai chi nhánh Gò Vấp (TPHCM) và Bảo Lộc, Sữa chua nếp cẩm Những Cô Gái đều nấu và ủ mới từ sữa tươi tiệt trùng, nếp cẩm tuyển chọn và men tự nhiên theo Cam kết 3 Không. Bảo quản ngăn mát 2–4°C giữ trọn vị chua thanh dịu nhẹ trong 9 ngày, dùng ngon nhất trong 5 ngày đầu — minh bạch nguồn gốc để cả nhà ăn an tâm.",
+  specs: [
+    { label: "Giá bán lẻ & Combo", value: "9.000 đ/hũ lẻ • 45.000 đ (5 hũ) • 90.000 đ (10 hũ tặng 1 hũ) • 180.000 đ (20 hũ tặng 3 hũ)" },
+    { label: "Hạn sử dụng & Bảo quản", value: "Hạn dùng 9 ngày ở ngăn mát 2–4°C, dùng ngon nhất trong 5 ngày đầu" },
+    { label: "Chính sách giao lạnh", value: "Đóng gói giữ lạnh giao trong ngày; Freeship từ 10 hũ trong bán kính 2km" },
+    { label: "Quầy mua trực tiếp", value: `${LANDING_ADDRESS_SG} • ${LANDING_ADDRESS_BL}` },
+    { label: "Hotline / Zalo đặt hàng", value: LANDING_PHONE_DISPLAY },
+  ],
   faqs: [
     {
       q: "Sữa chua không chất bảo quản để được bao lâu?",
-      a: "Bảo quản ngăn mát 2–4°C, hạn sử dụng 9 ngày, dùng ngon nhất trong 5 ngày đầu.",
+      a: "Sữa chua nếp cẩm Những Cô Gái không dùng chất bảo quản có hạn sử dụng 9 ngày khi bảo quản liên tục trong ngăn mát tủ lạnh 2–4°C, và dùng ngon nhất trong 5 ngày đầu. Mỗi mẻ đều lên men tự nhiên và giao mới trong ngày để giữ trọn vị chua thanh dịu nhẹ.",
     },
     {
       q: "Nguyên liệu nấu mỗi ngày gồm những gì?",
-      a: "Sữa tươi tiệt trùng, nếp cẩm tuyển chọn và men ủ tự nhiên — Cam kết 3 Không.",
+      a: "Sữa chua nếp cẩm Những Cô Gái được nấu và ủ mới mỗi sáng từ sữa tươi tiệt trùng, nếp cẩm tuyển chọn và men ủ tự nhiên. Toàn bộ sản phẩm tuân thủ Cam kết 3 Không: không đường hóa học, không chất bảo quản, không hàng tồn quá hạn, an toàn cho cả trẻ nhỏ và người lớn tuổi.",
     },
     {
       q: "Giao hàng đảm bảo độ lạnh ra sao?",
-      a: "Đóng gói giữ lạnh giao tận nơi trong ngày, Freeship từ 10 hũ trong 2km.",
+      a: "Sữa chua nếp cẩm Những Cô Gái đóng gói giữ lạnh chuyên dụng và giao tận nơi trong ngày tại TPHCM và Bảo Lộc để giữ nguyên độ tươi mát. Đơn từ 10 hũ (Combo 10 hũ giá 90.000 đ hoặc Combo 20 hũ giá 180.000 đ) được Freeship trong bán kính 2km khi đặt qua Zalo 0911 682 786.",
     },
     {
       q: "Mua trực tiếp ở đâu?",
-      a: "Quầy 209 Đường số 8, Phường 11, Gò Vấp, TPHCM hoặc 40 Phan Đăng Lưu, Phường 1, Bảo Lộc.",
+      a: "Khách hàng có thể mua trực tiếp Sữa chua nếp cẩm Những Cô Gái tại hai quầy chính thức: Chi nhánh TPHCM tại 209 Đường số 8, Phường 11, Gò Vấp và Chi nhánh Bảo Lộc tại 40 Phan Đăng Lưu, Phường 1, Bảo Lộc, hoặc nhắn Zalo/Hotline 0911 682 786 để đặt giao lạnh trong ngày.",
     },
   ],
 } as const;
@@ -284,10 +293,9 @@ export const FOOTER_DATA = {
   disclaimer:
     "Cam kết 3 Không: không đường hóa học, không chất bảo quản, không hàng tồn quá hạn. Bảo quản ngăn mát 2–4°C, hạn sử dụng 9 ngày, dùng ngon nhất trong 5 ngày đầu.",
   links: [
-    "Về chúng tôi",
-    "Cam kết VSATTP",
-    "Chính sách giao lạnh",
-    "Kênh YouTube",
-    "Fanpage Facebook",
+    { label: "Cam kết 3 Không", href: "#cam-ket-3-khong" },
+    { label: "Bảng giá & Combo", href: "#bang-gia" },
+    { label: "Lộ trình 3 bước", href: "#lo-trinh" },
+    { label: "Câu hỏi thường gặp", href: "#faq" },
   ],
 } as const;

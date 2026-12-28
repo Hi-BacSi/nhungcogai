@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { LANDING_SITE_URL } from "@/lib/landing-data";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(LANDING_SITE_URL),
   title: "Những Cô Gái",
   description:
     "Hệ thống quản lý vận hành sữa chua nếp cẩm — Sài Gòn & Bảo Lộc",

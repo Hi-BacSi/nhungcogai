@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { LANDING_CTA_LABEL, LANDING_IMAGES, VALUE_PROP_DATA } from "@/lib/landing-data";
 
 interface ValuePropSectionProps {
@@ -8,8 +9,8 @@ export function ValuePropSection({ onOrderClick }: ValuePropSectionProps) {
   return (
     <section className="bg-[#f5ede0] py-[68px]">
       <div className="mx-auto grid max-w-[1200px] items-center gap-[28px] px-5 md:grid-cols-2">
-        <div className="aspect-[4/3] overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[#f5ede0] shadow-[var(--shadow-card)]">
-          <img src={LANDING_IMAGES.value} alt={VALUE_PROP_DATA.imageAlt} className="h-full w-full object-cover" />
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[#f5ede0] shadow-[var(--shadow-card)]">
+          <Image src={LANDING_IMAGES.value} alt={VALUE_PROP_DATA.imageAlt} fill sizes="(max-width: 767px) 100vw, 50vw" className="object-cover" />
         </div>
         <div>
           <h2 className="mb-[14px] text-[24px] font-extrabold leading-[1.2] tracking-[-0.015em] text-[var(--color-primary)] sm:text-[30px] lg:text-[34px]">
