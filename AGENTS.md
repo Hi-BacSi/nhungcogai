@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** nhánh `feat/landing-order-telegram` (cắt từ `main` `e822d87`), đã commit nâng cấp Mức 2 `PUB-01` gửi đơn Landing Page qua Telegram Bot qua Route Handler Next.js (`POST /api/public/landing-orders`), 555/555 unit+int & 65/65 E2E xanh, 26/26 trang build, chưa `git push`.
-- **Việc tiếp theo:** duyệt & `git push -u origin feat/landing-order-telegram` mở PR vào `main` kèm ngoại lệ OpenResty khi deploy; sau đó dọn nợ `TD-040`, `TD-035`–`TD-039` hoặc nộp `sitemap.xml` lên GSC/Bing.
+- **Đang dừng ở đâu:** `main` (`ab72737`, đã merge PR #61 & Go-Live Production `nhungcogai.com` gửi đơn Landing Page `PUB-01` qua Telegram Bot, `NODE_OPTIONS` IPv4 + OpenResty ngoại lệ `/api/public/landing-orders`, `3/3` container `(healthy)`, đường lùi `e822d87`); còn PR #62 (`chore/deploy-telegram-web-env`) đồng bộ `docker-compose` & `docs/van-hanh.md`.
+- **Việc tiếp theo:** merge PR #62 vào `main` để đồng bộ repo; nạp `TELEGRAM_*` nhóm test vào `.env` staging nếu test trên staging; dọn nợ `TD-040`, `TD-035`–`TD-039` hoặc nộp `sitemap.xml` lên GSC/Bing.
 - **Lưu ý nóng:** Không sửa `001`–`011`; không lộ `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` ra client hay log (tách `chat_id` dev/staging vs production); không gọi trùng `GET /api/customer-tags`; hỏi xác nhận trước `git push`/đụng DB thật; `npm test`/Playwright/build/git ghi chạy ngoài sandbox; sau Playwright phải `npm run build` lại; không hardcode ngày tuyệt đối trong test; không tạo trùng site `nhungcogai.com` trên UI 1Panel.

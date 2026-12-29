@@ -6,8 +6,8 @@
 | | |
 |---|---|
 | **Phiên bản** | 0.7 |
-| **Cập nhật lần cuối** | 2026-12-28 |
-| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD; **Production** chạy cả **`https://app.nhungcogai.com`** (quản trị nội bộ) và **`https://nhungcogai.com`** (Landing Page v7 công khai, `www.nhungcogai.com` → `301` về `nhungcogai.com`) tại `/srv/nhungcogai-prod` (`docker-compose.prod.yml`, mạng `prod_internal`, cổng `127.0.0.1:3101` API / `127.0.0.1:3103` Web, tắt `/docs` ở OpenResty, user DB `app` 4 quyền). Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → staging: `/api/` & `/docs` tới `127.0.0.1:3001`, `/` tới `127.0.0.1:3003`; production `app.nhungcogai.com`: `/api/` tới `127.0.0.1:3101`, `/` tới `127.0.0.1:3103`, không mở `/docs`; production `nhungcogai.com`: router Traefik `site-nhungcogai-landing` trong `/opt/1panel/traefik-bridge/docker-compose.yml` + tệp `/opt/1panel/apps/openresty/openresty/conf/conf.d/nhungcogai.com.conf`, `www` → `301`, chặn `/api/` & `/docs` trả `404`, `/` tới `127.0.0.1:3103` — **lưu ý không tạo trùng site `nhungcogai.com` trên UI 1Panel** kẻo ghi đè tệp `conf.d/`) |
+| **Cập nhật lần cuối** | 2026-12-29 |
+| **Phạm vi đợt này** | Staging chạy đủ **3 container** (`web` + `api` + `postgres`) qua CI/CD; **Production** chạy cả **`https://app.nhungcogai.com`** (quản trị nội bộ) và **`https://nhungcogai.com`** (Landing Page v7 công khai + nút đặt hàng gửi Telegram Bot Mức 2 `PUB-01`, `www.nhungcogai.com` → `301` về `nhungcogai.com`) tại `/srv/nhungcogai-prod` (`docker-compose.prod.yml`, mạng `prod_internal`, cổng `127.0.0.1:3101` API / `127.0.0.1:3103` Web, tắt `/docs` ở OpenResty, user DB `app` 4 quyền). Reverse proxy do **Traefik v3.6** + **1Panel OpenResty** có sẵn trên VPS đảm nhiệm (`traefik` → `1panel-traefik-bridge` → OpenResty `:8088` → staging: `/api/` & `/docs` tới `127.0.0.1:3001` (trừ ngoại lệ `location = /api/public/landing-orders` → `127.0.0.1:3003`), `/` tới `127.0.0.1:3003`; production `app.nhungcogai.com`: `/api/` tới `127.0.0.1:3101`, `/` tới `127.0.0.1:3103`, không mở `/docs`; production `nhungcogai.com`: router Traefik `site-nhungcogai-landing` trong `/opt/1panel/traefik-bridge/docker-compose.yml` + tệp `/opt/1panel/apps/openresty/openresty/conf/conf.d/nhungcogai.com.conf`, `www` → `301`, ngoại lệ `location = /api/public/landing-orders` → `127.0.0.1:3103`, giữ nguyên chặn phần `/api/` còn lại & `/docs` trả `404`, `/` tới `127.0.0.1:3103` — **lưu ý không tạo trùng site `nhungcogai.com` trên UI 1Panel** kẻo ghi đè tệp `conf.d/`; container `web` cần `NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection"` để tránh `ETIMEDOUT` IPv6 khi gọi Telegram API từ Docker bridge) |
 
 ## 1. Môi trường
 
@@ -32,6 +32,7 @@ Xem [.env.example](../.env.example) — **chỉ tên biến + chú thích, khôn
 | `LOG_` | `LOG_LEVEL` | `debug` (dev) / `info` (staging, production) |
 | `SENTRY_` | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | Trống `SENTRY_DSN` = **tắt** Sentry |
 | `STAGING_` | `STAGING_DEBUG_TOKEN` | Chỉ staging; production luôn tắt endpoint debug |
+| `TELEGRAM_` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Chỉ truyền vào container `web` (không gắn `env_file: .env` cho `web` để giữ tách biệt `DATABASE_URL`/`JWT_SECRET`); không dùng `NEXT_PUBLIC_`; `chat_id` là số âm (`-100...`), tách riêng giữa group test (`dev`/`staging`) và group làm việc thật (`production`) |
 
 Nguyên tắc:
 
