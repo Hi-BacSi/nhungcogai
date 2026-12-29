@@ -380,6 +380,24 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 | `UC-39` | `GET` | `/api/recipes/:id` | *(không body)* | `{ recipe: Recipe, items: RecipeItem[] }` | `200` | `401 AUTH-001`, `403 AUTH-002`, `404 APP-002` | `ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` CN · còn lại `403` |
 | `UC-39` | `PATCH` | `/api/recipes/:id` | `{ name?, standard_output_quantity?, items? }` (sửa trực tiếp — `5A`) | `Recipe` sau sửa + `audit_logs` `RECIPE_UPDATED` — mẻ cũ giữ snapshot `production_batch_ingredients`, mẻ mới dùng định mức mới | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-025`, `422 VAL-003` `BIZ-026` | **Chỉ** `ADMIN` · còn lại `403` |
 
+### 2.20 `PUB-01` — Route Handler công khai trên Next.js (`src/web`)
+
+> **Lưu ý phạm vi:** endpoint dưới đây là Route Handler phía server của Next.js (`src/web`), **không** thuộc Express `src/api`, không yêu cầu đăng nhập/cookie JWT, không ghi DB và **không** tính vào bảng phân quyền RBAC nội bộ hay số 78 cặp `METHOD + PATH` của `src/api` (giữ nguyên tương thích ngược 100% cho toàn bộ API cũ).
+
+- **Đường dẫn:** `POST /api/public/landing-orders` (công khai cho khách B2C trên Landing Page `PUB-01`).
+- **Đầu vào JSON:** `{ package_id, delivery_method, name, phone, address?, website? }`
+  - Validate chặt phía server: `package_id` thuộc danh sách gói hợp lệ trong `landing-data` (server tự tra tên/giá gói, không tin chuỗi tên/giá tự do từ client); `delivery_method` thuộc `delivery | pickup-sg | pickup-bl`; `name` 2–80 ký tự sau khi cắt khoảng trắng; `phone` đúng định dạng SĐT Việt Nam sau chuẩn hóa; `address` bắt buộc 5–250 ký tự khi `delivery_method = delivery` (bỏ qua khi nhận tại quầy); trường bẫy bot tùy chọn `website` phải rỗng; giới hạn kích thước body yêu cầu.
+- **Bảo mật & bí mật:**
+  - Chỉ đọc `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` từ `process.env` phía server (`src/web`); **tuyệt đối không** dùng tiền tố `NEXT_PUBLIC_`, không trả token/URL Telegram về client và không ghi log lộ token.
+  - Gửi tin nhắn dạng plain text hoặc thoát ký tự đặc biệt an toàn khi gọi Telegram `sendMessage` để tránh lỗi định dạng/chèn liên kết ngoài; đặt timeout gọi Telegram (8–10 giây).
+- **Rate-limit & chống ngập nhóm:** giới hạn theo IP (ví dụ tối đa 5 yêu cầu / 10 phút / IP) kết hợp giới hạn chung mức nhóm để bảo vệ ngưỡng **20 tin nhắn/phút/group** của Telegram; vượt ngưỡng trả `429` (`APP-003`) kèm header `Retry-After` và thông báo tiếng Việt hướng dẫn gửi Zalo/gọi Hotline.
+- **Phản hồi chuẩn khuôn dự án:**
+  - `200`: `{ sent: true, message }` — đã gửi thông báo đơn mới vào Telegram group thành công (vẫn trả kèm nội dung đơn để UI hiển thị khung dự phòng Zalo/Hotline).
+  - `400` (`VAL-001`/`VAL-002`): thiếu trường, sai định dạng, gói không hợp lệ.
+  - `429` (`APP-003`): vượt ngưỡng tần suất gửi.
+  - `502`/`503` (`APP-000`): Telegram lỗi/timeout hoặc thiếu biến môi trường cấu hình trên server — thông báo tiếng Việt chung, không lộ chi tiết kỹ thuật.
+- **Lưu ý hạ tầng Reverse Proxy:** trên Production `nhungcogai.com` (`nhungcogai.com.conf` của OpenResty đang chặn `/api/` trả `404`) và Staging `staging.nhungcogai.com` (đang chuyển `/api/` tới `src/api`), khi triển khai cần cấu hình OpenResty chuyển riêng `POST /api/public/landing-orders` tới `web` (`127.0.0.1:3103` / `127.0.0.1:3003`), giữ nguyên chặn phần `/api/*` còn lại trên `nhungcogai.com`.
+
 ---
 
 ## 3. Tự soát đường dẫn theo 5 nguyên tắc REST

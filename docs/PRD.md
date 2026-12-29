@@ -103,6 +103,7 @@
 - **KHÔNG LÀM — Won't (1 UC, ưu tiên 13):** `UC-18` (Đơn vị vận chuyển ngoài — mở lại khi chốt đối tác thứ 3 hoặc có COD).
 
 > **Bổ sung ngoài Use Case nội bộ (2026-12-26) — Landing Page công khai Hướng 1 (`nhungcogai.com`):** triển khai trang giới thiệu & bán hàng công khai 9 phần theo Next.js App Router SSR/ISR (`PUB-01`) cho khách B2C chốt đơn trực tiếp qua Zalo `0911 682 786` / Hotline (không gọi API backend, không sửa DB). Luồng B2C tự đặt hàng trực tuyến vào hệ thống nội bộ (`app.nhungcogai.com`) vẫn thuộc pha sau.
+> **Nâng cấp Mức 2 `PUB-01` (2026-12-29) — Thông báo đơn mới qua Telegram Bot:** khi khách bấm đặt hàng trên Landing Page, form gửi về Route Handler nội bộ phía server Next.js (`src/web`) để bắn thông báo đơn mới qua Telegram Bot vào **Telegram group đang làm việc** của shop (vẫn **chưa** ghi vào DB `orders` của `app.nhungcogai.com` và **không** sửa `src/api/`), đồng thời giữ khung dự phòng Zalo `0911 682 786` / Hotline khi mạng Telegram trục trặc. Nhân sự thấy tin trên nhóm Telegram **phải nhập tay đơn ngay sang `SCR-05` / `UC-09`** để giữ một nguồn sự thật duy nhất (tránh soạn trùng đơn và đảm bảo trừ tồn kho FEFO chính xác).
 
 ## 4. Luồng vận hành tổng thể của BẢN ĐẦU (End-to-End)
 
