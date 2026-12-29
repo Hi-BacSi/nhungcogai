@@ -1,9 +1,11 @@
-# Ma trận Phân quyền — Những Cô Gái (Bản đầu v1.0)
+# Ma trận Phân quyền — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.6 + v1.7 + UC-35 Mức 2)
 
-> **Nguồn sự thật về "ai được làm gì, trên dữ liệu nào"** cho đúng **8 Use Case BẢN ĐẦU (Must)**
+> **Nguồn sự thật về "ai được làm gì, trên dữ liệu nào"** cho **8 Use Case BẢN ĐẦU (Must)**
 > theo [pham-vi.md](usecase/pham-vi.md): `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`,
-> `UC-16`, `UC-32` — kèm log nền `UC-34` (ghi `audit_logs` ở tầng service, **không** có API
-> đọc/sửa/xóa nhật ký ở v1.0).
+> `UC-16`, `UC-32` — mở rộng cho **Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`),
+> **v1.2** (`UC-25`, `UC-26`), **v1.3** (`UC-35`, `UC-36`), **v1.4** (`UC-37`), **v1.5** (`UC-33`),
+> **v1.7** (`UC-38`, `UC-39`), **danh mục nhãn dùng chung `customer_tags` (`UC-35` Mức 2)** và
+> log nền `UC-34` (ghi `audit_logs` ở tầng service, **không** có API đọc/sửa/xóa nhật ký).
 >
 > Tài liệu này không định nghĩa lại luật nghiệp vụ; nó **ánh xạ** luật đã chốt ở
 > [usecase/use-case.md](usecase/use-case.md) và [usecase/nghiep-vu.md](usecase/nghiep-vu.md)
@@ -11,9 +13,9 @@
 
 | | |
 |---|---|
-| **Phiên bản** | 1.0 (Bản đầu) |
-| **Cập nhật lần cuối** | 2026-12-17 |
-| **Phạm vi** | 8 UC Must + log nền `UC-34` |
+| **Phiên bản** | v1.0 + v1.1..v1.7 + UC-35 Mức 2 |
+| **Cập nhật lần cuối** | 2026-12-29 |
+| **Phạm vi** | 8 UC Must + 4 UC v1.1 + 2 UC v1.2 + 2 UC v1.3 (`UC-35`, `UC-36`) + 1 UC v1.4 + 1 UC v1.5 + 2 UC v1.7 + danh mục nhãn `customer_tags` + log nền `UC-34` |
 | **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---
