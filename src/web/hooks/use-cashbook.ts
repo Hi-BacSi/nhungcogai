@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMe, type MeResponse } from "@/api/auth";
 import {
   createCodRemittance,
+  createOpeningBalance,
   fetchCashbookEntries,
   fetchCashbookSummary,
   fetchCodRemittances,
@@ -15,6 +16,8 @@ import {
   type CodRemittance,
   type CodRemittancesResponse,
   type CreateCodRemittancePayload,
+  type CreateOpeningBalancePayload,
+  type OpeningBalanceResponse,
   type PaymentChannel,
 } from "@/api/cashbook";
 import type { PaginationMeta } from "@/components/ui/Pagination";
@@ -60,6 +63,7 @@ function resolveRoleFlags(me: MeResponse | null) {
     canViewCod: canViewCashbook || roleCodes.has("SHIPPER"),
     canSubmitCod: roleCodes.has("ADMIN") || roleCodes.has("SHIPPER"),
     canReconcile: roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT"),
+    isAdmin: roleCodes.has("ADMIN"),
   };
 }
 
@@ -91,12 +95,14 @@ export function useCashbook() {
   const [remittancesSummary, setRemittancesSummary] = useState(DEFAULT_REMITTANCES_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [codLoading, setCodLoading] = useState(true);
+  const [openingSubmitting, setOpeningSubmitting] = useState(false);
   const [error, setError] = useState<UiErrorState | null>(null);
   const [codError, setCodError] = useState<UiErrorState | null>(null);
 
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const codRequestIdRef = useRef(0);
+  const openingSubmittingRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -135,7 +141,7 @@ export function useCashbook() {
     void loadMe();
   }, [loadMe]);
 
-  const { canViewCashbook, canViewCod, canSubmitCod, canReconcile } = useMemo(
+  const { canViewCashbook, canViewCod, canSubmitCod, canReconcile, isAdmin } = useMemo(
     () => resolveRoleFlags(me),
     [me],
   );
@@ -268,6 +274,31 @@ export function useCashbook() {
     [refetchCod, refetchCashbook, canViewCashbook],
   );
 
+  const submitOpeningBalance = useCallback(
+    async (
+      payload: CreateOpeningBalancePayload,
+    ): Promise<{ entry: OpeningBalanceResponse; outOfRange: boolean } | null> => {
+      if (openingSubmittingRef.current) return null;
+      openingSubmittingRef.current = true;
+      setOpeningSubmitting(true);
+      try {
+        const entry = await createOpeningBalance(payload);
+        const occurredYmd = payload.occurred_at || null;
+        const outOfRange = Boolean(
+          occurredYmd &&
+            ((params.from && occurredYmd < params.from) ||
+              (params.to && occurredYmd > params.to)),
+        );
+        await refetchCashbook();
+        return { entry, outOfRange };
+      } finally {
+        openingSubmittingRef.current = false;
+        setOpeningSubmitting(false);
+      }
+    },
+    [params.from, params.to, refetchCashbook],
+  );
+
   return {
     me,
     branches: me?.allowed_branches ?? [],
@@ -277,6 +308,7 @@ export function useCashbook() {
     canViewCod,
     canSubmitCod,
     canReconcile,
+    isAdmin,
     summary,
     entries,
     entriesMeta,
@@ -285,6 +317,7 @@ export function useCashbook() {
     remittancesSummary,
     loading,
     codLoading,
+    openingSubmitting,
     error,
     codError,
     initError,
@@ -295,6 +328,7 @@ export function useCashbook() {
     refetchCashbook,
     refetchCod,
     submitCodRemittance,
+    submitOpeningBalance,
     reloadMe: loadMe,
   };
 }

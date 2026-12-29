@@ -121,6 +121,23 @@ export interface CreateCodRemittancePayload {
   note?: string | null;
 }
 
+export interface CreateOpeningBalancePayload {
+  branch_id: number;
+  payment_channel: PaymentChannel;
+  direction: CashbookDirection;
+  amount_vnd: number;
+  occurred_at?: string | null;
+  note: string;
+}
+
+export interface OpeningBalanceResponse extends CashbookEntry {
+  balances_after: {
+    CASH: number;
+    BANK_TRANSFER: number;
+    total_vnd: number;
+  };
+}
+
 export function fetchCashbookSummary(
   params: CashbookSummaryParams = {},
 ): Promise<CashbookSummary> {
@@ -181,6 +198,15 @@ export function createCodRemittance(
   payload: CreateCodRemittancePayload,
 ): Promise<CodRemittance> {
   return apiRequest<CodRemittance>("/cod-remittances", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createOpeningBalance(
+  payload: CreateOpeningBalancePayload,
+): Promise<OpeningBalanceResponse> {
+  return apiRequest<OpeningBalanceResponse>("/cashbook/opening-balances", {
     method: "POST",
     body: JSON.stringify(payload),
   });

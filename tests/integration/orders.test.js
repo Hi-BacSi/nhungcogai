@@ -849,7 +849,7 @@ describe("UC-09 Đơn hàng · API Integration", () => {
     expect(docs.status).toBe(200);
 
     const { paths, components } = docs.body;
-    expect(Object.keys(paths)).toHaveLength(67);
+    expect(Object.keys(paths)).toHaveLength(68);
 
     const expectedErrorCodes = {
       "200": /^2\d\d$/,

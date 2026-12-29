@@ -137,6 +137,16 @@
 | `UC-32` | Xem báo cáo lãi lỗ Sài Gòn / Bảo Lộc / Tổng (`GET /api/reports/pnl` — `SCR-09`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 | `UC-32` | Xuất báo cáo lãi lỗ CSV/PDF (`GET /api/reports/pnl/exports`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
 
+### 2.9 `UC-31` — Theo dõi thu chi quỹ chi nhánh *(v1.1 · mở rộng Mức 2)*
+
+| Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
+|---|---|---|---|---|---|---|
+| `UC-31` | Xem tổng hợp số dư quỹ (`GET /api/cashbook/summary` — `SCR-12`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-31` | Xem danh sách dòng tiền sổ quỹ (`GET /api/cashbook/entries` — `SCR-12`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-31` | Nhập số dư đầu kỳ / bù trừ sổ quỹ (`POST /api/cashbook/opening-balances` — `SCR-12`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-31` | Xem danh sách phiếu nộp tiền thu hộ (`GET /api/cod-remittances` — `SCR-12`) | Được | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) |
+| `UC-31` | Ghi nhận nộp tiền thu hộ (`POST /api/cod-remittances` — `SCR-12`) | Được | Không (trả 403) | Không (trả 403) | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) |
+
 ### 2.12 `UC-25` — Nhắc gọi khách hàng mua lại *(v1.2)*
 
 | Use Case | Chức năng / Endpoint dự kiến | Chủ shop (Admin) | Sale & CSKH | Vận hành chi nhánh (Bếp & Kho) | Giao hàng (Shipper nội bộ) | Kế toán |
@@ -215,6 +225,7 @@
   cả hai bắt buộc nhập lý do (`BIZ-010` khi thiếu) và ghi `audit_logs`.
 - Duy nhất được **nhập tay đơn hàng lịch sử** (`UC-37`, `POST /api/orders/historical`) và **hủy đơn hàng lịch sử** (`POST /api/orders/:id/cancel` kèm lý do bắt buộc `BIZ-010`, không hoàn kho FEFO, không ghi bút toán đảo sổ quỹ), ghi `audit_logs.HISTORICAL_ORDER_CREATED` / `ORDER_PAID_CANCELLED`.
 - Duy nhất được **quản trị tài khoản nhân sự và phân quyền** (`UC-33`, `SCR-18`): tạo/cập nhật/khóa-mở khóa tài khoản, đặt lại mật khẩu, thu hồi phiên `user_sessions`, gán multi-role × phạm vi chi nhánh; chặn gỡ chức vụ `ADMIN` cuối cùng, khóa `ADMIN` đang hoạt động cuối cùng hoặc tự khóa chính mình (`409 BIZ-022`); mọi thay đổi (kể cả của chính Admin đang thao tác — `E8`) đều ghi `audit_logs` (`USER_CREATED`, `USER_UPDATED`, `USER_STATUS_CHANGED`, `USER_PASSWORD_RESET`, `USER_SESSIONS_REVOKED`); khóa tài khoản hoặc đặt lại mật khẩu thu hồi ngay toàn bộ phiên đang mở.
+- Duy nhất được **nhập số dư đầu kỳ / bù trừ sổ quỹ chi nhánh** (`UC-31`, `POST /api/cashbook/opening-balances`, `source_type = 'OPENING_BALANCE'`): bắt buộc nhập lý do `note` (`422 BIZ-010` khi trống), ghi `audit_logs.CASHBOOK_OPENING_BALANCE`, chặn `OUT` vượt quá số dư kênh hiện tại (`409 BIZ-015`); 4 vai trò còn lại gọi endpoint này trả `403 AUTH-002` + `AUTH_DENIED`; giữ nguyên `E7` chặn sửa tay trực tiếp trên `/api/cashbook/summary` và `/api/cashbook/entries`.
 - Trên `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`: luôn lọc `user_sessions.user_id = req.user.id`.
 
 ### 3.2 Sale & CSKH
@@ -358,3 +369,4 @@
 | 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`2A`/`3A`/`4A`/`5A`/`6A`):** đổi cột `Kế toán` từ `Được` → `Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu)` tại `GET /api/branches`, `GET /api/batches`, `GET /api/inventory/batches`, `GET /api/orders`, `GET /api/orders/:id`, `GET /api/deliveries`, `GET /api/reports/pnl`, `GET /api/reports/pnl/exports`; viết lại Mục 3.5 (chặn `Tổng hợp` ở `UC-32`, `UC-30` không lộ `total_amount_vnd` gốc khoản chi đa chi nhánh, giữ `Được` ở `UC-02`) | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-24 | **Nâng lên v1.7 (Kho nguyên liệu & Định mức công thức — `1B–8A`):** thêm Mục 2.17 với 7 hàng quyền (`UC-38`, `UC-39` — 67 → **74 hàng quyền**); `ADMIN` toàn quyền + tạo/sửa danh mục & định mức; `BRANCH_OPS` đúng 1 chi nhánh nhập kho/kiểm kê/xem/áp định mức, không sửa định mức; `ACCOUNTANT` đúng 1 chi nhánh chỉ xem; `SALE_CSKH`/`SHIPPER` chặn `403 AUTH-002` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-29 | **Bổ sung danh mục nhãn khách hàng dùng chung (`UC-35`, Mức 2):** thêm 3 hàng quyền (`GET /api/customer-tags`, `POST /api/customer-tags`, `PATCH /api/customer-tags/:id` — 74 → **77 hàng quyền**); `GET` mở cho `ADMIN` & `SALE_CSKH`, `POST/PATCH` chỉ `ADMIN` (`SALE_CSKH` và 3 vai trò khác trả `403 AUTH-002` + `AUTH_DENIED`) | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-29 | **Bổ sung nhập số dư đầu kỳ / bù trừ sổ quỹ (`UC-31`, Mức 2):** thêm hàng quyền `POST /api/cashbook/opening-balances` (bổ sung Mục 2.9 cho đủ 5 endpoint `UC-31` — 77 → **78 hàng quyền tính cả 5 hàng `UC-31`**); chỉ `ADMIN` được gọi, `ACCOUNTANT`/`BRANCH_OPS`/`SHIPPER`/`SALE_CSKH` trả `403 AUTH-002` + `AUTH_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |

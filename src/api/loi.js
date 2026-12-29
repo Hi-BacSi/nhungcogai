@@ -173,7 +173,7 @@ export const ERROR_CATALOG = Object.freeze({
   "BIZ-015": {
     httpStatus: 409,
     message:
-      "Số dư quỹ chi nhánh không đủ cho khoản chi này hoặc phiếu chi đã được xử lý. Vui lòng chọn nguồn tiền khác hoặc kiểm tra lại phiếu.",
+      "Số dư quỹ chi nhánh không đủ cho khoản chi/bù trừ này hoặc giao dịch đã được xử lý trước đó. Vui lòng kiểm tra lại số dư hoặc giao dịch.",
   },
   "BIZ-016": {
     httpStatus: 422,

@@ -13,6 +13,7 @@ import {
   createCashbookService,
   normalizeCashbookDateRange,
 } from "../../src/api/services/cashbook.service.js";
+import { formatLocalDateYmd, addDaysToYmd } from "../../src/api/lib/date-vn.js";
 
 function makeAuthUser(roleCode, { id = 1, branchId = null, scopeType = null } = {}) {
   const isGlobal = roleCode === ROLES.ADMIN || roleCode === ROLES.ACCOUNTANT;
@@ -424,5 +425,208 @@ describe("UC-31 cashbook.service — unit", () => {
       ],
     });
     expect(cashbookRepository.insertCodRemittance).not.toHaveBeenCalled();
+  });
+});
+
+describe("UC-31 Mức 2: Nhập số dư đầu kỳ / bù trừ sổ quỹ (recordOpeningBalance)", () => {
+  it("201: ADMIN nhập IN đầu kỳ và OUT bù trừ nhiều lần trên chi nhánh NOT_OPENED — số dư sau khớp tính tay và ghi audit CASHBOOK_OPENING_BALANCE", async () => {
+    // Tính tay: ban đầu CASH = 0, BANK = 100.000
+    // Lần 1 IN CASH 500.000 -> CASH = 500.000, BANK = 100.000, tổng = 600.000
+    // Lần 2 OUT CASH 150.000 -> CASH = 350.000, BANK = 100.000, tổng = 450.000
+    const client = { tx: true };
+    let balances = { CASH: 0, BANK_TRANSFER: 100000, total_vnd: 100000 };
+    const audits = [];
+    const inserted = [];
+    let seq = 0;
+    const cashbookRepository = {
+      withTransaction: vi.fn(async (fn) => fn(client)),
+      findBranchById: vi.fn(async () => ({ id: 2, code: "BL", name: "Bảo Lộc", status: "NOT_OPENED" })),
+      findRecentDuplicateOpeningBalance: vi.fn(async () => null),
+      getBranchBalancesForCheck: vi.fn(async () => balances),
+      insertCashbookEntry: vi.fn(async (row) => {
+        seq += 1;
+        const entry = {
+          id: seq,
+          branch_id: row.branchId,
+          created_by_user_id: row.createdByUserId,
+          direction: row.direction,
+          payment_channel: row.paymentChannel,
+          source_type: row.sourceType,
+          source_id: row.sourceId,
+          amount_vnd: row.amountVnd,
+          occurred_at: row.occurredAt ?? "2026-12-29T12:00:00+07:00",
+          note: row.note,
+          created_at: "2026-12-29T12:00:00+07:00",
+        };
+        inserted.push(entry);
+        const delta = row.direction === "IN" ? row.amountVnd : -row.amountVnd;
+        balances = {
+          CASH: row.paymentChannel === "CASH" ? balances.CASH + delta : balances.CASH,
+          BANK_TRANSFER: row.paymentChannel === "BANK_TRANSFER" ? balances.BANK_TRANSFER + delta : balances.BANK_TRANSFER,
+          total_vnd: balances.total_vnd + delta,
+        };
+        return entry;
+      }),
+    };
+    const auditLogRepository = {
+      recordAuditLog: vi.fn(async (entry) => audits.push(entry)),
+    };
+    const service = createCashbookService({ cashbookRepository, auditLogRepository });
+    const admin = makeAuthUser(ROLES.ADMIN, { id: 1 });
+    const today = formatLocalDateYmd();
+
+    const first = await service.recordOpeningBalance({
+      authUser: admin,
+      payload: {
+        branch_id: 2,
+        payment_channel: "CASH",
+        direction: "IN",
+        amount_vnd: 500000,
+        occurred_at: today,
+        note: "  Số dư đầu kỳ quỹ tiền mặt  ",
+      },
+    });
+    expect(first.balances_after).toEqual({ CASH: 500000, BANK_TRANSFER: 100000, total_vnd: 600000 });
+    expect(first.source_type).toBe("OPENING_BALANCE");
+    expect(first.source_id).toBeNull();
+    expect(first.note).toBe("Số dư đầu kỳ quỹ tiền mặt");
+
+    const second = await service.recordOpeningBalance({
+      authUser: admin,
+      payload: {
+        branch_id: 2,
+        payment_channel: "CASH",
+        direction: "OUT",
+        amount_vnd: 150000,
+        occurred_at: today,
+        note: "Bù trừ gõ nhầm",
+      },
+    });
+    expect(second.balances_after).toEqual({ CASH: 350000, BANK_TRANSFER: 100000, total_vnd: 450000 });
+    expect(cashbookRepository.findBranchById).toHaveBeenCalledWith(2, client, { forUpdate: true });
+    expect(inserted).toHaveLength(2);
+    expect(audits).toHaveLength(2);
+    expect(audits[0]).toMatchObject({
+      actorUserId: 1,
+      branchId: 2,
+      actionType: AUDIT_ACTIONS.CASHBOOK_OPENING_BALANCE,
+      entityType: "cashbook_entries",
+      entityId: 1,
+      reason: "Số dư đầu kỳ quỹ tiền mặt",
+    });
+    expect(audits[1].afterValue.balances).toEqual({ CASH: 350000, BANK_TRANSFER: 100000, total_vnd: 450000 });
+  });
+
+  it("403 AUTH-002 + AUTH_DENIED cho cả 4 vai trò khác ADMIN (ACCOUNTANT, BRANCH_OPS, SHIPPER, SALE_CSKH)", async () => {
+    const cashbookRepository = { withTransaction: vi.fn() };
+    const audits = [];
+    const auditLogRepository = { recordAuditLog: vi.fn(async (e) => audits.push(e)) };
+    const service = createCashbookService({ cashbookRepository, auditLogRepository });
+    const payload = { branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "Đầu kỳ" };
+
+    for (const [idx, role] of [ROLES.ACCOUNTANT, ROLES.BRANCH_OPS, ROLES.SHIPPER, ROLES.SALE_CSKH].entries()) {
+      const user = makeAuthUser(role, { id: idx + 10, branchId: 1 });
+      await expect(service.recordOpeningBalance({ authUser: user, payload })).rejects.toMatchObject({ code: "AUTH-002" });
+    }
+    expect(cashbookRepository.withTransaction).not.toHaveBeenCalled();
+    expect(audits).toHaveLength(4);
+    expect(audits.every((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED && a.entityType === "cashbook_entries")).toBe(true);
+  });
+
+  it("409 BIZ-003 khi chi nhánh PAUSED; 404 APP-002 khi chi nhánh không tồn tại", async () => {
+    const servicePaused = createCashbookService({
+      cashbookRepository: {
+        withTransaction: vi.fn(async (fn) => fn({ tx: true })),
+        findBranchById: vi.fn(async () => ({ id: 4, code: "PS", name: "Tạm ngưng", status: "PAUSED" })),
+      },
+    });
+    await expect(
+      servicePaused.recordOpeningBalance({
+        authUser: makeAuthUser(ROLES.ADMIN, { id: 1 }),
+        payload: { branch_id: 4, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "Thử" },
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-003" });
+
+    const serviceMissing = createCashbookService({
+      cashbookRepository: {
+        withTransaction: vi.fn(async (fn) => fn({ tx: true })),
+        findBranchById: vi.fn(async () => null),
+      },
+    });
+    await expect(
+      serviceMissing.recordOpeningBalance({
+        authUser: makeAuthUser(ROLES.ADMIN, { id: 1 }),
+        payload: { branch_id: 999, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "Thử" },
+      }),
+    ).rejects.toMatchObject({ code: "APP-002" });
+  });
+
+  it("409 BIZ-015 khi OUT vượt số dư đúng kênh và khi gửi trùng trong cửa sổ 10s", async () => {
+    // Số dư: CASH = 100.000, BANK_TRANSFER = 500.000; OUT CASH 200.000 phải bị chặn dù tổng quỹ 600.000
+    const serviceOver = createCashbookService({
+      cashbookRepository: {
+        withTransaction: vi.fn(async (fn) => fn({ tx: true })),
+        findBranchById: vi.fn(async () => ({ id: 1, code: "SG", name: "Sài Gòn", status: "ACTIVE" })),
+        findRecentDuplicateOpeningBalance: vi.fn(async () => null),
+        getBranchBalancesForCheck: vi.fn(async () => ({ CASH: 100000, BANK_TRANSFER: 500000, total_vnd: 600000 })),
+        insertCashbookEntry: vi.fn(),
+      },
+    });
+    await expect(
+      serviceOver.recordOpeningBalance({
+        authUser: makeAuthUser(ROLES.ADMIN, { id: 1 }),
+        payload: { branch_id: 1, payment_channel: "CASH", direction: "OUT", amount_vnd: 200000, note: "Bù trừ" },
+      }),
+    ).rejects.toMatchObject({
+      code: "BIZ-015",
+      details: [expect.objectContaining({ field: "amount_vnd", issue: "INSUFFICIENT_CHANNEL_BALANCE", available_vnd: 100000 })],
+    });
+
+    const serviceDup = createCashbookService({
+      cashbookRepository: {
+        withTransaction: vi.fn(async (fn) => fn({ tx: true })),
+        findBranchById: vi.fn(async () => ({ id: 1, code: "SG", name: "Sài Gòn", status: "ACTIVE" })),
+        findRecentDuplicateOpeningBalance: vi.fn(async () => ({ id: 88, created_at: "2026-12-29T12:00:00Z" })),
+        getBranchBalancesForCheck: vi.fn(),
+        insertCashbookEntry: vi.fn(),
+      },
+    });
+    await expect(
+      serviceDup.recordOpeningBalance({
+        authUser: makeAuthUser(ROLES.ADMIN, { id: 1 }),
+        payload: { branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "Bấm đúp" },
+      }),
+    ).rejects.toMatchObject({
+      code: "BIZ-015",
+      details: [expect.objectContaining({ field: "amount_vnd", issue: "DUPLICATE_OPENING_BALANCE" })],
+    });
+  });
+
+  it("422 VAL-003 (amount <= 0), 422 VAL-004 (occurred_at tương lai theo VN), 422 BIZ-010 (note rỗng/toàn khoảng trắng) — chặn TRƯỚC transaction", async () => {
+    const cashbookRepository = { withTransaction: vi.fn() };
+    const service = createCashbookService({ cashbookRepository });
+    const admin = makeAuthUser(ROLES.ADMIN, { id: 1 });
+    const base = { branch_id: 1, payment_channel: "CASH", direction: "IN", note: "Lý do hợp lệ" };
+
+    await expect(
+      service.recordOpeningBalance({ authUser: admin, payload: { ...base, amount_vnd: 0 } }),
+    ).rejects.toMatchObject({ code: "VAL-003" });
+    await expect(
+      service.recordOpeningBalance({ authUser: admin, payload: { ...base, amount_vnd: -5000 } }),
+    ).rejects.toMatchObject({ code: "VAL-003" });
+
+    const futureDate = addDaysToYmd(formatLocalDateYmd(), 1);
+    await expect(
+      service.recordOpeningBalance({ authUser: admin, payload: { ...base, amount_vnd: 100000, occurred_at: futureDate } }),
+    ).rejects.toMatchObject({ code: "VAL-004" });
+
+    await expect(
+      service.recordOpeningBalance({ authUser: admin, payload: { ...base, amount_vnd: 100000, note: "" } }),
+    ).rejects.toMatchObject({ code: "BIZ-010" });
+    await expect(
+      service.recordOpeningBalance({ authUser: admin, payload: { ...base, amount_vnd: 100000, note: "   \t  " } }),
+    ).rejects.toMatchObject({ code: "BIZ-010" });
+
+    expect(cashbookRepository.withTransaction).not.toHaveBeenCalled();
   });
 });

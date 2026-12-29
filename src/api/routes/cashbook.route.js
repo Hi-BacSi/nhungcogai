@@ -140,6 +140,31 @@ const createCodBodySchema = z
   })
   .strict();
 
+const createOpeningBalanceBodySchema = z
+  .object({
+    branch_id: z.number().int().positive(),
+    payment_channel: z.enum(["CASH", "BANK_TRANSFER"]),
+    direction: z.enum(["IN", "OUT"]),
+    // Để số nguyên <= 0 lọt xuống service ném 422 VAL-003; chặn trần INT4 tại route (VAL-001).
+    amount_vnd: z.number().int().max(2147483647),
+    occurred_at: z
+      .string()
+      .trim()
+      .refine(isValidCalendarYmd, "Ngày phải có dạng YYYY-MM-DD hợp lệ.")
+      .nullable()
+      .optional()
+      .transform((val) => (!val ? null : val)),
+    // .trim() chạy TRƯỚC .max(500): chuỗi rỗng/khoảng trắng lọt xuống service để ném 422 BIZ-010.
+    note: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .optional()
+      .transform((val) => (!val ? "" : val)),
+  })
+  .strict();
+
 /**
  * Tạo router sổ quỹ (gắn trên `/api/cashbook`).
  */
@@ -200,6 +225,25 @@ export function createCashbookRouter({ cashbookService, authn, authz }) {
   );
 
   // E7: chặn mọi thao tác ghi trực tiếp vào số dư sổ quỹ — qua `authn` trước rồi mới từ chối 403 AUTH-002.
+  router.post(
+    "/opening-balances",
+    authn,
+    authz.requireRoles([ROLES.ADMIN], { entityType: "cashbook_entries" }),
+    validateBody(createOpeningBalanceBodySchema),
+    async (req, res, next) => {
+      try {
+        const created = await cashbookService.recordOpeningBalance({
+          authUser: req.user,
+          payload: req.body,
+        });
+        res.status(201).json(created);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // E7: chặn mọi thao tác ghi trực tiếp khác vào số dư sổ quỹ — qua `authn` trước rồi mới từ chối 403 AUTH-002.
   for (const method of ["post", "put", "patch", "delete"]) {
     router[method]("*", authn, async (req, res, next) => {
       try {
