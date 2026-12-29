@@ -1,6 +1,6 @@
 # PRD — Những Cô Gái (v1.7)
 
-> **Cập nhật:** 2026-12-24 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2, Phạm vi v1.3, Phạm vi v1.4, Phạm vi v1.5, Phạm vi v1.6 & Phạm vi v1.7 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
+> **Cập nhật:** 2026-12-29 · **Trạng thái:** Đã duyệt phạm vi BẢN ĐẦU (v1.0.0), Phạm vi v1.1, Phạm vi v1.2, Phạm vi v1.3, Phạm vi v1.4, Phạm vi v1.5, Phạm vi v1.6 & Phạm vi v1.7 · **Nguồn:** [nghiep-vu.md](usecase/nghiep-vu.md) · [use-case.md](usecase/use-case.md) · [pham-vi.md](usecase/pham-vi.md) · [danh-sach-no.md](usecase/danh-sach-no.md) · [yeu-cau.md](yeu-cau.md) · [man-hinh.md](man-hinh.md)
 
 ## 1. Mục tiêu sản phẩm & Danh sách vai trò (Actor)
 
@@ -121,6 +121,6 @@
 | [yeu-cau.md](yeu-cau.md) | Yêu cầu phi chức năng (6 hạng mục: tải ~100 user, iOS/laptop, ~40 bản ghi cũ, NĐ 13/2023, VPS Oracle 0đ, hạn v1.0 ~1 tuần) |
 | [man-hinh.md](man-hinh.md) | Đặc tả 20 màn hình (`SCR-01`..`SCR-10` cho v1.0 + `SCR-11`..`SCR-14` cho v1.1 + `SCR-15` cho v1.2 + `SCR-16` cho v1.3 + `SCR-17` cho v1.4 + `SCR-18` cho v1.5 + `SCR-19`..`SCR-20` cho v1.7), sơ đồ điều hướng, 4 UI states & wireframe (`wireframe/index.html`) |
 | [kien-truc.md](kien-truc.md) · [adr/001-chon-cong-nghe.md](adr/001-chon-cong-nghe.md) | Kiến trúc hệ thống & ADR 001 (`Accepted`: Mức 3 — Next.js 15 + Express + PostgreSQL 16, `linux/arm64`) |
-| [database/so-do.md](database/so-do.md) · [phan-quyen.md](phan-quyen.md) | Sơ đồ CSDL PostgreSQL (FEFO, tiền `INTEGER` VND) & Đặc tả ma trận phân quyền 2 trục `AUTH-002` *(GĐ 3)* |
-| [api.md](api.md) | Đặc tả hợp đồng REST API thuần JSON giữa `src/web` và `src/api` *(GĐ 3)* |
+| [database/so-do.md](database/so-do.md) · [phan-quyen.md](phan-quyen.md) | Sơ đồ CSDL PostgreSQL (FEFO, tiền `INTEGER` VND) & Đặc tả ma trận phân quyền 2 trục `AUTH-002` |
+| [api.md](api.md) | Đặc tả hợp đồng REST API thuần JSON giữa `src/web` và `src/api` |
 | [quy-uoc-giao-dien.md](quy-uoc-giao-dien.md) · [bang-ma-loi.md](bang-ma-loi.md) | Quy ước giao diện (UI/UX mobile-first) & Bảng mã lỗi nghiệp vụ/hệ thống chuẩn |

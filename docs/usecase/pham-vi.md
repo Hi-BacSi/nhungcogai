@@ -18,7 +18,8 @@
 > | **ĐỢT NÂNG CẤP v1.4 (Should)** | Bổ sung `UC-37` vào đợt v1.4 để nhập tay đơn hàng lịch sử Notion (~2 tuần gần đây) vào lưu vết tra cứu khách, báo cáo lãi lỗ `UC-32` đúng ngày quá khứ và thẻ tích điểm | **1** |
 > | **ĐỢT NÂNG CẤP v1.5 (Could → v1.5)** | Chuyển `UC-33` vào đợt v1.5 để cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (multi-role × chi nhánh) | **1** |
 > | **ĐỢT NÂNG CẤP v1.6 (Thu hẹp tài chính)** | Thu hẹp phân hệ tài chính & đối soát theo đúng 1 chi nhánh cho `ACCOUNTANT` (`1B–6A`), chỉ `ADMIN` xem tổng thể nhiều chi nhánh & khối `Tổng hợp` | **Không thêm UC mới (xuyên 11 UC hiện có)** |
-> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.5, xếp theo thứ tự ưu tiên | **9** |
+> | **ĐỢT NÂNG CẤP v1.7 (Kho nguyên liệu & Định mức)** | Bổ sung `UC-38` và `UC-39` để quản lý kho nguyên liệu theo chi nhánh (nhập lô FIFO, kiểm kê) và định mức công thức mẻ nấu | **2** |
+> | **BẢN SAU còn lại (Should / Could)** | Làm sau v1.7, xếp theo thứ tự ưu tiên | **9** |
 > | **KHÔNG LÀM (Won't)** | Không làm trong phạm vi hiện tại, có điều kiện xem lại | **1** |
 >
 > Toàn bộ use case ở **BẢN SAU còn lại** và **KHÔNG LÀM** được theo dõi chi tiết, kèm thứ tự
