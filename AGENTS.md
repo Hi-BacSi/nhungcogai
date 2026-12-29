@@ -32,7 +32,7 @@
 - Đặt tên DB tiếng Anh `snake_case`, không bắt đầu bằng số, không trùng từ khóa SQL: bảng số nhiều (`orders`), PK `id`, FK `<bảng_số_ít>_id`, cột mốc thời gian đuôi `_at`, cột đúng/sai `is_`/`has_`, ràng buộc `pk_`/`fk_`/`uq_`/`ck_`, chỉ mục `idx_`.
 - Cấm tự ý đổi cơ sở dữ liệu trái với ADR (phải có ADR mới, cấm sửa đè ADR cũ); mọi kiểm tra `AUTH-002` và giao dịch tồn kho (FEFO) chỉ đặt trong `src/api` + PostgreSQL, frontend không truy cập CSDL.
 - Ranh giới 3 lớp: `routes/` chỉ validate DTO + gọi service; `services/` ném `AppError` (không biết HTTP); `repositories/` chỉ đọc/ghi CSDL. Chỉ `loi.js` dịch mã lỗi sang HTTP.
-- Biến môi trường: tên `CHỮ_HOA_GẠCH_DƯỚI`, gom theo tiền tố (`APP_`, `DATABASE_`, `JWT_`, `LOG_`, `SENTRY_`, `STAGING_`); mọi biến mới phải có trong `.env.example` (**chỉ tên, không giá trị thật**).
+- Biến môi trường: tên `CHỮ_HOA_GẠCH_DƯỚI`, gom theo tiền tố (`APP_`, `DATABASE_`, `JWT_`, `LOG_`, `SENTRY_`, `STAGING_`, `TELEGRAM_` — `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` chỉ đọc ở server `src/web`, không gắn `NEXT_PUBLIC_`, tách riêng `chat_id` giữa group test dev/staging và group làm việc thật production); mọi biến mới phải có trong `.env.example` (**chỉ tên, không giá trị thật**).
 
 ## 5. Điều cấm
 - Cấm sửa migration đã chạy; cấm sửa test để lách luật; cấm commit `.env` hoặc xóa dữ liệu thật; cấm tự cài thêm thư viện test lạ (Jest/Mocha/Cypress...).

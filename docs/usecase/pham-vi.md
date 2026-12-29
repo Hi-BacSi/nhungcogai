@@ -320,7 +320,7 @@ flowchart LR
 
 ## 7. Giả định & ràng buộc
 
-- **Landing Page công khai Hướng 1 (`nhungcogai.com`, bổ sung 2026-12-26):** phục vụ khách B2C xem thông tin 9 phần và chốt đơn qua Zalo `0911 682 786` / Hotline, **không** gọi API hay ghi DB nên không làm tăng phạm vi Use Case hệ thống nội bộ. Luồng B2C tự đặt hàng vào hệ thống nội bộ vẫn để ở pha sau.
+- **Landing Page công khai Hướng 1 (`nhungcogai.com`, bổ sung 2026-12-26; nâng cấp Mức 2 ngày 2026-12-29):** phục vụ khách B2C xem thông tin 9 phần và chốt đơn qua Zalo `0911 682 786` / Hotline; nâng cấp Mức 2 gửi thông báo đơn mới về **Telegram group đang làm việc** của shop qua Route Handler nội bộ phía server Next.js (`src/web`), **không** gọi `src/api` và **không** ghi DB nên không làm tăng phạm vi Use Case hệ thống nội bộ. Nhân sự xem tin trên nhóm Telegram **phải nhập tay đơn ngay vào `SCR-05` / `UC-09`** để làm một nguồn sự thật duy nhất (tránh soạn trùng và giữ đúng tồn kho FEFO), đồng thời vẫn giữ khung dự phòng Zalo/Hotline khi Telegram lỗi. Luồng B2C tự đặt hàng vào hệ thống nội bộ vẫn để ở pha sau.
 
 - **Người dùng duy nhất ở phiên bản đầu:** 5 founder ngang quyền `Chủ shop (Admin)`; chưa
   có nhân sự thuê ngoài → chưa cần giao diện quản trị tài khoản (`UC-33`).

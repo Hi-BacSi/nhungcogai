@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { copyTextSafely } from "@/lib/landing-zalo";
+import { useEffect } from "react";
+import { useLandingOrder } from "@/hooks/use-landing-order";
 import { ZaloFallbackBox } from "./ZaloFallbackBox";
 import { ZaloOrderForm } from "./ZaloOrderForm";
 
@@ -12,15 +12,15 @@ interface QuickOrderModalProps {
 }
 
 export function QuickOrderModal({ open, defaultPackageId, onClose }: QuickOrderModalProps) {
-  const [result, setResult] = useState<{ message: string; copied: boolean } | null>(null);
+  const { submitting, outcome, submitOrder, copyAgain, resetOutcome } = useLandingOrder();
 
   useEffect(() => {
     if (!open) return;
-    setResult(null);
+    resetOutcome();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, resetOutcome]);
 
   if (!open) return null;
 
@@ -37,18 +37,15 @@ export function QuickOrderModal({ open, defaultPackageId, onClose }: QuickOrderM
           <h2 id="quick-order-title" className="text-[18px] font-bold text-[var(--color-primary)]">Đặt Hàng Nhanh Qua Zalo</h2>
           <button type="button" onClick={onClose} className="ncg-touch-target rounded-[8px] border border-[var(--color-border)] px-[14px] text-[13px] font-bold text-[var(--color-primary)]">Đóng</button>
         </div>
-        <ZaloOrderForm
-          key={defaultPackageId}
-          defaultPackageId={defaultPackageId}
-          idPrefix="quick-order"
-          onSubmitted={(message, copied) => setResult({ message, copied })}
-        />
-        {result && (
+        <ZaloOrderForm key={defaultPackageId} defaultPackageId={defaultPackageId} idPrefix="quick-order" submitting={submitting} onSubmitOrder={submitOrder} />
+        {outcome && (
           <ZaloFallbackBox
-            title="Đã tạo tin nhắn đặt hàng qua Zalo!"
-            message={result.message}
-            copied={result.copied}
-            onCopyAgain={() => copyTextSafely(result.message).then((ok) => setResult({ message: result.message, copied: ok }))}
+            title={outcome.title}
+            notice={outcome.notice}
+            isError={!outcome.ok}
+            message={outcome.message}
+            copied={outcome.copied}
+            onCopyAgain={copyAgain}
           />
         )}
       </div>

@@ -113,6 +113,16 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
   test("Modal đặt hàng (giao lạnh / nhận tại quầy), Pop-up & Banner Cẩm nang KHACHMOI, FAQ 9 ngày", async ({ page }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route("**/api/public/landing-orders", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          sent: true,
+          message: "Đã gửi đơn đến bộ phận tiếp nhận! Nhân sự sẽ gọi xác nhận trong ít phút.",
+        }),
+      });
+    });
     await page.goto(`${baseUrl}/`);
 
     await page.locator("#bang-gia article", { hasText: "Combo 20 hũ" }).getByRole("button", { name: "ĐẶT HÀNG NGAY" }).click();
@@ -135,7 +145,7 @@ test.describe("Checklist Landing Page v7 — NerdWallet + SEO/GEO + Zalo/Hotline
     await page.locator("#quick-order-name").fill("Minh Anh");
     await page.locator("#quick-order-phone").fill("+84 911 682 786");
     await page.locator("#quick-order-address").fill("209 Đường số 8, P.11, Gò Vấp");
-    await dialog.getByRole("button", { name: /Gửi đơn & Mở Zalo/ }).click();
+    await dialog.getByRole("button", { name: /Gửi đơn đặt hàng/ }).click();
     const status = dialog.getByRole("status");
     await expect(status).toContainText(/Thành 23 hũ/);
     await expect(status).toContainText(/180\.000 đ/);
