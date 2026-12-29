@@ -1628,6 +1628,32 @@ export const openApiDocument = {
           meta: { $ref: "#/components/schemas/PaginationMeta" },
         },
       },
+      OpeningBalanceResponse: {
+        type: "object",
+        properties: {
+          id: { type: "integer", example: 10 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          created_by_user_id: { type: "integer", example: 1 },
+          direction: { type: "string", enum: ["IN", "OUT"], example: "IN" },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          source_type: { type: "string", enum: ["OPENING_BALANCE"], example: "OPENING_BALANCE" },
+          source_id: { type: "integer", nullable: true, example: null },
+          amount_vnd: { type: "integer", example: 500000 },
+          occurred_at: { type: "string", format: "date-time" },
+          note: { type: "string", example: "Số dư đầu kỳ quỹ tiền mặt Sài Gòn" },
+          created_at: { type: "string", format: "date-time" },
+          balances_after: {
+            type: "object",
+            properties: {
+              CASH: { type: "integer", example: 500000 },
+              BANK_TRANSFER: { type: "integer", example: 0 },
+              total_vnd: { type: "integer", example: 500000 },
+            },
+          },
+        },
+      },
       CodRemittance: {
         type: "object",
         properties: {
@@ -4992,6 +5018,64 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "VAL-005"],
+      },
+    },
+    "/api/cashbook/opening-balances": {
+      post: {
+        tags: ["Sổ quỹ"],
+        summary: "Nhập số dư đầu kỳ / bù trừ sổ quỹ (SCR-12, Mức 2)",
+        operationId: "recordOpeningBalance",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Nhập nhiều lần bút toán `OPENING_BALANCE` (`IN` nạp thêm/đầu kỳ hoặc `OUT` bù trừ/giảm trừ) kèm lý do bắt buộc; chạy tuần tự trong 1 transaction (`branches FOR UPDATE`), chống trùng 10s và ghi `audit_logs.CASHBOOK_OPENING_BALANCE`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-003` `BIZ-015`, `422 VAL-003` `VAL-004` `BIZ-010`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["branch_id", "payment_channel", "direction", "amount_vnd", "note"],
+                properties: {
+                  branch_id: { type: "integer", example: 1 },
+                  payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"] },
+                  direction: { type: "string", enum: ["IN", "OUT"] },
+                  amount_vnd: { type: "integer", minimum: 1, example: 500000 },
+                  occurred_at: { type: "string", format: "date", nullable: true, example: "2026-12-29" },
+                  note: { type: "string", maxLength: 500, example: "Số dư đầu kỳ quỹ tiền mặt Sài Gòn" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Đã ghi nhận bút toán số dư đầu kỳ / bù trừ.",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/OpeningBalanceResponse" } },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": [
+          "VAL-001",
+          "AUTH-001",
+          "AUTH-002",
+          "APP-002",
+          "BIZ-003",
+          "BIZ-015",
+          "VAL-003",
+          "VAL-004",
+          "BIZ-010",
+        ],
       },
     },
     "/api/cod-remittances": {

@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import type { CashbookDirection, CashbookSourceType, PaymentChannel } from "@/api/cashbook";
 import { CashbookEntriesTable } from "@/components/features/cashbook/CashbookEntriesTable";
 import { CashbookSummaryCards } from "@/components/features/cashbook/CashbookSummaryCards";
 import { CodRemittanceSection } from "@/components/features/cashbook/CodRemittanceSection";
+import { OpeningBalanceModal } from "@/components/features/cashbook/OpeningBalanceModal";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -26,6 +27,7 @@ export default function CashbookPage() {
     canViewCod,
     canSubmitCod,
     canReconcile,
+    isAdmin,
     summary,
     entries,
     entriesMeta,
@@ -34,6 +36,7 @@ export default function CashbookPage() {
     remittancesSummary,
     loading,
     codLoading,
+    openingSubmitting,
     error,
     codError,
     initError,
@@ -43,8 +46,12 @@ export default function CashbookPage() {
     refetchCashbook,
     refetchCod,
     submitCodRemittance,
+    submitOpeningBalance,
     reloadMe,
   } = useCashbook();
+
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const [openingNotice, setOpeningNotice] = useState<string | null>(null);
 
   const isShipperOnly = useMemo(() => {
     if (!me) return false;
@@ -91,7 +98,22 @@ export default function CashbookPage() {
             Phạm vi: {isShipperOnly ? "Khoản thu hộ của chính tôi" : branchLabel}
           </p>
         </div>
+        {isAdmin && (
+          <Button
+            type="button"
+            variant="primary"
+            className="ncg-touch-target"
+            onClick={() => {
+              setOpeningNotice(null);
+              setOpeningOpen(true);
+            }}
+          >
+            + Nhập số dư đầu kỳ
+          </Button>
+        )}
       </div>
+
+      {openingNotice && <Alert variant="success" message={openingNotice} />}
 
       {initError && (
         <Alert
@@ -237,6 +259,21 @@ export default function CashbookPage() {
             }}
           />
         </>
+      )}
+
+      {isAdmin && openingOpen && (
+        <OpeningBalanceModal
+          open={openingOpen}
+          branches={branches}
+          defaultBranchId={params.branch_id || String(branches[0]?.id ?? "")}
+          submitting={openingSubmitting}
+          onClose={() => setOpeningOpen(false)}
+          onSubmit={async (payload) => {
+            const res = await submitOpeningBalance(payload);
+            return res ? { outOfRange: res.outOfRange } : null;
+          }}
+          onSuccess={(msg) => setOpeningNotice(msg)}
+        />
       )}
     </div>
   );

@@ -645,6 +645,31 @@ export function createCashbookRepository(deps = {}) {
       );
       return rows[0] ?? null;
     },
+
+    /** Kiểm tra bút toán OPENING_BALANCE trùng lặp trong cửa sổ ngắn (chống bấm đúp). */
+    async findRecentDuplicateOpeningBalance(
+      { branchId, createdByUserId, direction, paymentChannel, amountVnd, note, windowSeconds = 10 },
+      client = null,
+    ) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `SELECT id, created_at
+         FROM cashbook_entries
+         WHERE deleted_at IS NULL
+           AND source_type = 'OPENING_BALANCE'
+           AND branch_id = $1
+           AND created_by_user_id = $2
+           AND direction = $3
+           AND payment_channel = $4
+           AND amount_vnd = $5
+           AND COALESCE(note, '') = $6
+           AND created_at >= NOW() - ($7 * INTERVAL '1 second')
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1`,
+        [branchId, createdByUserId, direction, paymentChannel, amountVnd, note, windowSeconds],
+      );
+      return rows[0] ?? null;
+    },
   };
 }
 

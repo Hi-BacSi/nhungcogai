@@ -12,14 +12,16 @@
 
 import { AUDIT_ACTIONS, ROLES } from "../config/roles.js";
 import { AppError } from "../loi.js";
+import { formatLocalDateYmd, isValidCalendarYmd } from "../lib/date-vn.js";
 import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess, hasAnyRole } from "../lib/scope.js";
-import { addDaysToYmd, formatLocalDateYmd } from "./batch.service.js";
+import { addDaysToYmd } from "./batch.service.js";
 
 const CASHBOOK_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 const COD_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS, ROLES.SHIPPER];
 const COD_BROAD_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 const PAYMENT_CHANNELS = new Set(["CASH", "BANK_TRANSFER"]);
+const OPENING_DIRECTIONS = new Set(["IN", "OUT"]);
 const MAX_LIST_SPAN_DAYS = 366;
 const DEFAULT_COD_OFFSET_DAYS = 30;
 
@@ -106,6 +108,59 @@ function validateCodRemittancePayload(payload) {
   if (!Number.isInteger(payload?.remitted_amount_vnd) || payload.remitted_amount_vnd <= 0) {
     throw new AppError("VAL-003", [{ field: "remitted_amount_vnd", issue: "TOO_SMALL" }]);
   }
+}
+
+function validateOpeningBalancePayload(payload, now = new Date()) {
+  if (!Number.isInteger(payload?.branch_id) || payload.branch_id <= 0) {
+    throw new AppError("VAL-001", [{ field: "branch_id", issue: "INVALID_INT" }]);
+  }
+  if (!PAYMENT_CHANNELS.has(payload?.payment_channel)) {
+    throw new AppError("VAL-001", [{ field: "payment_channel", issue: "INVALID_ENUM" }]);
+  }
+  if (!OPENING_DIRECTIONS.has(payload?.direction)) {
+    throw new AppError("VAL-001", [{ field: "direction", issue: "INVALID_ENUM" }]);
+  }
+  if (!Number.isInteger(payload?.amount_vnd) || payload.amount_vnd <= 0) {
+    throw new AppError("VAL-003", [{ field: "amount_vnd", issue: "TOO_SMALL" }]);
+  }
+  const rawDate = payload?.occurred_at ?? null;
+  const todayVn = formatLocalDateYmd(now);
+  if (rawDate !== null) {
+    if (!isValidCalendarYmd(rawDate)) {
+      throw new AppError("VAL-001", [{ field: "occurred_at", issue: "INVALID_DATE" }]);
+    }
+    if (rawDate > todayVn) {
+      throw new AppError("VAL-004", [{ field: "occurred_at", issue: "FUTURE_DATE" }]);
+    }
+  }
+  const trimmedNote = typeof payload?.note === "string" ? payload.note.trim() : "";
+  if (trimmedNote.length === 0) {
+    throw new AppError("BIZ-010", [{ field: "note", issue: "REQUIRED" }]);
+  }
+  if (trimmedNote.length > 500) {
+    throw new AppError("VAL-001", [{ field: "note", issue: "TOO_LONG" }]);
+  }
+  const occurredAtIso = rawDate && rawDate !== todayVn ? `${rawDate}T12:00:00+07:00` : null;
+  return {
+    branchId: payload.branch_id,
+    paymentChannel: payload.payment_channel,
+    direction: payload.direction,
+    amountVnd: payload.amount_vnd,
+    occurredAtIso,
+    trimmedNote,
+  };
+}
+
+function applyBalanceDelta(balancesBefore, paymentChannel, direction, amountVnd) {
+  const delta = direction === "IN" ? amountVnd : -amountVnd;
+  const nextChannel = balancesBefore[paymentChannel] + delta;
+  const totals = {
+    CASH: balancesBefore.CASH,
+    BANK_TRANSFER: balancesBefore.BANK_TRANSFER,
+    total_vnd: balancesBefore.total_vnd + delta,
+  };
+  totals[paymentChannel] = nextChannel;
+  return totals;
 }
 
 /**
@@ -504,6 +559,113 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     });
   }
 
+  async function assertCanRecordOpeningBalance(authUser, payload) {
+    if (hasAnyRole(authUser, [ROLES.ADMIN])) return;
+    await recordAuthDenied({
+      authUser,
+      branchId: payload?.branch_id ?? null,
+      entityType: "cashbook_entries",
+      reason: "Chỉ Admin được nhập số dư đầu kỳ / bù trừ sổ quỹ",
+    });
+    throw new AppError("AUTH-002");
+  }
+
+  async function assertOpeningBalanceEligible({ normalized, authUser, client }) {
+    const branch = await cashbookRepository.findBranchById(normalized.branchId, client, {
+      forUpdate: true,
+    });
+    if (!branch) throw new AppError("APP-002");
+    if (branch.status === "PAUSED") {
+      throw new AppError("BIZ-003", [{ field: "branch_id", issue: "BRANCH_PAUSED" }]);
+    }
+    const duplicate = await cashbookRepository.findRecentDuplicateOpeningBalance(
+      {
+        branchId: branch.id,
+        createdByUserId: Number(authUser.id),
+        direction: normalized.direction,
+        paymentChannel: normalized.paymentChannel,
+        amountVnd: normalized.amountVnd,
+        note: normalized.trimmedNote,
+      },
+      client,
+    );
+    if (duplicate) {
+      throw new AppError("BIZ-015", [
+        { field: "amount_vnd", issue: "DUPLICATE_OPENING_BALANCE" },
+      ]);
+    }
+    const balancesBefore = await cashbookRepository.getBranchBalancesForCheck(
+      branch.id,
+      { lockBranch: false },
+      client,
+    );
+    const available = balancesBefore[normalized.paymentChannel] ?? 0;
+    if (normalized.direction === "OUT" && normalized.amountVnd > available) {
+      throw new AppError("BIZ-015", [
+        { field: "amount_vnd", issue: "INSUFFICIENT_CHANNEL_BALANCE", available_vnd: available },
+      ]);
+    }
+    return { branch, balancesBefore };
+  }
+
+  /** Nhập số dư đầu kỳ / bù trừ sổ quỹ — duy nhất ADMIN, chạy tuần tự trong 1 transaction. */
+  async function recordOpeningBalance({ authUser, payload }) {
+    await assertCanRecordOpeningBalance(authUser, payload);
+    const normalized = validateOpeningBalancePayload(payload);
+    return cashbookRepository.withTransaction(async (client) => {
+      const { branch, balancesBefore } = await assertOpeningBalanceEligible({
+        normalized,
+        authUser,
+        client,
+      });
+      const created = await cashbookRepository.insertCashbookEntry(
+        {
+          branchId: branch.id,
+          createdByUserId: Number(authUser.id),
+          direction: normalized.direction,
+          paymentChannel: normalized.paymentChannel,
+          sourceType: "OPENING_BALANCE",
+          sourceId: null,
+          amountVnd: normalized.amountVnd,
+          occurredAt: normalized.occurredAtIso,
+          note: normalized.trimmedNote,
+        },
+        client,
+      );
+      const balancesAfter = applyBalanceDelta(
+        balancesBefore,
+        normalized.paymentChannel,
+        normalized.direction,
+        normalized.amountVnd,
+      );
+      await auditLogRepository?.recordAuditLog(
+        {
+          actorUserId: Number(authUser.id),
+          branchId: branch.id,
+          actionType: AUDIT_ACTIONS.CASHBOOK_OPENING_BALANCE,
+          entityType: "cashbook_entries",
+          entityId: created.id,
+          beforeValue: { balances: balancesBefore },
+          afterValue: {
+            direction: normalized.direction,
+            payment_channel: normalized.paymentChannel,
+            amount_vnd: normalized.amountVnd,
+            occurred_at: created.occurred_at,
+            balances: balancesAfter,
+          },
+          reason: normalized.trimmedNote,
+        },
+        client,
+      );
+      return {
+        ...created,
+        branch_code: branch.code,
+        branch_name: branch.name,
+        balances_after: balancesAfter,
+      };
+    });
+  }
+
   /** Chặn mọi yêu cầu sửa tay số dư quỹ (`E7` → ghi `AUTH_DENIED` + ném `AUTH-002`). */
   async function rejectManualBalanceEdit({
     authUser,
@@ -525,6 +687,7 @@ export function createCashbookService({ cashbookRepository, auditLogRepository =
     listEntries,
     listCodRemittances,
     recordCodRemittance,
+    recordOpeningBalance,
     rejectManualBalanceEdit,
   };
 }

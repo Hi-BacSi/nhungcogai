@@ -16,6 +16,11 @@ export const DIRECTION_LABEL: Record<CashbookDirection, string> = {
   OUT: "Chi",
 };
 
+export const OPENING_DIRECTION_OPTIONS: Array<{ value: CashbookDirection; label: string }> = [
+  { value: "IN", label: "Nạp thêm / Đầu kỳ (IN)" },
+  { value: "OUT", label: "Bù trừ / Giảm trừ (OUT)" },
+];
+
 export const SOURCE_TYPE_OPTIONS: Array<{ value: CashbookSourceType; label: string }> = [
   { value: "ORDER_PAYMENT", label: "Thu tiền đơn hàng" },
   { value: "ORDER_PAYMENT_REVERSAL", label: "Hoàn tiền hủy đơn" },

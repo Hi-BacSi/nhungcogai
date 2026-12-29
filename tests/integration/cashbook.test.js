@@ -13,6 +13,7 @@ import request from "supertest";
 import { createApp } from "../../src/api/app.js";
 import { AUDIT_ACTIONS, ROLES, SCOPE_TYPES } from "../../src/api/config/roles.js";
 import { hashPassword } from "../../src/api/lib/password.js";
+import { addDaysToYmd, formatLocalDateYmd } from "../../src/api/lib/date-vn.js";
 
 const TEST_JWT_SECRET = "test-key-cashbook-".padEnd(36, "0");
 
@@ -640,6 +641,25 @@ async function buildCashbookHarness() {
         ) ?? null
       );
     },
+    async findRecentDuplicateOpeningBalance(
+      { branchId, createdByUserId, direction, paymentChannel, amountVnd, note, windowSeconds = 10 },
+    ) {
+      const cutoff = Date.now() - windowSeconds * 1000;
+      return (
+        state.cashbookEntries.find(
+          (e) =>
+            !e.deleted_at &&
+            e.source_type === "OPENING_BALANCE" &&
+            e.branch_id === Number(branchId) &&
+            Number(e.created_by_user_id) === Number(createdByUserId) &&
+            e.direction === direction &&
+            e.payment_channel === paymentChannel &&
+            e.amount_vnd === Number(amountVnd) &&
+            (e.note ?? "") === (note ?? "") &&
+            Date.parse(e.created_at) >= cutoff,
+        ) ?? null
+      );
+    },
   };
 
   const app = createApp({
@@ -1127,5 +1147,190 @@ describe("UC-31 — Sổ quỹ & Nộp tiền thu hộ (integration)", () => {
       (a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED && a.entityType === "cashbook_entries",
     );
     expect(deniedLogs.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("UC-31 Mức 2: POST /api/cashbook/opening-balances", () => {
+  const today = formatLocalDateYmd();
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const tomorrow = addDaysToYmd(today, 1);
+  const occurred = /^\d{4}-\d{2}-\d{2}$/.test(monthStart) ? monthStart : today;
+
+  it("ADMIN nhập IN và OUT nhiều lần cùng chi nhánh/kênh — số dư khớp tính tay, ghi audit CASHBOOK_OPENING_BALANCE", async () => {
+    const { app, loginAs, state } = await buildCashbookHarness();
+    const admin = await loginAs("admin@local");
+    // Tính tay: ban đầu 0; +500.000 CASH => 500.000; -150.000 CASH => 350.000; +200.000 BANK => CASH 350.000, BANK 200.000, tổng 550.000
+
+    const r1 = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 500000, occurred_at: occurred, note: "Số dư đầu kỳ tiền mặt" });
+    expect(r1.status).toBe(201);
+    expect(r1.body.balances_after).toEqual({ CASH: 500000, BANK_TRANSFER: 0, total_vnd: 500000 });
+    expect(r1.body.source_type).toBe("OPENING_BALANCE");
+    expect(r1.body.source_id).toBeNull();
+
+    const r2 = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "OUT", amount_vnd: 150000, occurred_at: occurred, note: "Bù trừ nhập nhầm" });
+    expect(r2.status).toBe(201);
+    expect(r2.body.balances_after).toEqual({ CASH: 350000, BANK_TRANSFER: 0, total_vnd: 350000 });
+
+    const r3 = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "BANK_TRANSFER", direction: "IN", amount_vnd: 200000, occurred_at: occurred, note: "Đầu kỳ chuyển khoản" });
+    expect(r3.status).toBe(201);
+    expect(r3.body.balances_after).toEqual({ CASH: 350000, BANK_TRANSFER: 200000, total_vnd: 550000 });
+
+    const summary = await request(app)
+      .get(`/api/cashbook/summary?branch_id=1&from=${monthStart}&to=${today}`)
+      .set("Cookie", admin);
+    expect(summary.status).toBe(200);
+    expect(summary.body.balances).toEqual({ CASH: 350000, BANK_TRANSFER: 200000, total_vnd: 550000 });
+
+    const entries = await request(app)
+      .get(`/api/cashbook/entries?branch_id=1&from=${monthStart}&to=${today}&source_type=OPENING_BALANCE`)
+      .set("Cookie", admin);
+    expect(entries.status).toBe(200);
+    expect(entries.body.data).toHaveLength(3);
+
+    const openingAudits = state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.CASHBOOK_OPENING_BALANCE);
+    expect(openingAudits).toHaveLength(3);
+    expect(openingAudits[0]).toMatchObject({ actorUserId: 1, branchId: 1, entityType: "cashbook_entries" });
+  });
+
+  it("chi nhánh NOT_OPENED nhận 201; PAUSED trả 409 BIZ-003; không tồn tại trả 404 APP-002", async () => {
+    const { app, loginAs, state } = await buildCashbookHarness();
+    state.branches.push(
+      { id: 3, code: "NT", name: "Chuẩn bị khai trương", status: "NOT_OPENED", deleted_at: null },
+      { id: 4, code: "PS", name: "Tạm ngưng", status: "PAUSED", deleted_at: null },
+    );
+    const admin = await loginAs("admin@local");
+
+    const ok = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 3, payment_channel: "CASH", direction: "IN", amount_vnd: 300000, occurred_at: today, note: "Nạp quỹ khai trương" });
+    expect(ok.status).toBe(201);
+
+    const paused = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 4, payment_channel: "CASH", direction: "IN", amount_vnd: 300000, occurred_at: today, note: "Thử chi nhánh tạm ngưng" });
+    expect(paused.status).toBe(409);
+    expect(paused.body.code).toBe("BIZ-003");
+
+    const missing = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 999, payment_channel: "CASH", direction: "IN", amount_vnd: 300000, occurred_at: today, note: "Không tồn tại" });
+    expect(missing.status).toBe(404);
+    expect(missing.body.code).toBe("APP-002");
+  });
+
+  it("OUT vượt số dư đúng kênh → 409 BIZ-015 dù kênh khác còn tiền", async () => {
+    const { app, loginAs } = await buildCashbookHarness();
+    const admin = await loginAs("admin@local");
+    // CASH = 100.000, BANK_TRANSFER = 500.000
+    await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, occurred_at: today, note: "Đầu kỳ tiền mặt" });
+    await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "BANK_TRANSFER", direction: "IN", amount_vnd: 500000, occurred_at: today, note: "Đầu kỳ chuyển khoản" });
+
+    const overCash = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "OUT", amount_vnd: 150000, occurred_at: today, note: "Bù trừ vượt mặt" });
+    expect(overCash.status).toBe(409);
+    expect(overCash.body.code).toBe("BIZ-015");
+    expect(overCash.body.details[0].issue).toBe("INSUFFICIENT_CHANNEL_BALANCE");
+  });
+
+  it("Promise.all gửi đúp 2 request song song cùng nội dung → đúng 1×201 và 1×409 BIZ-015 (DUPLICATE_OPENING_BALANCE)", async () => {
+    const { app, loginAs } = await buildCashbookHarness();
+    const admin = await loginAs("admin@local");
+    const payload = { branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 500000, occurred_at: today, note: "Bấm đúp" };
+    const [r1, r2] = await Promise.all([
+      request(app).post("/api/cashbook/opening-balances").set("Cookie", admin).send(payload),
+      request(app).post("/api/cashbook/opening-balances").set("Cookie", admin).send(payload),
+    ]);
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+    const failed = r1.status === 409 ? r1 : r2;
+    expect(failed.body.code).toBe("BIZ-015");
+    expect(failed.body.details[0].issue).toBe("DUPLICATE_OPENING_BALANCE");
+  });
+
+  it("ACCOUNTANT, BRANCH_OPS, SHIPPER, SALE_CSKH gọi POST /opening-balances → 403 AUTH-002 + AUTH_DENIED; giữ nguyên E7", async () => {
+    const { app, loginAs, state } = await buildCashbookHarness();
+    const admin = await loginAs("admin@local");
+
+    for (const username of ["ketoan@local", "bep.sg@local", "shipper.sg@local", "sale.sg@local"]) {
+      const cookie = await loginAs(username);
+      const res = await request(app)
+        .post("/api/cashbook/opening-balances")
+        .set("Cookie", cookie)
+        .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "Thử quyền" });
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("AUTH-002");
+    }
+    expect(state.audits.filter((a) => a.actionType === AUDIT_ACTIONS.AUTH_DENIED).length).toBe(4);
+
+    // E7 vẫn chặn sửa tay trên /summary, /entries và PUT/PATCH/DELETE /opening-balances
+    for (const res of [
+      await request(app).post("/api/cashbook/summary").set("Cookie", admin).send({}),
+      await request(app).put("/api/cashbook/entries").set("Cookie", admin).send({}),
+      await request(app).patch("/api/cashbook/opening-balances").set("Cookie", admin).send({}),
+      await request(app).delete("/api/cashbook/opening-balances").set("Cookie", admin),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("AUTH-002");
+    }
+  });
+
+  it("validate đầu vào: 422 VAL-003, 422 VAL-004 ngày tương lai, 422 BIZ-010 note khoảng trắng, 400 VAL-001 note > 500 ký tự và amount > INT4", async () => {
+    const { app, loginAs } = await buildCashbookHarness();
+    const admin = await loginAs("admin@local");
+
+    const zero = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 0, note: "Lý do" });
+    expect(zero.status).toBe(422);
+    expect(zero.body.code).toBe("VAL-003");
+
+    const overInt4 = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 2147483648, note: "Vượt INT4" });
+    expect(overInt4.status).toBe(400);
+    expect(overInt4.body.code).toBe("VAL-001");
+
+    const future = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, occurred_at: tomorrow, note: "Tương lai" });
+    expect(future.status).toBe(422);
+    expect(future.body.code).toBe("VAL-004");
+
+    const blankNote = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "   " });
+    expect(blankNote.status).toBe(422);
+    expect(blankNote.body.code).toBe("BIZ-010");
+
+    const longNote = await request(app)
+      .post("/api/cashbook/opening-balances")
+      .set("Cookie", admin)
+      .send({ branch_id: 1, payment_channel: "CASH", direction: "IN", amount_vnd: 100000, note: "a".repeat(501) });
+    expect(longNote.status).toBe(400);
+    expect(longNote.body.code).toBe("VAL-001");
   });
 });
