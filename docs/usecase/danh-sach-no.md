@@ -16,7 +16,7 @@
 
 ### 1.1 BẢN SAU — Should còn lại (4 UC, ưu tiên 1–4)
 
-> **Ghi chú (2026-12-21 & 2026-12-22):** 4 UC `UC-07`, `UC-29`, `UC-30`, `UC-31` đã hoàn tất và phát hành lên Production ở **v1.1** (xem [pham-vi.md](pham-vi.md); đã đóng `TD-002`). `UC-25` và `UC-26` đã hoàn tất **v1.2** (PR `#36`, `d36ff9f`). Đợt **v1.3 — Quản lý khách hàng** (`UC-35`, `UC-36`) đã đóng và phát hành ổn định trên Staging & Production bản `v1.3.0` (`052a863`, `PR #37`). Tiếp theo là đợt **v1.4 — Nhập tay đơn hàng lịch sử** (`UC-37`).
+> **Ghi chú (cập nhật 2026-12-29):** 4 UC `UC-07`, `UC-29`, `UC-30`, `UC-31` đã hoàn tất và phát hành lên Production ở **v1.1** (đóng `TD-002`). `UC-25` và `UC-26` hoàn tất **v1.2** (PR `#36`, `d36ff9f`). Đợt **v1.3** (`UC-35`, `UC-36`) phát hành `v1.3.0` (PR `#37`, `052a863`); **v1.4** (`UC-37`) đóng đủ; **v1.5** (`UC-33`) đóng đủ (`SCR-18` `/tai-khoan`, Migration `008`, đã phát hành Production, mở rộng thu hẹp `ACCOUNTANT` 1 chi nhánh ở `v1.6` Migration `009`); **v1.7** (`UC-38`, `UC-39`) đóng đủ (`SCR-19` `/kho-nguyen-lieu`, `SCR-20` `/dinh-muc-cong-thuc`, Migration `010`, đã phát hành Production) và nâng cấp `UC-35` danh mục nhãn dùng chung `customer_tags` (Mức 2, PR `#58`, `e822d87`, Migration `011`). Còn lại 4 UC **BẢN SAU — Should** nhóm Gói tháng (`UC-19`, `UC-21`, `UC-22`, `UC-24`).
 
 | Thứ tự ưu tiên | Mã | Tên Use Case | Nhóm | Lý do | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -31,7 +31,9 @@
 >
 > **Chuyển sang đợt v1.4 — Nhập tay đơn hàng lịch sử (2026-12-22):** `UC-37` — Nhập tay đơn hàng lịch sử (`Đã đóng — v1.4 Bước 1: Migration 007 (is_historical + historical_cogs_vnd + 30 mã audit), POST /api/orders/historical + OpenAPI 50 path + UC-32 CTE hist_cogs, SCR-17 /don-hang/lich-su/tao & lối vào SCR-05/07/16, npm test 438/438 & E2E pass`, `SCR-17` `/don-hang/lich-su/tao`).
 >
-> **Chuyển sang đợt v1.5 — Quản trị tài khoản nhân sự (2026-12-23):** `UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (`Đang làm — v1.5 Bước 1: chuẩn bị tài liệu & tạo nhánh feat/v1.5-quan-tri-tai-khoan`, `SCR-18` `/tai-khoan`).
+> **Chuyển sang đợt v1.5 — Quản trị tài khoản nhân sự (2026-12-23):** `UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ (`Đã đóng — v1.5: Migration 008, SCR-18 /tai-khoan, đã phát hành Production; mở rộng thu hẹp ACCOUNTANT 1 chi nhánh ở v1.6 Migration 009`, `SCR-18` `/tai-khoan`).
+>
+> **Chuyển sang đợt v1.7 — Kho nguyên liệu & Định mức công thức (2026-12-24):** `UC-38` — Nhập kho & tồn kho nguyên liệu theo chi nhánh (`Đã đóng — v1.7: Migration 010, SCR-19 /kho-nguyen-lieu, đã phát hành Production`, `SCR-19` `/kho-nguyen-lieu`) và `UC-39` — Định mức công thức theo chi nhánh (`Đã đóng — v1.7: Migration 010, SCR-20 /dinh-muc-cong-thuc, đã phát hành Production`, `SCR-20` `/dinh-muc-cong-thuc`).
 
 ### 1.2 BẢN SAU — Could (ưu tiên 11–16)
 
