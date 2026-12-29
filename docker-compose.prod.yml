@@ -55,6 +55,8 @@ services:
       PORT: "3000"
       API_URL: "http://api:3001"
       NEXT_PUBLIC_API_URL: "/api"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     # Cổng 3000 trên VPS đang bận obsidian-web, nên map loopback 127.0.0.1:3103 -> 3000.
     ports:
       - "127.0.0.1:3103:3000"
