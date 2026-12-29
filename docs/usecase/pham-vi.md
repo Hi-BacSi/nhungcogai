@@ -119,17 +119,17 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 
 | Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.3 |
 |---|---|---|---|---|
-| 1 | `UC-35` | Quản lý hồ sơ & danh sách khách hàng | `SCR-16` (`/khach-hang`, `/khach-hang/[id]`) | Cho phép tạo/cập nhật hồ sơ khách sẵn có, theo dõi nguồn khách, nhãn, ghi chú hồ sơ, chỉ số đơn hàng động và xem Hồ sơ khách 360° gộp đơn hàng – thẻ tích điểm – lịch sử chăm sóc. |
+| 1 | `UC-35` | Quản lý hồ sơ & danh sách khách hàng | `SCR-16` (`/khach-hang`, `/khach-hang/[id]`) | Cho phép tạo/cập nhật hồ sơ khách sẵn có, theo dõi nguồn khách, nhãn (kèm danh mục nhãn dùng chung `customer_tags`), ghi chú hồ sơ, chỉ số đơn hàng động và xem Hồ sơ khách 360° gộp đơn hàng – thẻ tích điểm – lịch sử chăm sóc. |
 | 2 | `UC-36` | Nhập danh sách khách hàng sẵn có & Ẩn danh khách (Cách A) | `SCR-16` (`/khach-hang`) | Nạp hàng loạt khách sẵn có từ CSV/Excel (xem trước, kiểm lỗi từng dòng, chọn `SKIP`/`FILL_EMPTY` khi trùng SĐT) và triển khai quyền ẩn danh khách Cách A theo NĐ 13/2023/NĐ-CP (chỉ `ADMIN`). |
 
 - **Bảng phụ thuộc cụm v1.3:**
 
 | Mã | Phải xong trước (phụ thuộc cứng) | Ghi chú |
 |---|---|---|
-| `UC-35` | `UC-01`, `UC-09`, `UC-16`, `UC-25`, `UC-26` (đã có) | Mở rộng bảng `customers` + `customer_loyalty_ledgers` (`OPENING_BALANCE`) + `care_reminders` (nhắc đầu tiên `source_order_id = NULL`); giữ nguyên 100% ngoại lệ NĐ 13/2023 cho `GET /api/customers?q=...` của `UC-09`. |
+| `UC-35` | `UC-01`, `UC-09`, `UC-16`, `UC-25`, `UC-26` (đã có) | Mở rộng bảng `customers` + `customer_loyalty_ledgers` (`OPENING_BALANCE`) + `care_reminders` (nhắc đầu tiên `source_order_id = NULL`) + thêm bảng danh mục nhãn dùng chung `customer_tags` *(cập nhật 2026-12-29)*; giữ nguyên 100% ngoại lệ NĐ 13/2023 cho `GET /api/customers?q=...` của `UC-09`. |
 | `UC-36` | `UC-35` | Dùng chung bảng `customers` mở rộng và ghi nhận nhật ký `CUSTOMER_IMPORTED`, `CUSTOMER_ANONYMIZED`. |
 
-- **Ràng buộc cắt gọn v1.3:** chưa bổ sung `email`/`ngày sinh` khách; chưa làm màn hình quản lý danh mục nhãn riêng (dùng bộ nhãn chuẩn chọn nhanh, tối đa 5 nhãn/khách); không thay đổi hành vi `GET /api/customers?q=...` của `UC-09` (danh bạ phân trang tách riêng sang `GET /api/customers/directory`).
+- **Ràng buộc cắt gọn v1.3:** chưa bổ sung `email`/`ngày sinh` khách; cập nhật 2026-12-29 (Mức 2): quản lý danh mục nhãn dùng chung (`customer_tags`, tối đa 5 nhãn/khách; chỉ `ADMIN` tạo/sửa tên/bật-tắt `Ngưng dùng`, `SALE_CSKH` xem và chọn nhãn `Đang dùng`); không thay đổi hành vi `GET /api/customers?q=...` của `UC-09` (danh bạ phân trang tách riêng sang `GET /api/customers/directory`).
 
 ---
 

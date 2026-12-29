@@ -60,7 +60,7 @@
 
 | Đợt | Thứ tự Use Case | Nội dung khép vòng & Màn hình |
 |---|---|---|
-| **v1.3 — Bước 1** | `UC-35` | Quản lý hồ sơ & danh sách khách hàng: tạo/cập nhật hồ sơ khách sẵn có (chi nhánh chính, nguồn khách, nhãn, ghi chú hồ sơ, cờ đã từng mua giao hàng, khởi tạo thẻ tích điểm `0..4` cho `Admin`, ngày hẹn gọi đầu tiên), xem danh sách phân trang kèm 4 chỉ số đơn hàng động và Hồ sơ khách 360° (`SCR-16` `/khach-hang`, `/khach-hang/[id]`). |
+| **v1.3 — Bước 1** | `UC-35` | Quản lý hồ sơ & danh sách khách hàng: tạo/cập nhật hồ sơ khách sẵn có (chi nhánh chính, nguồn khách, nhãn, ghi chú hồ sơ, cờ đã từng mua giao hàng, khởi tạo thẻ tích điểm `0..4` cho `Admin`, ngày hẹn gọi đầu tiên), quản lý danh mục nhãn khách hàng dùng chung (`customer_tags`: chỉ `Admin` tạo/sửa tên/bật-tắt `Ngưng dùng`, `SALE_CSKH` được xem và chọn nhãn `Đang dùng`, tối đa 5 nhãn/khách — cập nhật 2026-12-29, Mức 2), xem danh sách phân trang kèm 4 chỉ số đơn hàng động và Hồ sơ khách 360° (`SCR-16` `/khach-hang`, `/khach-hang/[id]`). |
 | **v1.3 — Bước 2** | `UC-36` | Nhập danh sách khách hàng sẵn có bằng CSV/Excel (xem trước, kiểm lỗi từng dòng, chọn `SKIP`/`FILL_EMPTY` khi trùng SĐT) và Ẩn danh khách Cách A theo NĐ 13/2023/NĐ-CP (riêng `Admin`, bắt buộc lý do, ghi `audit_logs`, giữ nguyên đơn hàng & số tiền báo cáo `UC-32`). |
 
 ### Đợt nâng cấp v1.4 — Nhập tay đơn hàng lịch sử (`UC-37`, màn hình `SCR-17`)

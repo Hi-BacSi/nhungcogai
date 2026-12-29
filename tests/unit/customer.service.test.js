@@ -94,6 +94,7 @@ function makeHarness(overrides = {}) {
       const row = state.customers.find((c) => c.id === Number(id));
       if (!row) return null;
       if (patch.fullName !== undefined) row.full_name = patch.fullName;
+      if (patch.tags !== undefined) row.tags = patch.tags;
       if (patch.note !== undefined) row.note = patch.note;
       if (patch.careOwnerUserId !== undefined) row.care_owner_user_id = patch.careOwnerUserId;
       if (patch.primaryBranchId !== undefined) row.primary_branch_id = patch.primaryBranchId;
@@ -234,7 +235,20 @@ function makeHarness(overrides = {}) {
       return { id: state.audits.length };
     }),
   };
-  const service = createCustomerService({ customerRepository, auditLogRepository });
+  const customerTagRepository = {
+    listAll: vi.fn(async () => [
+      { id: 1, name: "Khách VIP", is_active: true },
+      { id: 2, name: "Khách quen", is_active: true },
+      { id: 3, name: "Bạn founder", is_active: true },
+      { id: 4, name: "Khách sỉ / Đặt tiệc", is_active: true },
+      { id: 5, name: "Thích ít ngọt", is_active: true },
+      { id: 6, name: "Giao giờ hành chính", is_active: true },
+      { id: 7, name: "Giao cuối tuần", is_active: true },
+      { id: 8, name: "Khách văn phòng", is_active: true },
+      { id: 9, name: "Nhãn Cũ", is_active: false },
+    ]),
+  };
+  const service = createCustomerService({ customerRepository, customerTagRepository, auditLogRepository });
   return { service, customerRepository, auditLogRepository, state };
 }
 
@@ -836,5 +850,94 @@ describe("Checklist UC-35 — Care Owners (Unit)", () => {
     expect(customerRepository.reassignPendingRemindersByCustomerId).not.toHaveBeenCalled();
     expect(state.reminders.find((r) => r.id === 9).assigned_sale_user_id).toBe(2);
     expect(state.audits.some((a) => a.actionType === AUDIT_ACTIONS.CUSTOMER_OWNER_CHANGED)).toBe(false);
+  });
+
+  it("UC-35 nhãn Ngưng dùng: PATCH giữ nguyên hợp lệ, bỏ ra gỡ thành công, thêm mới hoặc nhãn lạ → 400 VAL-001", async () => {
+    const { service, state } = makeHarness();
+    state.customers.push({
+      id: 75,
+      phone: "0908111275",
+      full_name: "Khách Nhãn Cũ",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      tags: ["Nhãn Cũ", "Khách VIP"],
+      note: null,
+      is_anonymized: false,
+    });
+    state.customers.push({
+      id: 76,
+      phone: "0908111276",
+      full_name: "Khách Chưa Có Nhãn Cũ",
+      default_address: null,
+      primary_branch_id: 1,
+      care_owner_user_id: 2,
+      tags: ["Khách VIP"],
+      note: null,
+      is_anonymized: false,
+    });
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    // 1. Giữ nguyên nhãn Ngưng dùng đã có → hợp lệ
+    const kept = await service.updateCustomer({
+      authUser: admin,
+      customerId: 75,
+      payload: { tags: ["Nhãn Cũ", "Khách VIP"] },
+    });
+    expect(kept.customer.tags).toEqual(["Nhãn Cũ", "Khách VIP"]);
+
+    // 2. Bỏ ra khỏi mảng → gỡ thành công
+    const removed = await service.updateCustomer({
+      authUser: admin,
+      customerId: 75,
+      payload: { tags: ["Khách VIP"] },
+    });
+    expect(removed.customer.tags).toEqual(["Khách VIP"]);
+
+    // 3. Thêm mới nhãn Ngưng dùng cho khách chưa có → 400 VAL-001
+    await expect(
+      service.updateCustomer({
+        authUser: admin,
+        customerId: 76,
+        payload: { tags: ["Khách VIP", "Nhãn Cũ"] },
+      }),
+    ).rejects.toMatchObject({ code: "VAL-001" });
+
+    // 4. Nhãn không tồn tại → 400 VAL-001
+    await expect(
+      service.createCustomer({
+        authUser: admin,
+        payload: { phone: "0908111277", full_name: "Khách Lạ", tags: ["Không Có Thật"] },
+      }),
+    ).rejects.toMatchObject({ code: "VAL-001" });
+  });
+
+  it("UC-36 import CSV: nhãn không tồn tại → TAG_NOT_FOUND, nhãn Ngưng dùng → TAG_INACTIVE, không tự tạo nhãn rác", async () => {
+    const { service } = makeHarness();
+    const admin = makeUser(1, ROLES.ADMIN, SCOPE_TYPES.GLOBAL, null);
+
+    const preview = await service.importCustomers({
+      authUser: admin,
+      payload: {
+        mode: "PREVIEW",
+        rows: [
+          { phone: "0908111291", full_name: "Khách Lạ", tags: "Nhãn Không Có" },
+          { phone: "0908111292", full_name: "Khách Cũ", tags: "Nhãn Cũ" },
+        ],
+      },
+    });
+    expect(preview.summary.failed).toBe(2);
+    expect(preview.results[0].issues).toContainEqual({ field: "tags", issue: "TAG_NOT_FOUND" });
+    expect(preview.results[1].issues).toContainEqual({ field: "tags", issue: "TAG_INACTIVE" });
+
+    await expect(
+      service.importCustomers({
+        authUser: admin,
+        payload: {
+          mode: "COMMIT",
+          rows: [{ phone: "0908111293", full_name: "Khách Lỗi", tags: "Nhãn Không Có" }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: "BIZ-019" });
   });
 });

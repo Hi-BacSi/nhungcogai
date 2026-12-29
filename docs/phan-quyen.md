@@ -163,6 +163,9 @@
 | `UC-36` | Ẩn danh khách hàng Cách A (`POST /api/customers/:id/anonymize`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-36` | Tải file CSV mẫu nhập khách hàng (`GET /api/customers/import-template`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 | `UC-36` | Xem trước & lưu nạp danh sách khách sẵn có (`POST /api/customers/imports`) | Được | Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Xem danh mục nhãn khách hàng dùng chung (`GET /api/customer-tags` — `SCR-16`) | Được | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Tạo nhãn khách hàng dùng chung (`POST /api/customer-tags` — `SCR-16`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
+| `UC-35` | Sửa tên / bật-tắt Ngưng dùng nhãn khách hàng (`PATCH /api/customer-tags/:id` — `SCR-16`) | Được | Không (trả 403) | Không (trả 403) | Không (trả 403) | Không (trả 403) |
 
 ### 2.15 `UC-37` — Nhập tay đơn hàng lịch sử *(v1.4)*
 
@@ -247,6 +250,7 @@
   - `PATCH /api/customers/:id`: `Sale & CSKH` chỉ được sửa khách thỏa **đồng thời** `customers.care_owner_user_id === req.user.id` **và** `primary_branch_id` thuộc phạm vi chi nhánh; bị chặn đổi `care_owner_user_id` hoặc `has_prior_delivery_history` (chỉ `ADMIN`, nếu cố gửi → `403 AUTH-002` + `AUTH_DENIED`).
   - `POST /api/customers/:id/anonymize`: chỉ `ADMIN`; `Sale & CSKH` và các vai trò khác → `403 AUTH-002` + `AUTH_DENIED`.
   - `GET /api/customers/care-owners`: chỉ `ADMIN`; `Sale & CSKH` và các vai trò khác → `403 AUTH-002` + `AUTH_DENIED`.
+  - Danh mục nhãn dùng chung (`customer_tags`): `GET /api/customer-tags` mở cho `ADMIN` và `SALE_CSKH` (chỉ đọc, dùng cho bộ lọc và form tạo/sửa khách); `POST /api/customer-tags` và `PATCH /api/customer-tags/:id` chỉ `ADMIN` — `SALE_CSKH` và 3 vai trò khác cố gọi → `403 AUTH-002` + `AUTH_DENIED`.
 - Trên `GET /api/branches`: chỉ trả chi nhánh thuộc phạm vi chức vụ (`AUTH-002` nếu truyền
   `branchId` ngoài phạm vi).
 
@@ -328,7 +332,7 @@
 |---|---|
 | Đủ 8 UC Must có hàng trong ma trận | `UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32` — đủ 8/8 |
 | Mỗi ô vai trò chỉ chứa 1 trong 3 giá trị chuẩn | Xem lệnh kiểm chứng ở nhật ký phiên (`grep` đếm ô lạ = 0) |
-| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..24`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint, `UC-25`, `UC-26` thuộc Phạm vi v1.2 đã có 6 hàng endpoint, `UC-35`, `UC-36` thuộc Phạm vi v1.3 đã có 8 hàng endpoint, `UC-37` thuộc Phạm vi v1.4 đã có 1 hàng endpoint và `UC-33` thuộc Phạm vi v1.5 đã có 8 hàng endpoint |
+| Không rò rỉ UC Bản sau còn lại (`UC-03`, `UC-08`, `UC-12`, `UC-18`, `UC-19..24`, `UC-34` màn hình) | Không có hàng nào; `UC-07`, `UC-29`, `UC-30`, `UC-31` thuộc Phạm vi v1.1 đã có 13 hàng endpoint, `UC-25`, `UC-26` thuộc Phạm vi v1.2 đã có 6 hàng endpoint, `UC-35`, `UC-36` thuộc Phạm vi v1.3 đã có 11 hàng endpoint, `UC-37` thuộc Phạm vi v1.4 đã có 1 hàng endpoint và `UC-33` thuộc Phạm vi v1.5 đã có 8 hàng endpoint |
 | Khớp ma trận menu [man-hinh.md Mục 2.2](man-hinh.md) | Khớp 10 mục menu chia 3 nhóm (v1.0 7 mục + v1.1 gộp `SCR-11`, `SCR-12` và `SCR-13`+`SCR-14` dưới mục `Chi phí` kèm thanh tab lọc theo quyền); `UC-02` cho `Vận hành` vẫn ẩn menu nhưng mở `GET /api/products/options` để chọn SP khi nhập mẻ |
 | Khớp bảng mã lỗi v1.3 | Vi phạm quyền = `AUTH-002` (`403`); thiếu lý do = `BIZ-010` (`422`); trùng soạn = `BIZ-006`; lô hết/vượt tồn = `BIZ-014` (`409`); quỹ không đủ = `BIZ-015` (`409`); tổng phân bổ marketing lệch = `BIZ-016` (`422`) |
 
@@ -351,3 +355,4 @@
 | 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** thêm 8 hàng quyền (`GET /api/users`, `GET /api/users/roles`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status`, `POST /api/users/:id/reset-password`, `POST /api/users/:id/revoke-sessions` — 59 → **67 hàng quyền**); chỉ `ADMIN` được thao tác, 4 vai trò còn lại trả `403 AUTH-002` + `AUTH_DENIED` | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`2A`/`3A`/`4A`/`5A`/`6A`):** đổi cột `Kế toán` từ `Được` → `Chỉ bản ghi của mình (cần kiểm phạm vi dữ liệu)` tại `GET /api/branches`, `GET /api/batches`, `GET /api/inventory/batches`, `GET /api/orders`, `GET /api/orders/:id`, `GET /api/deliveries`, `GET /api/reports/pnl`, `GET /api/reports/pnl/exports`; viết lại Mục 3.5 (chặn `Tổng hợp` ở `UC-32`, `UC-30` không lộ `total_amount_vnd` gốc khoản chi đa chi nhánh, giữ `Được` ở `UC-02`) | [ADR 001](adr/001-chon-cong-nghe.md) |
 | 2026-12-24 | **Nâng lên v1.7 (Kho nguyên liệu & Định mức công thức — `1B–8A`):** thêm Mục 2.17 với 7 hàng quyền (`UC-38`, `UC-39` — 67 → **74 hàng quyền**); `ADMIN` toàn quyền + tạo/sửa danh mục & định mức; `BRANCH_OPS` đúng 1 chi nhánh nhập kho/kiểm kê/xem/áp định mức, không sửa định mức; `ACCOUNTANT` đúng 1 chi nhánh chỉ xem; `SALE_CSKH`/`SHIPPER` chặn `403 AUTH-002` | [ADR 001](adr/001-chon-cong-nghe.md) |
+| 2026-12-29 | **Bổ sung danh mục nhãn khách hàng dùng chung (`UC-35`, Mức 2):** thêm 3 hàng quyền (`GET /api/customer-tags`, `POST /api/customer-tags`, `PATCH /api/customer-tags/:id` — 74 → **77 hàng quyền**); `GET` mở cho `ADMIN` & `SALE_CSKH`, `POST/PATCH` chỉ `ADMIN` (`SALE_CSKH` và 3 vai trò khác trả `403 AUTH-002` + `AUTH_DENIED`) | [ADR 001](adr/001-chon-cong-nghe.md) |

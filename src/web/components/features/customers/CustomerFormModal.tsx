@@ -10,14 +10,14 @@ import type {
   SourceChannel,
   UpdateCustomerPayload,
 } from "@/api/customers";
+import type { CustomerTagItem } from "@/api/customer-tags";
+import { CustomerTagPicker } from "@/components/features/customers/CustomerTagPicker";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import {
   MAX_CUSTOMER_NOTE_LENGTH,
-  MAX_CUSTOMER_TAGS,
-  PRESET_CUSTOMER_TAGS,
   SOURCE_CHANNEL_OPTIONS,
 } from "@/components/features/customers/customer-utils";
 import type { MappedApiError, UiActionError } from "@/lib/api-error";
@@ -30,16 +30,11 @@ export interface CustomerFormModalProps {
   careOwners?: AssignableCareOwner[];
   careOwnersError?: UiActionError | null;
   onRetryCareOwners?: () => void;
+  tags?: CustomerTagItem[];
   submitting: boolean;
   apiError: MappedApiError | null;
   onSubmit: (payload: CreateCustomerPayload | UpdateCustomerPayload) => Promise<boolean>;
   onClose: () => void;
-}
-
-function toggleTag(tags: string[], tag: string): string[] {
-  if (tags.includes(tag)) return tags.filter((t) => t !== tag);
-  if (tags.length >= MAX_CUSTOMER_TAGS) return tags;
-  return [...tags, tag];
 }
 
 export function CustomerFormModal({
@@ -50,6 +45,7 @@ export function CustomerFormModal({
   careOwners = [],
   careOwnersError = null,
   onRetryCareOwners,
+  tags: tagCatalog = [],
   submitting,
   apiError,
   onSubmit,
@@ -273,36 +269,7 @@ export function CustomerFormModal({
             </div>
           )}
 
-          <fieldset className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-            <legend className="font-medium" style={{ fontSize: "var(--text-body)" }}>
-              Nhãn khách (tối đa {MAX_CUSTOMER_TAGS})
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {PRESET_CUSTOMER_TAGS.map((tag) => {
-                const selected = tags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setTags((prev) => toggleTag(prev, tag))}
-                    className="rounded-full font-medium"
-                    style={{
-                      paddingInline: "12px",
-                      paddingBlock: "6px",
-                      minHeight: "44px",
-                      border: `1px solid ${selected ? "var(--color-primary)" : "var(--color-border)"}`,
-                      backgroundColor: selected ? "var(--color-primary)" : "var(--color-bg)",
-                      color: selected ? "var(--color-bg)" : "var(--color-text)",
-                      fontSize: "var(--text-caption)",
-                    }}
-                  >
-                    {tag}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+          <CustomerTagPicker tags={tagCatalog} selected={tags} onChange={setTags} />
 
           <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
             <label htmlFor="customer-form-note" className="font-medium" style={{ fontSize: "var(--text-body)" }}>

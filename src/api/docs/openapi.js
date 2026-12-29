@@ -3483,6 +3483,151 @@ export const openApiDocument = {
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-017"],
       },
     },
+    "/api/customer-tags": {
+      get: {
+        tags: ["Khách hàng"],
+        summary: "Danh mục nhãn khách hàng dùng chung (SCR-16, UC-35)",
+        operationId: "listCustomerTags",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.customers,
+          "Trả toàn bộ nhãn chưa xóa (hoặc lọc `?is_active=true|false`), sắp xếp `is_active DESC, LOWER(name) ASC, id ASC`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`.",
+        ),
+        parameters: [
+          {
+            name: "is_active",
+            in: "query",
+            schema: { type: "boolean" },
+            description: "`true` = nhãn Đang dùng, `false` = nhãn Ngưng dùng.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Danh sách nhãn khách hàng dùng chung.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["data"],
+                  properties: {
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          id: { type: "integer", example: 1 },
+                          name: { type: "string", example: "Khách VIP" },
+                          is_active: { type: "boolean", example: true },
+                          created_by_user_id: { type: "integer", nullable: true, example: null },
+                          created_at: { type: "string", format: "date-time" },
+                          updated_at: { type: "string", format: "date-time" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002"],
+      },
+      post: {
+        tags: ["Khách hàng"],
+        summary: "Tạo nhãn khách hàng mới (SCR-16, UC-35)",
+        operationId: "createCustomerTag",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Chuẩn hóa `NFC + trim + gộp nhiều khoảng trắng thành 1`, độ dài 1..50 ký tự; chặn trùng `LOWER(TRIM(name))` kể cả với nhãn `Ngưng dùng`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `409 BIZ-018`.",
+        ),
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["name"],
+                properties: { name: { type: "string", example: "Khách thân thiết" } },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Tạo nhãn thành công.",
+            content: {
+              "application/json": {
+                schema: { type: "object", properties: { tag: { type: "object" } } },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "BIZ-018"],
+      },
+    },
+    "/api/customer-tags/{id}": {
+      patch: {
+        tags: ["Khách hàng"],
+        summary: "Sửa tên hoặc bật/tắt Ngưng dùng nhãn khách hàng (SCR-16, UC-35)",
+        operationId: "updateCustomerTag",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.adminOnly,
+          "Khi đổi tên (`A → B`) đồng bộ `array_replace` kèm khử trùng giữ nguyên thứ tự sang `customers.tags` của khách chưa ẩn danh trong cùng transaction. `is_active = false` là `Ngưng dùng`, không xóa cứng.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-018`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  name: { type: "string", example: "Khách VIP mới" },
+                  is_active: { type: "boolean", example: false },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Cập nhật nhãn thành công.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    tag: { type: "object" },
+                    updated_customers_count: { type: "integer", example: 3 },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-018"],
+      },
+    },
     "/api/orders": {
       get: {
         tags: ["Đơn hàng"],
