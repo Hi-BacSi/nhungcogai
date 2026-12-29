@@ -87,6 +87,7 @@ test.describe("Checklist v1.7.1 — Danh mục nguyên liệu trên SCR-19", () 
     test.setTimeout(180000);
     for (const username of [BEP_USERNAME, KETOAN_USERNAME]) {
       await page.context().clearCookies();
+      if (page.url().startsWith(baseUrl)) await page.waitForURL(/\/login/, { timeout: 3000 }).catch(() => {});
       await loginUi(page, username);
       await page.goto(`${baseUrl}/kho-nguyen-lieu`);
       await expect(page.getByRole("heading", { name: "Kho nguyên liệu", exact: true })).toBeVisible();
