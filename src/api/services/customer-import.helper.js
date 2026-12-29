@@ -61,7 +61,7 @@ export function buildImportTemplateCsv() {
   return `\uFEFF${headerLine}\r\n${exampleLine}\r\n`;
 }
 
-export function parseTagsInput(raw) {
+export function parseTagsInput(raw, tagsByLowerName = null) {
   if (raw === undefined || raw === null || raw === "") return { ok: true, value: [] };
   let items;
   if (Array.isArray(raw)) {
@@ -74,10 +74,20 @@ export function parseTagsInput(raw) {
   }
   const cleaned = [];
   for (const item of items) {
-    const text = String(item ?? "").trim();
+    const text = String(item ?? "")
+      .normalize("NFC")
+      .trim()
+      .replace(/\s+/g, " ");
     if (!text) continue;
     if (text.length > 50) return { ok: false, issue: "TAG_TOO_LONG" };
-    if (!cleaned.includes(text)) cleaned.push(text);
+    if (tagsByLowerName) {
+      const matched = tagsByLowerName.get(text.toLowerCase());
+      if (!matched) return { ok: false, issue: "TAG_NOT_FOUND" };
+      if (!matched.is_active) return { ok: false, issue: "TAG_INACTIVE" };
+      if (!cleaned.includes(matched.name)) cleaned.push(matched.name);
+    } else {
+      if (!cleaned.includes(text)) cleaned.push(text);
+    }
   }
   if (cleaned.length > MAX_IMPORT_TAGS) return { ok: false, issue: "TOO_MANY_TAGS" };
   return { ok: true, value: cleaned };
@@ -165,7 +175,7 @@ function parseBranchAndOwner({ row, authUser, isAdmin, scope, activeBranches, us
   return { primaryBranchId, careOwnerUserId };
 }
 
-function normalizeSingleImportRow({ row, rowNumber, authUser, isAdmin, scope, activeBranches, usersByUsername, defaultBranchId }) {
+function normalizeSingleImportRow({ row, rowNumber, authUser, isAdmin, scope, activeBranches, usersByUsername, defaultBranchId, tagsByLowerName = null }) {
   const issues = [];
   const rawPhone = String(row.phone ?? "").trim();
   const phone = rawPhone ? normalizePhone(rawPhone) : "";
@@ -178,7 +188,7 @@ function normalizeSingleImportRow({ row, rowNumber, authUser, isAdmin, scope, ac
   const source = normalizeSourceChannelValue(row.source_channel);
   if (!source.ok) issues.push({ field: "source_channel", issue: source.issue });
 
-  const tagsRes = parseTagsInput(row.tags);
+  const tagsRes = parseTagsInput(row.tags, tagsByLowerName);
   if (!tagsRes.ok) issues.push({ field: "tags", issue: tagsRes.issue });
 
   const noteText = row.note === undefined || row.note === null ? "" : String(row.note).trim();
@@ -324,13 +334,14 @@ export function validateAndClassifyImportRows({
   activeBranches = [],
   usersByUsername = new Map(),
   defaultBranchId = null,
+  tagsByLowerName = null,
 }) {
   for (const row of rows) {
     const violation = checkSaleForbiddenFields({ row, isAdmin, authUser, scope, activeBranches });
     if (violation) return { forbiddenViolation: violation };
   }
   const ctx = {
-    authUser, isAdmin, scope, activeBranches, usersByUsername, defaultBranchId, existingByPhone, duplicateStrategy,
+    authUser, isAdmin, scope, activeBranches, usersByUsername, defaultBranchId, existingByPhone, duplicateStrategy, tagsByLowerName,
   };
   const seenPhones = new Set();
   const results = [];

@@ -188,7 +188,7 @@ export const ERROR_CATALOG = Object.freeze({
   "BIZ-018": {
     httpStatus: 409,
     message:
-      "Số điện thoại này đã thuộc về một hồ sơ khách hàng khác hoặc hồ sơ khách đã được ẩn danh nên không thể chỉnh sửa.",
+      "Số điện thoại này đã thuộc về một hồ sơ khách hàng khác, hồ sơ khách đã được ẩn danh nên không thể chỉnh sửa, hoặc tên nhãn khách hàng đã tồn tại trong danh mục.",
   },
   "BIZ-019": {
     httpStatus: 422,

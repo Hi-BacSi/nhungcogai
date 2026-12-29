@@ -4,13 +4,13 @@ import { useState } from "react";
 
 import type { AuthBranchSummary } from "@/api/auth";
 import type { AssignableCareOwner } from "@/api/customers";
+import type { CustomerTagItem } from "@/api/customer-tags";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import {
   CARE_STATUS_OPTIONS,
   INACTIVE_DAYS_OPTIONS,
-  PRESET_CUSTOMER_TAGS,
   SOURCE_CHANNEL_OPTIONS,
 } from "@/components/features/customers/customer-utils";
 import type { CustomerFilterState } from "@/hooks/use-customers";
@@ -23,6 +23,9 @@ export interface CustomerFiltersProps {
   careOwners?: AssignableCareOwner[];
   careOwnersError?: UiActionError | null;
   onRetryCareOwners?: () => void;
+  tags?: CustomerTagItem[];
+  tagsError?: UiActionError | null;
+  onRetryTags?: () => void;
   showBranchSelect: boolean;
   showCareOwnerSelect?: boolean;
   loading: boolean;
@@ -35,6 +38,9 @@ export function CustomerFilters({
   careOwners = [],
   careOwnersError = null,
   onRetryCareOwners,
+  tags = [],
+  tagsError = null,
+  onRetryTags,
   showBranchSelect,
   showCareOwnerSelect = false,
   loading,
@@ -162,12 +168,24 @@ export function CustomerFilters({
           onChange={(e) => applyFilter({ tag: e.target.value })}
         >
           <option value="">Tất cả nhãn</option>
-          {PRESET_CUSTOMER_TAGS.map((tag) => (
-            <option key={tag} value={tag}>
-              {tag}
+          {tags.map((tag) => (
+            <option key={tag.id} value={tag.name}>
+              {tag.is_active ? tag.name : `${tag.name} (Ngưng dùng)`}
             </option>
           ))}
         </Select>
+        {tagsError && (
+          <div role="alert" className="flex items-center justify-between gap-2"
+            style={{ color: "var(--color-error)", fontSize: "var(--text-caption)" }}>
+            <span>{tagsError.message}</span>
+            {onRetryTags && (
+              <button type="button" onClick={onRetryTags} className="underline font-medium"
+                style={{ color: "var(--color-primary)", background: "none", border: "none" }}>
+                Tải lại
+              </button>
+            )}
+          </div>
+        )}
         <Select
           id="customer-filter-care"
           label="Trạng thái chăm sóc"

@@ -6,6 +6,7 @@ import { createAuthRouter } from "./auth.route.js";
 import { createBranchRouter } from "./branch.route.js";
 import { createProductRouter, createComboRouter } from "./product.route.js";
 import { createCustomerRouter } from "./customer.route.js";
+import { createCustomerTagRouter } from "./customer-tag.route.js";
 import { createOrderRouter } from "./order.route.js";
 import {
   createDeliveryRouter,
@@ -112,6 +113,17 @@ export function createApiRouter(deps = {}) {
         authn: deps.authn,
         authz: deps.authz,
         customerSearchRateLimiter: deps.customerSearchRateLimiter,
+      }),
+    );
+  }
+
+  if (deps.customerTagService && deps.authn && deps.authz) {
+    router.use(
+      "/customer-tags",
+      createCustomerTagRouter({
+        customerTagService: deps.customerTagService,
+        authn: deps.authn,
+        authz: deps.authz,
       }),
     );
   }

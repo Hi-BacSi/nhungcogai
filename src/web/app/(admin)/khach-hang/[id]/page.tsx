@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { StateView } from "@/components/ui/StateView";
 import { useCustomerDetail } from "@/hooks/use-customer-detail";
+import { useCustomerTags } from "@/hooks/use-customer-tags";
 import type { MappedApiError } from "@/lib/api-error";
 
 export default function CustomerProfilePage() {
@@ -37,6 +38,7 @@ export default function CustomerProfilePage() {
     saveProfile,
     anonymizeProfile,
   } = useCustomerDetail(customerId);
+  const { tags: customerTags } = useCustomerTags(Boolean(me) && canEdit);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [anonymizeOpen, setAnonymizeOpen] = useState(false);
@@ -137,6 +139,7 @@ export default function CustomerProfilePage() {
           careOwners={careOwners}
           careOwnersError={careOwnersError}
           onRetryCareOwners={reloadCareOwners}
+          tags={customerTags}
           submitting={submitting}
           apiError={apiError}
           onSubmit={handleSave}

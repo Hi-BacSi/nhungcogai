@@ -22,6 +22,7 @@ import {
   MAX_IMPORT_ROWS,
   validateAndClassifyImportRows,
 } from "./customer-import.helper.js";
+import { normalizeTagName } from "./customer-tag.service.js";
 
 /** Số ký tự tối thiểu để bắt đầu tra cứu (VAL-006). */
 const MIN_KEYWORD_LENGTH = 3;
@@ -51,7 +52,7 @@ function normalizeTags(rawTags) {
   }
   const cleaned = [];
   for (const item of rawTags) {
-    const text = String(item ?? "").trim();
+    const text = normalizeTagName(item);
     if (!text) continue;
     if (text.length > 50) {
       throw new AppError("VAL-001", [{ field: "tags", issue: "TAG_TOO_LONG" }]);
@@ -173,9 +174,36 @@ function formatCustomerRow(row) {
  */
 export function createCustomerService({
   customerRepository,
+  customerTagRepository = null,
   auditLogRepository = null,
   branchRepository: _branchRepository = null,
 }) {
+  const tagRepo = customerTagRepository ?? null;
+
+  async function resolveValidatedTags({ rawTags, existingTags = null, client = null }) {
+    const normalized = normalizeTags(rawTags);
+    if (!tagRepo?.listAll) {
+      // Tương thích ngược các unit test cũ không truyền customerTagRepository.
+      return normalized;
+    }
+    if (normalized.length === 0) return [];
+    const allTags = await tagRepo.listAll(client);
+    const byLower = new Map(allTags.map((t) => [normalizeTagName(t.name).toLowerCase(), t]));
+    const existingSet = new Set((existingTags ?? []).map((t) => normalizeTagName(t).toLowerCase()));
+    const result = [];
+    for (const item of normalized) {
+      const lower = item.toLowerCase();
+      const matched = byLower.get(lower);
+      if (!matched) {
+        throw new AppError("VAL-001", [{ field: "tags", issue: "TAG_NOT_FOUND" }]);
+      }
+      if (!matched.is_active && !existingSet.has(lower)) {
+        throw new AppError("VAL-001", [{ field: "tags", issue: "TAG_INACTIVE" }]);
+      }
+      if (!result.includes(matched.name)) result.push(matched.name);
+    }
+    return result;
+  }
   async function recordAuthDenied({ authUser, branchId = null, entityId = null, reason }) {
     if (!auditLogRepository?.recordAuditLog) return;
     try {
@@ -463,7 +491,7 @@ export function createCustomerService({
       const fullName = normalizeFullName(payload.full_name);
       const defaultAddress = normalizeDefaultAddress(payload.default_address);
       const sourceChannel = normalizeSourceChannel(payload.source_channel);
-      const tags = normalizeTags(payload.tags);
+      const rawNormalizedTags = normalizeTags(payload.tags);
       const note = normalizeNote(payload.note);
       const hasPriorDelivery = Boolean(payload.has_prior_delivery_history);
       if (hasPriorDelivery && !hasAnyRole(authUser, [ROLES.ADMIN])) {
@@ -492,6 +520,10 @@ export function createCustomerService({
       const initialCareDueDate = normalizeInitialCareDueDate(payload.initial_care_due_date);
 
       return customerRepository.withTransaction(async (client) => {
+        const tags = await resolveValidatedTags({
+          rawTags: rawNormalizedTags,
+          client,
+        });
         const existing = await customerRepository.findByPhone(phone, client);
         if (existing) {
           throw new AppError("BIZ-018", [{ field: "phone", issue: "DUPLICATE_PHONE" }]);
@@ -652,7 +684,8 @@ export function createCustomerService({
       if (payload.source_channel !== undefined) {
         patch.sourceChannel = normalizeSourceChannel(payload.source_channel);
       }
-      if (payload.tags !== undefined) patch.tags = normalizeTags(payload.tags);
+      const rawNormalizedTags =
+        payload.tags !== undefined ? normalizeTags(payload.tags) : undefined;
       if (payload.note !== undefined) patch.note = normalizeNote(payload.note);
       if (payload.has_prior_delivery_history !== undefined) {
         patch.hasPriorDeliveryHistory = Boolean(payload.has_prior_delivery_history);
@@ -671,6 +704,14 @@ export function createCustomerService({
           requireOwner: true,
           entityId: existing.id,
         });
+
+        if (rawNormalizedTags !== undefined) {
+          patch.tags = await resolveValidatedTags({
+            rawTags: rawNormalizedTags,
+            existingTags: existing.tags ?? [],
+            client,
+          });
+        }
 
         if (payload.primary_branch_id !== undefined) {
           if (!isAdmin) {
@@ -799,6 +840,11 @@ export function createCustomerService({
         const usernames = Array.from(
           new Set(rows.map((r) => String(r?.care_owner_username ?? "").trim()).filter(Boolean)),
         );
+        const allTags =
+          tagRepo?.listAll ? await tagRepo.listAll(client) : [];
+        const tagsByLowerName = new Map(
+          allTags.map((t) => [normalizeTagName(t.name).toLowerCase(), t]),
+        );
         const [activeBranches, users, existingCustomers] = client
           ? [
               await customerRepository.listActiveBranches(client),
@@ -820,6 +866,7 @@ export function createCustomerService({
           activeBranches,
           usersByUsername: new Map(users.map((u) => [String(u.username).toLowerCase(), u])),
           defaultBranchId: activeBranches[0]?.id ?? null,
+          tagsByLowerName: tagRepo?.listAll ? tagsByLowerName : null,
         });
       }
 

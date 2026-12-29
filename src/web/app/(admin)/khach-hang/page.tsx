@@ -11,12 +11,14 @@ import type {
 import { CustomerFilters } from "@/components/features/customers/CustomerFilters";
 import { CustomerFormModal } from "@/components/features/customers/CustomerFormModal";
 import { CustomerImportModal } from "@/components/features/customers/CustomerImportModal";
+import { CustomerTagManagerModal } from "@/components/features/customers/CustomerTagManagerModal";
 import { CustomerTable } from "@/components/features/customers/CustomerTable";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Pagination } from "@/components/ui/Pagination";
 import { StateView } from "@/components/ui/StateView";
 import { useCustomers } from "@/hooks/use-customers";
+import { useCustomerTags } from "@/hooks/use-customer-tags";
 import type { MappedApiError } from "@/lib/api-error";
 
 export default function CustomersPage() {
@@ -43,9 +45,19 @@ export default function CustomersPage() {
     submitting,
     saveCustomer,
   } = useCustomers();
+  const {
+    tags: customerTags,
+    loading: tagsLoading,
+    error: tagsError,
+    submitting: tagSubmitting,
+    reloadTags,
+    createTag,
+    updateTag,
+  } = useCustomerTags(meLoaded && !meError && canView);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [tagManagerOpen, setTagManagerOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerDirectoryItem | null>(null);
   const [apiError, setApiError] = useState<MappedApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -100,9 +112,14 @@ export default function CustomersPage() {
         {canView && (
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && (
-              <Button variant="secondary" onClick={() => router.push("/don-hang/lich-su/tao")}>
-                + Nhập đơn lịch sử
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => setTagManagerOpen(true)}>
+                  Quản lý danh mục nhãn
+                </Button>
+                <Button variant="secondary" onClick={() => router.push("/don-hang/lich-su/tao")}>
+                  + Nhập đơn lịch sử
+                </Button>
+              </>
             )}
             <Button variant="secondary" onClick={() => setImportOpen(true)}>
               Nhập từ CSV/Excel
@@ -143,6 +160,9 @@ export default function CustomersPage() {
             careOwners={careOwners}
             careOwnersError={careOwnersError}
             onRetryCareOwners={reloadCareOwners}
+            tags={customerTags}
+            tagsError={tagsError}
+            onRetryTags={() => void reloadTags()}
             showBranchSelect={isAdmin}
             showCareOwnerSelect={isAdmin}
             loading={loading || refreshing}
@@ -205,11 +225,39 @@ export default function CustomersPage() {
         careOwners={careOwners}
         careOwnersError={careOwnersError}
         onRetryCareOwners={reloadCareOwners}
+        tags={customerTags}
         submitting={submitting}
         apiError={apiError}
         onSubmit={handleSave}
         onClose={() => setModalOpen(false)}
       />
+
+      {isAdmin && (
+        <CustomerTagManagerModal
+          open={tagManagerOpen}
+          tags={customerTags}
+          loading={tagsLoading}
+          error={tagsError}
+          submitting={tagSubmitting}
+          onRetry={() => void reloadTags()}
+          onCreate={async (name) => {
+            const res = await createTag(name);
+            if (!res.ok) return { ok: false, error: res.error };
+            return { ok: true };
+          }}
+          onUpdate={async (id, payload) => {
+            const prevTag = customerTags.find((t) => t.id === id);
+            const res = await updateTag(id, payload);
+            if (!res.ok) return { ok: false, error: res.error };
+            if (payload.name !== undefined && prevTag && params.tag === prevTag.name) {
+              setParams((prev) => ({ ...prev, tag: res.res.tag.name, page: 1 }));
+            }
+            reload();
+            return { ok: true, updatedCount: res.res.updated_customers_count };
+          }}
+          onClose={() => setTagManagerOpen(false)}
+        />
+      )}
 
       <CustomerImportModal
         open={importOpen}

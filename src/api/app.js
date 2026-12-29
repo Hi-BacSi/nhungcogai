@@ -22,6 +22,7 @@ import { createBranchRepository } from "./repositories/branch.repository.js";
 import { createAuditLogRepository } from "./repositories/audit-log.repository.js";
 import { createProductRepository } from "./repositories/product.repository.js";
 import { createCustomerRepository } from "./repositories/customer.repository.js";
+import { createCustomerTagRepository } from "./repositories/customer-tag.repository.js";
 import { createOrderRepository } from "./repositories/order.repository.js";
 import { createPaymentRepository } from "./repositories/payment.repository.js";
 import { createDeliveryRepository } from "./repositories/delivery.repository.js";
@@ -41,6 +42,7 @@ import { createAuthService } from "./services/auth.service.js";
 import { createBranchService } from "./services/branch.service.js";
 import { createProductService } from "./services/product.service.js";
 import { createCustomerService } from "./services/customer.service.js";
+import { createCustomerTagService } from "./services/customer-tag.service.js";
 import { createOrderService } from "./services/order.service.js";
 import { createPaymentService } from "./services/payment.service.js";
 import { createDeliveryService } from "./services/delivery.service.js";
@@ -110,6 +112,8 @@ export function createApp(deps = {}) {
   const auditLogRepository = deps.auditLogRepository ?? createAuditLogRepository();
   const productRepository = deps.productRepository ?? createProductRepository();
   const customerRepository = deps.customerRepository ?? createCustomerRepository();
+  const customerTagRepository =
+    deps.customerTagRepository ?? (deps.customerRepository ? null : createCustomerTagRepository());
   const orderRepository = deps.orderRepository ?? createOrderRepository();
   const paymentRepository = deps.paymentRepository ?? createPaymentRepository();
   const deliveryRepository = deps.deliveryRepository ?? createDeliveryRepository();
@@ -155,9 +159,15 @@ export function createApp(deps = {}) {
   const productService = createProductService({ productRepository, auditLogRepository });
   const customerService = createCustomerService({
     customerRepository,
+    customerTagRepository,
     auditLogRepository,
     branchRepository,
   });
+  const customerTagService =
+    deps.customerTagService ??
+    (customerTagRepository
+      ? createCustomerTagService({ customerTagRepository, auditLogRepository })
+      : null);
   const orderService = createOrderService({
     orderRepository,
     customerRepository,
@@ -264,6 +274,7 @@ export function createApp(deps = {}) {
     branchService,
     productService,
     customerService,
+    customerTagService,
     orderService,
     paymentService,
     deliveryService,

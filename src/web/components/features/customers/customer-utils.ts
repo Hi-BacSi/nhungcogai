@@ -14,17 +14,6 @@ export const SOURCE_CHANNEL_LABELS: Record<string, string> = Object.fromEntries(
   SOURCE_CHANNEL_OPTIONS.map((item) => [item.value, item.label]),
 );
 
-export const PRESET_CUSTOMER_TAGS: string[] = [
-  "Khách VIP",
-  "Khách quen",
-  "Bạn founder",
-  "Khách sỉ / Đặt tiệc",
-  "Thích ít ngọt",
-  "Giao giờ hành chính",
-  "Giao cuối tuần",
-  "Khách văn phòng",
-];
-
 export const MAX_CUSTOMER_TAGS = 5;
 export const MAX_CUSTOMER_NOTE_LENGTH = 500;
 

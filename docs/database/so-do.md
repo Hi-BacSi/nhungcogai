@@ -277,7 +277,7 @@ Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `default_address` | `TEXT` | Có | `NULL` | Địa chỉ giao gần nhất |
 | `primary_branch_id` | `BIGINT` | Có | `NULL` | **v1.3 (`UC-35`)**: Chi nhánh chính của khách (bắt buộc khi tạo mới qua API; `NULL` ở DB chỉ để tương thích ngược trước backfill) |
 | `source_channel` | `TEXT` | Có | `NULL` | **v1.3 (`UC-35`)**: Nguồn khách: `ZALO` · `FACEBOOK` · `TIKTOK` · `REFERRAL` · `WALK_IN` · `OTHER` |
-| `tags` | `TEXT[]` | Không | `'{}'` | **v1.3 (`UC-35`)**: Danh sách nhãn thủ công (tối đa 5 nhãn; VD `Khách VIP`, `Bạn founder`, `Thích ít ngọt`) |
+| `tags` | `TEXT[]` | Không | `'{}'` | **v1.3 (`UC-35`)**: Danh sách nhãn thủ công (tối đa 5 nhãn; đồng bộ tên với bảng danh mục nhãn dùng chung `customer_tags`; VD `Khách VIP`, `Bạn founder`, `Thích ít ngọt`) |
 | `note` | `TEXT` | Có | `NULL` | **v1.3 (`UC-35`)**: Ghi chú cố định trên hồ sơ khách (tối đa 500 ký tự; hiển thị cả trên `SCR-06`) |
 | `has_prior_delivery_history` | `BOOLEAN` | Không | `false` | **v1.3 (`UC-35`)**: `true` nếu khách nhập sẵn đã từng mua giao hàng trước đây → `UC-09` không tự cấp `Freeship đơn đầu` |
 | `is_anonymized` | `BOOLEAN` | Không | `false` | **v1.3 (`UC-36`)**: Đánh dấu khách đã ẩn danh theo NĐ 13/2023 Cách A |
@@ -454,8 +454,8 @@ Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
 | `actor_user_id` | `BIGINT` | Có | `NULL` | Tài khoản thực hiện (`NULL` nếu chưa đăng nhập khi lỗi xác thực) |
 | `branch_id` | `BIGINT` | Có | `NULL` | Chi nhánh phát sinh (`NULL` nếu toàn hệ thống) |
-| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` · `LOYALTY_E8_SKIPPED` · `CARE_OUTCOME_RECORDED` · `CUSTOMER_CARE_PAUSED` · `CUSTOMER_CARE_RESUMED` · `CUSTOMER_CREATED` · `CUSTOMER_UPDATED` · `CUSTOMER_OWNER_CHANGED` · `CUSTOMER_ANONYMIZED` · `CUSTOMER_IMPORTED` · `LOYALTY_OPENING_BALANCE` · `HISTORICAL_ORDER_CREATED` · `USER_CREATED` · `USER_UPDATED` · `USER_STATUS_CHANGED` · `USER_PASSWORD_RESET` · `USER_SESSIONS_REVOKED` |
-| `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`, `inventory_losses`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `care_reminders`, `customers`, `users`, `user_branch_roles`, `user_sessions`) |
+| `action_type` | `TEXT` | Không | — | Mã loại sự kiện: `AUTH_DENIED` · `PRODUCT_PRICE_CHANGED` · `COMBO_CHANGED` · `ORDER_PAID_CANCELLED` · `FREESHIP_OVERRIDDEN` · `INVENTORY_ALLOCATED` · `INVENTORY_RETURNED` · `LOYALTY_EARNED` · `LOYALTY_REDEEMED` · `LOYALTY_REVERTED` · `LOYALTY_REVERT_CLAMPED` · `REPORT_EXPORTED` · `INVENTORY_LOSS_RECORDED` · `INVENTORY_LOSS_ADJUSTED` · `COD_REMITTANCE_RECORDED` · `OPERATING_EXPENSE_CREATED` · `OPERATING_EXPENSE_APPROVED` · `OPERATING_EXPENSE_REJECTED` · `MARKETING_EXPENSE_RECORDED` · `LOYALTY_E8_SKIPPED` · `CARE_OUTCOME_RECORDED` · `CUSTOMER_CARE_PAUSED` · `CUSTOMER_CARE_RESUMED` · `CUSTOMER_CREATED` · `CUSTOMER_UPDATED` · `CUSTOMER_OWNER_CHANGED` · `CUSTOMER_ANONYMIZED` · `CUSTOMER_IMPORTED` · `LOYALTY_OPENING_BALANCE` · `HISTORICAL_ORDER_CREATED` · `USER_CREATED` · `USER_UPDATED` · `USER_STATUS_CHANGED` · `USER_PASSWORD_RESET` · `USER_SESSIONS_REVOKED` · `INGREDIENT_CREATED` · `INGREDIENT_RECEIPT_RECORDED` · `INGREDIENT_STOCK_ADJUSTED` · `RECIPE_CREATED` · `RECIPE_UPDATED` · `CUSTOMER_TAG_CREATED` · `CUSTOMER_TAG_UPDATED` |
+| `entity_type` | `TEXT` | Không | — | Tên đối tượng (`products`, `product_combos`, `orders`, `production_batches`, `inventory_losses`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `care_reminders`, `customers`, `customer_tags`, `users`, `user_branch_roles`, `user_sessions`, `ingredients`, `ingredient_receipts`, `product_recipes`) |
 | `entity_id` | `BIGINT` | Có | `NULL` | ID đối tượng bị tác động |
 | `before_value` | `JSONB` | Có | `NULL` | Giá trị trước thay đổi |
 | `after_value` | `JSONB` | Có | `NULL` | Giá trị sau thay đổi |
@@ -465,7 +465,7 @@ Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | `deleted_at` | `timestamptz` | Có | `NULL` | Bắt buộc `NULL` (append-only) |
 
 - **Khóa ngoại:** `fk_audit_logs_actor_user_id: actor_user_id → users(id) ON DELETE RESTRICT`, `fk_audit_logs_branch_id: branch_id → branches(id) ON DELETE RESTRICT`.
-- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE', 'HISTORICAL_ORDER_CREATED', 'USER_CREATED', 'USER_UPDATED', 'USER_STATUS_CHANGED', 'USER_PASSWORD_RESET', 'USER_SESSIONS_REVOKED', 'INGREDIENT_CREATED', 'INGREDIENT_RECEIPT_RECORDED', 'INGREDIENT_STOCK_ADJUSTED', 'RECIPE_CREATED', 'RECIPE_UPDATED'))`.
+- **Ràng buộc:** `pk_audit_logs: PRIMARY KEY (id)`, `ck_audit_logs_not_soft_deleted: CHECK (deleted_at IS NULL)`, `ck_audit_logs_entity_type_not_blank: CHECK (length(trim(entity_type)) > 0)`, `ck_audit_logs_action_type: CHECK (action_type IN ('AUTH_DENIED', 'PRODUCT_PRICE_CHANGED', 'COMBO_CHANGED', 'ORDER_PAID_CANCELLED', 'FREESHIP_OVERRIDDEN', 'INVENTORY_ALLOCATED', 'INVENTORY_RETURNED', 'LOYALTY_EARNED', 'LOYALTY_REDEEMED', 'LOYALTY_REVERTED', 'LOYALTY_REVERT_CLAMPED', 'REPORT_EXPORTED', 'INVENTORY_LOSS_RECORDED', 'INVENTORY_LOSS_ADJUSTED', 'COD_REMITTANCE_RECORDED', 'OPERATING_EXPENSE_CREATED', 'OPERATING_EXPENSE_APPROVED', 'OPERATING_EXPENSE_REJECTED', 'MARKETING_EXPENSE_RECORDED', 'LOYALTY_E8_SKIPPED', 'CARE_OUTCOME_RECORDED', 'CUSTOMER_CARE_PAUSED', 'CUSTOMER_CARE_RESUMED', 'CUSTOMER_CREATED', 'CUSTOMER_UPDATED', 'CUSTOMER_OWNER_CHANGED', 'CUSTOMER_ANONYMIZED', 'CUSTOMER_IMPORTED', 'LOYALTY_OPENING_BALANCE', 'HISTORICAL_ORDER_CREATED', 'USER_CREATED', 'USER_UPDATED', 'USER_STATUS_CHANGED', 'USER_PASSWORD_RESET', 'USER_SESSIONS_REVOKED', 'INGREDIENT_CREATED', 'INGREDIENT_RECEIPT_RECORDED', 'INGREDIENT_STOCK_ADJUSTED', 'RECIPE_CREATED', 'RECIPE_UPDATED', 'CUSTOMER_TAG_CREATED', 'CUSTOMER_TAG_UPDATED'))`.
 
 - **Chỉ mục:** _Không đánh index phụ ở Bản đầu vì `UC-34` chỉ ghi nền (`append-only`), chưa có màn hình/API đọc lọc._
 
@@ -770,6 +770,23 @@ Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 - **Khóa ngoại:** `production_batch_id → production_batches(id)`, `ingredient_id → ingredients(id)`, `ingredient_receipt_id → ingredient_receipts(id)`, `recipe_id → product_recipes(id)`.
 - **Chỉ mục:** `uq_production_batch_ingredients_batch_receipt` (`UNIQUE (production_batch_id, ingredient_receipt_id) WHERE deleted_at IS NULL`), `idx_production_batch_ingredients_batch`.
 
+### 3.31 `customer_tags` — Danh mục nhãn khách hàng dùng chung *(cập nhật 2026-12-29, `UC-35`)*
+
+| Cột | Kiểu | Null | Mặc định | Mô tả |
+|---|---|---|---|---|
+| `id` | `BIGSERIAL` | Không | Tự tăng | Khóa chính |
+| `name` | `TEXT` | Không | — | Tên nhãn đã trim (`1..50` ký tự); seed sẵn 8 nhãn chuẩn (`Khách VIP`, `Khách quen`, `Bạn founder`, `Khách sỉ / Đặt tiệc`, `Thích ít ngọt`, `Giao giờ hành chính`, `Giao cuối tuần`, `Khách văn phòng`) |
+| `is_active` | `BOOLEAN` | Không | `true` | `true` = `Đang dùng` (cho phép chọn gắn mới); `false` = `Ngưng dùng` (giữ nguyên trên hồ sơ khách cũ và vẫn lọc được, ẩn khỏi lựa chọn gắn mới; không xóa cứng) |
+| `created_by_user_id` | `BIGINT` | Có | `NULL` | Người tạo nhãn (`NULL` với 8 nhãn seed sẵn) |
+| `created_at` | `timestamptz` | Không | `NOW()` | Thời điểm tạo |
+| `updated_at` | `timestamptz` | Không | `NOW()` | Thời điểm cập nhật |
+| `deleted_at` | `timestamptz` | Có | `NULL` | Xóa mềm |
+
+- **Khóa ngoại:** `fk_customer_tags_created_by_user_id: created_by_user_id → users(id) ON DELETE RESTRICT`.
+- **Ràng buộc:** `pk_customer_tags: PRIMARY KEY (id)`, `ck_customer_tags_name_length: CHECK (length(trim(name)) BETWEEN 1 AND 50)`.
+- **Chỉ mục:** `uq_customer_tags_name_active` (`UNIQUE (LOWER(TRIM(name))) WHERE deleted_at IS NULL`), `idx_customer_tags_active_name` (`(is_active, LOWER(name)) WHERE deleted_at IS NULL`).
+- **Đồng bộ với `customers.tags`:** giữ nguyên `customers.tags TEXT[] NOT NULL DEFAULT '{}'` + `ck_customers_tags_max` (`<= 5` nhãn) + `idx_customers_tags_gin`; khi `ADMIN` sửa tên nhãn qua `PATCH /api/customer-tags/:id` (`A → B`), đồng bộ `array_replace(customers.tags, A, B)` kèm khử trùng (`DISTINCT`) trên các hồ sơ khách chưa ẩn danh (`is_anonymized = false`) đang mang nhãn `A` trong cùng transaction.
+
 ---
 
 ## 4. Sơ đồ thực thể (Mermaid ERD)
@@ -787,6 +804,7 @@ erDiagram
     users ||--o{ production_batches : creates
 
     users ||--o{ customers : cares_for
+    users ||--o{ customer_tags : creates
     branches ||--o{ orders : fulfills
     customers ||--o{ orders : places
     users ||--o{ orders : handles
@@ -936,6 +954,8 @@ erDiagram
 | `uq_product_recipes_branch_product_active` | `product_recipes(branch_id, product_id) WHERE is_active = true AND deleted_at IS NULL` | Partial Unique | `UC-39`, `UC-04`: tối đa 1 định mức active cho `(chi nhánh, sản phẩm)` |
 | `uq_recipe_items_recipe_ingredient_active` | `recipe_items(recipe_id, ingredient_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-39`: mỗi nguyên liệu tối đa 1 dòng trong định mức |
 | `uq_production_batch_ingredients_batch_receipt` | `production_batch_ingredients(production_batch_id, ingredient_receipt_id) WHERE deleted_at IS NULL` | Partial Unique | `UC-04`: chống ghi trùng snapshot lô cho cùng mẻ |
+| `uq_customer_tags_name_active` | `customer_tags(LOWER(TRIM(name))) WHERE deleted_at IS NULL` | Partial Unique | `UC-35`: chặn trùng tên nhãn khách không phân biệt hoa/thường & khoảng trắng đầu/cuối trên toàn danh mục (`BIZ-018`) |
+| `idx_customer_tags_active_name` | `customer_tags(is_active, LOWER(name)) WHERE deleted_at IS NULL` | Partial Index | `UC-35`: nạp danh mục nhãn `Đang dùng` cho form tạo/sửa khách và toàn bộ danh mục (kể cả `Ngưng dùng`) cho bộ lọc `SCR-16` |
 
 ---
 
@@ -1017,6 +1037,20 @@ erDiagram
 
 ---
 
+## 5H. Kế hoạch file migration mới cho nâng cấp danh mục nhãn khách (`011_v1_3_customer_tags`, không sửa `001`–`010`)
+
+> **Ràng buộc tương thích ngược:** giữ nguyên tuyệt đối `001`–`010`. Migration `011` **thuần bổ sung** 1 bảng mới `customer_tags` (`30 → 31 bảng`), seed sẵn 8 nhãn chuẩn đang dùng (`Khách VIP`, `Khách quen`, `Bạn founder`, `Khách sỉ / Đặt tiệc`, `Thích ít ngọt`, `Giao giờ hành chính`, `Giao cuối tuần`, `Khách văn phòng`, `is_active = true`, `created_by_user_id = NULL`), giữ nguyên `customers.tags TEXT[]` và mở rộng `ck_audit_logs_action_type` từ 40 lên **42 mã** (`CUSTOMER_TAG_CREATED`, `CUSTOMER_TAG_UPDATED`). Các `CHECK` chỉ nới rộng theo chiều bao trên tập cũ → mã nguồn `v1.7.1` vẫn tương thích 100%.
+
+- **Tệp `src/api/db/migrations/011_v1_3_customer_tags.up.sql`:**
+  1. `CREATE TABLE customer_tags` (`id`, `name`, `is_active`, `created_by_user_id`, `created_at`, `updated_at`, `deleted_at`) + `pk_customer_tags`, `fk_customer_tags_created_by_user_id`, `ck_customer_tags_name_length`.
+  2. Tạo `uq_customer_tags_name_active` (`UNIQUE (LOWER(TRIM(name))) WHERE deleted_at IS NULL`) và `idx_customer_tags_active_name` (`(is_active, LOWER(name)) WHERE deleted_at IS NULL`).
+  3. Seed idempotent 8 nhãn chuẩn vào `customer_tags` (`ON CONFLICT DO NOTHING` theo `uq_customer_tags_name_active`).
+  4. `ALTER TABLE audit_logs`: thay `ck_audit_logs_action_type` mở rộng 40 → **42 mã** (`+CUSTOMER_TAG_CREATED`, `+CUSTOMER_TAG_UPDATED`).
+- **Tệp `src/api/db/migrations/011_v1_3_customer_tags.down.sql`:** khôi phục `ck_audit_logs_action_type` về 40 mã; `DROP TABLE customer_tags` (giữ nguyên cột `customers.tags`).
+- **Kiểm chứng:** chạy `up → down → up` trên PostgreSQL 16 tạm (`10 → 11 → 10 → 11` migration), xác nhận 31 bảng, 8 nhãn seed và 42 mã `audit_logs`.
+
+---
+
 ## 6. Quyết định thiết kế đã chốt (2026-12-13, bổ sung 2026-12-14)
 
 > Các quyết định kỹ thuật sau đã được Chủ dự án xác nhận ngày 2026-12-13 làm chuẩn viết migration SQL ở Giai đoạn 4.
@@ -1058,3 +1092,4 @@ erDiagram
 | 2026-12-23 | **Nâng lên v1.5 (`UC-33` — Cấp, thu hồi tài khoản nhân sự và phân quyền chức vụ):** không thêm bảng/cột mới (vẫn **24 bảng**, dùng sẵn `users`, `roles`, `user_branch_roles`, `user_sessions`); mở rộng `ck_audit_logs_action_type` 30 → **35 mã** (`USER_CREATED`, `USER_UPDATED`, `USER_STATUS_CHANGED`, `USER_PASSWORD_RESET`, `USER_SESSIONS_REVOKED`); tạo `008_v1_5_user_management.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`6A`):** cập nhật `roles` (`ACCOUNTANT`: `is_global_scope_required = false`, `is_single_branch_required = true`); chuyển các dòng `user_branch_roles` đang hoạt động có `ACCOUNTANT / GLOBAL` sang `BRANCH / SG`; vẫn **24 bảng**, tạo `009_v1_6_accountant_branch_scope.{up,down}.sql` idempotent tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-24 | **Nâng lên v1.7 (Kho nguyên liệu & Định mức công thức — `1B–8A`):** thêm 6 bảng (`ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients`) → **30 bảng**; mở rộng `production_batches` (`recipe_id`, `ingredient_cost_source`, `funding_source = INGREDIENT_STOCK`), `cashbook_entries` (`INGREDIENT_RECEIPT`), `audit_logs` 35 → **40 mã**; tạo `010_v1_7_ingredient_inventory_recipes.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-29 | **Nâng cấp danh mục nhãn khách hàng dùng chung (`UC-35`, Mức 2):** thêm bảng `customer_tags` (30 → **31 bảng**), seed 8 nhãn chuẩn, ràng buộc `uq_customer_tags_name_active` (`LOWER(TRIM(name))`) + `idx_customer_tags_active_name`; giữ nguyên `customers.tags TEXT[]`; mở rộng `ck_audit_logs_action_type` 40 → **42 mã** (`CUSTOMER_TAG_CREATED`, `CUSTOMER_TAG_UPDATED`); tạo `011_v1_3_customer_tags.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
