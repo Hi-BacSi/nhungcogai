@@ -13,9 +13,9 @@
 | | |
 |---|---|
 | **Phiên bản** | 1.7 (Bản đầu + Phạm vi v1.1 + Phạm vi v1.2 + Phạm vi v1.3 + Phạm vi v1.4 + Phạm vi v1.5 + Phạm vi v1.7) |
-| **Cập nhật lần cuối** | 2026-12-24 |
+| **Cập nhật lần cuối** | 2026-12-29 |
 | **Phạm vi** | 8 UC Must (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) + 4 UC v1.1 (`UC-07`, `UC-31`, `UC-29`, `UC-30`) + 2 UC v1.2 (`UC-25`, `UC-26`) + 2 UC v1.3 (`UC-35`, `UC-36`) + 1 UC v1.4 (`UC-37`) + 1 UC v1.5 (`UC-33`) + 2 UC v1.7 (`UC-38`, `UC-39`) + log nền `UC-34` |
-| **Số endpoint** | **76 dòng quyền ↔ 75 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1; thêm 6 endpoint Phạm vi v1.2; thêm 8 endpoint Phạm vi v1.3; thêm 1 endpoint Phạm vi v1.4 — `POST /api/orders/historical` — 8 endpoint Phạm vi v1.5 — `UC-33` — và 7 endpoint Phạm vi v1.7 — `UC-38`, `UC-39`) |
+| **Số endpoint** | **79 dòng quyền ↔ 78 cặp `METHOD + PATH` duy nhất** (`POST /api/orders/:id/cancel` xuất hiện 2 lần: đơn chưa thu tiền vs đơn đã thu tiền; thêm `POST /api/auth/refresh` theo [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md); thêm 13 endpoint Phạm vi v1.1; thêm 6 endpoint Phạm vi v1.2; thêm 8 endpoint Phạm vi v1.3; thêm 1 endpoint Phạm vi v1.4 — `POST /api/orders/historical` — 8 endpoint Phạm vi v1.5 — `UC-33` — 7 endpoint Phạm vi v1.7 — `UC-38`, `UC-39` — và 3 endpoint danh mục nhãn dùng chung `UC-35` Mức 2 — `GET/POST/PATCH /api/customer-tags`) |
 | **Liên quan** | [use-case.md](usecase/use-case.md) · [nghiep-vu.md](usecase/nghiep-vu.md) · [man-hinh.md](man-hinh.md) · [phan-quyen.md](phan-quyen.md) · [bang-ma-loi.md](bang-ma-loi.md) · [database/so-do.md](database/so-do.md) · [kien-truc.md](kien-truc.md) · [ADR 001](adr/001-chon-cong-nghe.md) · [ADR 002](adr/002-doi-co-che-xac-thuc-jwt.md) |
 
 ---

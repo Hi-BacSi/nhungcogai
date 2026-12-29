@@ -1,12 +1,12 @@
 # Sơ đồ dữ liệu — Những Cô Gái (v1.0 + v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.7)
 
 > Nguồn sự thật về **dữ liệu được lưu những gì và quan hệ ra sao** cho **8 Use Case BẢN ĐẦU** (`UC-01`, `UC-02`, `UC-04`, `UC-06`, `UC-09`, `UC-14`, `UC-16`, `UC-32`) kèm log nền `UC-34`, **mở rộng cho 4 Use Case Phạm vi v1.1** (`UC-07`, `UC-31`, `UC-29`, `UC-30`), **Phạm vi v1.2 (`UC-25`, `UC-26`)**, **Phạm vi v1.3 (`UC-35`, `UC-36`)**, **Phạm vi v1.4 (`UC-37`)**, **Phạm vi v1.5 (`UC-33`)** và **Phạm vi v1.7 (`UC-38`, `UC-39`)**
-> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`**; v1.4 tạo **`007_v1_4_historical_orders`**; v1.5 tạo **`008_v1_5_user_management`**; v1.6 tạo **`009_v1_6_accountant_branch_scope`**; v1.7 tạo **`010_v1_7_ingredient_inventory_recipes`** (thuần bổ sung, không sửa `001`–`009`, tương thích ngược 100% khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
+> v1.0 đã tạo migration `001_init_auth_and_audit` và `002_init_orders_and_catalog`; v1.1 tạo **migration `003_v1_1_losses_cashbook_expenses`**; v1.2 tạo **migration `004_v1_2_care_reminders`** và **`005_v1_2_customer_care_logs`**; v1.3 tạo **migration `006_v1_3_customer_management`**; v1.4 tạo **`007_v1_4_historical_orders`**; v1.5 tạo **`008_v1_5_user_management`**; v1.6 tạo **`009_v1_6_accountant_branch_scope`**; v1.7 tạo **`010_v1_7_ingredient_inventory_recipes`**; nâng cấp danh mục nhãn `UC-35` Mức 2 tạo **`011_v1_3_customer_tags`** (thuần bổ sung, không sửa `001`–`010`, tương thích ngược 100% khi rollback container). Mọi thay đổi cấu trúc trái với [ADR 001](../adr/001-chon-cong-nghe.md) phải có ADR mới trước khi viết migration.
 
 | | |
 |---|---|
 | **Phiên bản** | 1.7 (Bản đầu + Đợt nâng cấp v1.1 + v1.2 + v1.3 + v1.4 + v1.5 + v1.6 + v1.7) |
-| **Cập nhật lần cuối** | 2026-12-24 |
+| **Cập nhật lần cuối** | 2026-12-29 |
 | **Hệ quản trị** | PostgreSQL 16 (theo [ADR 001](../adr/001-chon-cong-nghe.md)) |
 | **Múi giờ chuẩn** | `timestamptz` (lưu UTC, hiển thị/tính ngày theo `Asia/Ho_Chi_Minh`) |
 
@@ -14,7 +14,7 @@
 
 ## 1. Danh sách bảng & quan hệ `1-n`, `n-n` (suy từ 8 UC BẢN ĐẦU)
 
-Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ sung ở v1.1**: `inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations` + **2 bảng mới bổ sung ở v1.2**: `care_reminders`, `customer_care_logs` + **6 bảng mới bổ sung ở v1.7**: `ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches`, `batch_allocations`, `inventory_losses`, `operating_expenses`, `marketing_expense_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
+Hệ thống hiện gồm **31 bảng** (16 bảng v1.0 + **6 bảng mới bổ sung ở v1.1**: `inventory_losses`, `cashbook_entries`, `cod_remittances`, `operating_expenses`, `marketing_expenses`, `marketing_expense_allocations` + **2 bảng mới bổ sung ở v1.2**: `care_reminders`, `customer_care_logs` + **6 bảng mới bổ sung ở v1.7**: `ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients` + **1 bảng mới bổ sung cho UC-35 Mức 2**: `customer_tags`). `UC-32` (Báo cáo lãi lỗ) tổng hợp trực tiếp từ `order_payments`, `orders`, `production_batches`, `batch_allocations`, `inventory_losses`, `operating_expenses`, `marketing_expense_allocations` theo chi nhánh, chưa cần bảng tổng hợp riêng.
 
 | # | Tên bảng | Use Case liên quan | Vai trò | Số dòng dự kiến (v1.0) | Ghi chú |
 |---|---|---|---|---|---|
@@ -48,6 +48,7 @@ Hệ thống hiện gồm **30 bảng** (16 bảng v1.0 + **6 bảng mới bổ 
 | 28 | `product_recipes` | `UC-39`, `UC-04` | **Định mức công thức theo `(chi nhánh, sản phẩm)`** | 1–5 | `standard_output_quantity` mặc định 63; sửa trực tiếp (`5A`) |
 | 29 | `recipe_items` | `UC-39` | **Dòng nguyên liệu của định mức** | 4–15 | `quantity_per_batch NUMERIC(12,3) > 0`; unique active `(recipe_id, ingredient_id)` |
 | 30 | `production_batch_ingredients` | `UC-04`, `UC-32` | **Snapshot nguyên liệu/lô đã xuất của mẻ** (append-only) | 4–15/mẻ | Lưu `quantity_used`, `unit_cost_vnd`, `total_cost_vnd` theo từng lô FIFO (`1B`) |
+| 31 | `customer_tags` | `UC-35`, `UC-36` | **Danh mục nhãn khách hàng dùng chung** (thay `PRESET_CUSTOMER_TAGS`) | 8–50 | Seed sẵn 8 nhãn; unique active `LOWER(TRIM(name))`; không xóa cứng (`is_active = false`) |
 
 ### Bảng tóm tắt các quan hệ `1-n` và `n-n`
 

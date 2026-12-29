@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** nhánh `feat/quan-ly-danh-muc-nhan-khach` (cắt từ `main` `e17f8f8`) đã commit mốc xanh `7f7909b` (`customer_tags` Mức 2 cho `UC-35`/`SCR-16`, migration `011`, backend 3 lớp, frontend `<= 60` dòng, 540/540 unit+int & 61/61 E2E xanh) + `124ceca` (chờ `/login` sau `clearCookies` ở `v1-7-1`), chưa `git push`.
-- **Việc tiếp theo:** chờ duyệt `git push -u origin feat/quan-ly-danh-muc-nhan-khach` để mở PR vào `main`; nộp `https://nhungcogai.com/sitemap.xml` lên Google Search Console & Bing, dọn nợ `TD-035`–`TD-039`.
-- **Lưu ý nóng:** Không sửa `001`–`011`; không gọi trùng `GET /api/customer-tags` (1 lần ở cấp trang); `git push` chờ xác nhận; `npm test`/Docker/Playwright và `git` ghi chạy ngoài sandbox; sau Playwright phải `npm run build` lại trước `next start`; không hardcode ngày tuyệt đối trong test; không tạo trùng site `nhungcogai.com` trên UI 1Panel.
+- **Đang dừng ở đâu:** `main` (`e822d87`, đã merge PR #58 & Go-Live Staging + Production `/srv/nhungcogai-prod` chạy `customer_tags` Mức 2 cho `UC-35`/`SCR-16` + Migration `011`, 540/540 unit+int & 61/61 E2E xanh, `3/3` container `(healthy)`, đường lùi `e17f8f8`).
+- **Việc tiếp theo:** nộp `https://nhungcogai.com/sitemap.xml` lên Google Search Console & Bing; dọn nợ `TD-035`–`TD-039` hoặc triển khai tính năng tiếp theo.
+- **Lưu ý nóng:** Không sửa `001`–`011`; không gọi trùng `GET /api/customer-tags` (1 lần ở cấp trang); hỏi xác nhận trước `git push`/đụng DB thật; `npm test`/Docker/Playwright và `git` ghi chạy ngoài sandbox; sau Playwright phải `npm run build` lại trước `next start`; không hardcode ngày tuyệt đối trong test; không tạo trùng site `nhungcogai.com` trên UI 1Panel.
