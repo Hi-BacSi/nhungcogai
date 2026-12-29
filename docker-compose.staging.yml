@@ -63,6 +63,7 @@ services:
       NEXT_PUBLIC_API_URL: "/api"
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      NODE_OPTIONS: "--dns-result-order=ipv4first --no-network-family-autoselection"
     # Cổng 3000 đang có obsidian-web trên VPS, nên map loopback 127.0.0.1:3003 -> 3000.
     ports:
       - "127.0.0.1:3003:3000"
