@@ -29,6 +29,8 @@ function mapReceipt(row) {
     remaining_quantity: Number(row.remaining_quantity),
     unit_cost_vnd: Number(row.unit_cost_vnd),
     total_cost_vnd: Number(row.total_cost_vnd),
+    is_within_edit_window:
+      row.is_within_edit_window === undefined ? undefined : Boolean(row.is_within_edit_window),
   };
 }
 
@@ -80,7 +82,8 @@ const RECEIPT_SELECT = `
          r.quantity_received::float8 AS quantity_received,
          r.remaining_quantity::float8 AS remaining_quantity,
          r.unit_cost_vnd, r.total_cost_vnd, r.funding_source,
-         r.payment_channel, r.note, r.created_at
+         r.payment_channel, r.note, r.created_at,
+         (NOW() - r.created_at <= INTERVAL '60 minutes') AS is_within_edit_window
   FROM ingredient_receipts r
   JOIN branches b ON b.id = r.branch_id
   JOIN ingredients i ON i.id = r.ingredient_id
@@ -272,6 +275,62 @@ export function createIngredientRepository(deps = {}) {
       const runner = client ?? requirePool();
       const { rows } = await runner.query(`${RECEIPT_SELECT} WHERE r.id = $1`, [id]);
       return mapReceipt(rows[0]);
+    },
+
+    async findReceiptByIdForUpdate(id, client) {
+      const { rows } = await client.query(
+        `SELECT id, branch_id, ingredient_id, created_by_user_id, receipt_code, received_date,
+                quantity_received::float8 AS quantity_received,
+                remaining_quantity::float8 AS remaining_quantity,
+                unit_cost_vnd, total_cost_vnd, funding_source, payment_channel, note, created_at,
+                (NOW() - created_at <= INTERVAL '60 minutes') AS is_within_edit_window
+         FROM ingredient_receipts
+         WHERE id = $1 AND deleted_at IS NULL
+         FOR UPDATE`,
+        [id],
+      );
+      return mapReceipt(rows[0]);
+    },
+
+    async hasReceiptUsage(receiptId, client) {
+      const { rows } = await client.query(
+        `SELECT (
+           EXISTS (SELECT 1 FROM production_batch_ingredients
+                   WHERE ingredient_receipt_id = $1 AND deleted_at IS NULL)
+           OR EXISTS (SELECT 1 FROM ingredient_stock_movements
+                      WHERE ingredient_receipt_id = $1
+                        AND deleted_at IS NULL
+                        AND (movement_type = 'ISSUE_BATCH'
+                             OR (movement_type = 'ADJUSTMENT'
+                                 AND COALESCE(reason_code, '') NOT IN ('RECEIPT_UPDATED', 'RECEIPT_DELETED'))))
+         ) AS used`,
+        [receiptId],
+      );
+      return Boolean(rows[0]?.used);
+    },
+
+    async updateReceipt(id, patch, client) {
+      const { fields, params } = buildUpdateSet(patch);
+      fields.push("updated_at = NOW()");
+      params.push(id);
+      const { rows } = await client.query(
+        `UPDATE ingredient_receipts SET ${fields.join(", ")}
+         WHERE id = $${params.length} AND deleted_at IS NULL
+         RETURNING id`,
+        params,
+      );
+      return rows[0]?.id ? Number(rows[0].id) : null;
+    },
+
+    async softDeleteReceipt(id, client) {
+      const { rows } = await client.query(
+        `UPDATE ingredient_receipts
+         SET deleted_at = NOW(), remaining_quantity = 0, updated_at = NOW()
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id`,
+        [id],
+      );
+      return rows[0]?.id ? Number(rows[0].id) : null;
     },
 
     async findReceiptsForUpdate({ branchId, ingredientId, receiptId = null }, client) {

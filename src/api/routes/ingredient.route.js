@@ -107,6 +107,19 @@ const createReceiptBodySchema = z
   })
   .strict();
 
+const updateReceiptBodySchema = z
+  .object({
+    ingredient_id: z.number().int().positive().optional(),
+    received_date: z.string().trim().min(1).optional(),
+    quantity_received: z.number().optional(),
+    unit_cost_vnd: z.number().int().optional(),
+    funding_source: z.enum(["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"]).optional(),
+    payment_channel: z.enum(["CASH", "BANK_TRANSFER"]).optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+  })
+  .strict()
+  .refine((obj) => Object.keys(obj).length > 0, "Cần ít nhất 1 trường để cập nhật.");
+
 const listStockQuerySchema = z
   .object({
     branch_id: z.string().trim().regex(/^[1-9]\d*$/).transform(Number).optional(),
@@ -192,6 +205,7 @@ export function createIngredientReceiptRouter({ ingredientService, authn, authz 
     entityType: "ingredient_receipts",
   });
 
+  // GET danh sách phiếu nhập
   router.get("/", authn, readGuard, validateQuery(listReceiptsQuerySchema), async (req, res, next) => {
     try {
       const result = await ingredientService.listReceipts({
@@ -213,6 +227,7 @@ export function createIngredientReceiptRouter({ ingredientService, authn, authz 
     }
   });
 
+  // POST tạo phiếu nhập mới
   router.post("/", authn, writeGuard, validateBody(createReceiptBodySchema), async (req, res, next) => {
     try {
       const created = await ingredientService.createReceipt({
@@ -225,7 +240,55 @@ export function createIngredientReceiptRouter({ ingredientService, authn, authz 
     }
   });
 
+  // PATCH sửa phiếu nhập
+  router.patch(
+    "/:id",
+    authn,
+    writeGuard,
+    validateParams(idParamSchema),
+    validateBody(updateReceiptBodySchema),
+    makeUpdateReceiptHandler(ingredientService),
+  );
+
+  // DELETE xóa mềm phiếu nhập
+  router.delete(
+    "/:id",
+    authn,
+    writeGuard,
+    validateParams(idParamSchema),
+    makeDeleteReceiptHandler(ingredientService),
+  );
+
   return router;
+}
+
+function makeUpdateReceiptHandler(ingredientService) {
+  return async (req, res, next) => {
+    try {
+      const result = await ingredientService.updateReceipt({
+        authUser: req.user,
+        receiptId: req.params.id,
+        payload: req.body,
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+function makeDeleteReceiptHandler(ingredientService) {
+  return async (req, res, next) => {
+    try {
+      const result = await ingredientService.deleteReceipt({
+        authUser: req.user,
+        receiptId: req.params.id,
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 }
 
 /** Tạo router `/api/ingredient-stock`. */

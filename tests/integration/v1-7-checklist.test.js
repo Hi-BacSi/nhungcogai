@@ -8,12 +8,15 @@ import { createApp } from "../../src/api/app.js";
 import { AUDIT_ACTIONS } from "../../src/api/config/roles.js";
 import { closePool } from "../../src/api/db/pool.js";
 import { runMigrations } from "../../src/api/db/migrate.js";
+import { formatLocalDateYmd } from "../../src/api/lib/date-vn.js";
 import { runAuthSeed } from "../../seed/001_auth_seed.js";
 
 const CONTAINER_NAME = "ncg-pg16-v17-int";
 const DB_PORT = "55434";
 const DB_URL = `postgres://ncg_e2e:ncg_e2e@127.0.0.1:${DB_PORT}/ncg_e2e`;
 const PASSWORD = "MatKhauDev@123";
+const TODAY = formatLocalDateYmd(new Date());
+const MONTH_START = `${TODAY.slice(0, 7)}-01`;
 
 let app;
 let pool;
@@ -254,7 +257,7 @@ describe("Checklist v1.7 — Kho nguyên liệu & Định mức", () => {
         ],
       });
       const batchRes = await request(app).post("/api/batches").set("Cookie", bepCookie).send({
-        product_id: productId, cooked_date: "2026-12-20", initial_quantity: 64, ingredient_cost_source: "RECIPE",
+        product_id: productId, cooked_date: TODAY, initial_quantity: 64, ingredient_cost_source: "RECIPE",
       });
       expect(batchRes.status).toBe(201);
       // 64 hũ * 1000 + 2.032 * 10000 = 64000 + 20320 = 84320 -> unit 1318
@@ -266,7 +269,7 @@ describe("Checklist v1.7 — Kho nguyên liệu & Định mức", () => {
         items: [{ product_id: productId, paid_quantity: 5 }],
       });
       expect(saleRes.status).toBe(201);
-      const pnl = await request(app).get("/api/reports/pnl?from=2026-12-01&to=2026-12-31").set("Cookie", adminCookie);
+      const pnl = await request(app).get(`/api/reports/pnl?from=${MONTH_START}&to=${TODAY}`).set("Cookie", adminCookie);
       expect(pnl.status).toBe(200);
       expect(pnl.body.branches.SG.cogs_vnd).toBe(6590);
     });
