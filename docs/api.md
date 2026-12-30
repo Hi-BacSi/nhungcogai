@@ -170,7 +170,7 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 
 ---
 
-## 2. Bảng ánh xạ endpoint (88 dòng bảng ↔ 87 cặp `METHOD + PATH` duy nhất ↔ 69 key `paths` OpenAPI)
+## 2. Bảng ánh xạ endpoint (90 dòng bảng ↔ 89 cặp `METHOD + PATH` duy nhất ↔ 70 key `paths` OpenAPI)
 
 > **Đọc bảng:** mỗi dòng = 1 hàng trong ma trận [phan-quyen.md](phan-quyen.md). Cột **Vai trò** dùng mã chức vụ kỹ thuật: `ADMIN` (Chủ shop), `SALE_CSKH` (Sale & CSKH), `BRANCH_OPS` (Vận hành chi nhánh), `SHIPPER` (Giao hàng), `ACCOUNTANT` (Kế toán).
 >
@@ -289,7 +289,7 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 
 > **Ghi chú Mức 2 `UC-31` (`POST /api/cashbook/opening-balances`):** (a) khai báo route này **trước** middleware chặn `E7` trên `/api/cashbook/*` để không bị wildcard trả `403 AUTH-002`; (b) cho phép chi nhánh `ACTIVE` và `NOT_OPENED` (chuẩn bị khai trương), không tính vào báo cáo lãi lỗ `UC-32`; (c) mọi yêu cầu sửa tay trên `/api/cashbook/summary`, `/api/cashbook/entries` và `PUT/PATCH/DELETE /api/cashbook/opening-balances` vẫn bị chặn `E7` (`403 AUTH-002` + `AUTH_DENIED`).
 
-### 2.11 `UC-29` — Ghi nhận chi phí vận hành chi nhánh *(v1.1)*
+### 2.11 `UC-29` — Ghi nhận chi phí vận hành chi nhánh *(v1.1, Mức 2 Admin sửa/xóa)*
 
 | Mã UC | Phương thức | Đường dẫn | Dữ liệu vào | Dữ liệu ra | Mã thành công | Các mã lỗi | Vai trò được gọi |
 |---|---|---|---|---|---|---|---|
@@ -297,6 +297,8 @@ Tra cứu khách hàng khi lên đơn (`UC-09`, `SCR-06`/`SCR-10`) là **tìm ki
 | `UC-29` | `POST` | `/api/operating-expenses` | `{ branch_id?, category, expense_date, amount_vnd, funding_source, payment_channel?, note? }` | `OperatingExpense` (`status = PENDING_APPROVAL`) + `audit_logs` `OPERATING_EXPENSE_CREATED` | `201` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004` | `ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403` |
 | `UC-29` | `POST` | `/api/operating-expenses/:id/approve` | *(không body)* | `{ ...OperatingExpense, status: "APPROVED", cashbook_entry_id? }` + `audit_logs` `OPERATING_EXPENSE_APPROVED` — trừ quỹ chi nhánh nếu `BRANCH_FUND` (kiểm số dư → `BIZ-015`); `ACCOUNTANT` chỉ duyệt phiếu thuộc đúng 1 chi nhánh được gán, phiếu chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED` | `200` | `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015` | `ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · còn lại `403` |
 | `UC-29` | `POST` | `/api/operating-expenses/:id/reject` | `{ reason }` (**bắt buộc**) | `{ ...OperatingExpense, status: "REJECTED", rejection_reason }` + `audit_logs` `OPERATING_EXPENSE_REJECTED`; `ACCOUNTANT` chỉ từ chối phiếu thuộc đúng 1 chi nhánh được gán, phiếu chi nhánh khác → `403 AUTH-002` + `AUTH_DENIED` | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 BIZ-010` | `ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · còn lại `403` |
+| `UC-29` | `PATCH` | `/api/operating-expenses/:id` | `{ category?, expense_date?, amount_vnd?, funding_source?, payment_channel?, note? }` *(ít nhất 1 trường; khóa `branch_id`, không đổi `status`)* | `{ ...OperatingExpense, reversal_cashbook_entry_ids?: number[] }` + `audit_logs` `OPERATING_EXPENSE_UPDATED` — phiếu `PENDING_APPROVAL`/`REJECTED` không tác động sổ quỹ; phiếu `APPROVED` giữ nguyên dòng `OPERATING_EXPENSE` gốc, mọi chênh lệch ghi `OPERATING_EXPENSE_REVERSAL` (`source_id = NULL`), nếu phát sinh `OUT` mới phải khóa `branches FOR UPDATE` kiểm số dư kênh (`409 BIZ-015`); `UC-32` tự cập nhật | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004` | `ADMIN` Được · `ACCOUNTANT` `BRANCH_OPS` `SALE_CSKH` `SHIPPER` `403` |
+| `UC-29` | `DELETE` | `/api/operating-expenses/:id` | *(không body)* | `{ id, deleted: true, reversal_cashbook_entry_id?: number \| null }` + `audit_logs` `OPERATING_EXPENSE_DELETED` — xóa mềm (`deleted_at = NOW()`), khóa dòng `FOR UPDATE` chống bấm đúp (gọi lần 2 → `404 APP-002`); nếu phiếu `APPROVED` dùng `BRANCH_FUND` ghi hoàn quỹ `IN` `OPERATING_EXPENSE_REVERSAL` (`source_id = NULL`, không chặn `BIZ-015`); `UC-32` tự trừ | `200` | `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002` | `ADMIN` Được · `ACCOUNTANT` `BRANCH_OPS` `SALE_CSKH` `SHIPPER` `403` |
 
 ### 2.12 `UC-30` — Ghi nhận chi phí marketing theo chi nhánh *(v1.1)*
 
@@ -431,8 +433,8 @@ Tôi đã quét toàn bộ 32 dòng của ma trận quyền. **4 đường dẫn
 
 ### 3.3 Kết luận tự soát
 
-- **88/88 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (1 dòng `GET /api/health` + 87 dòng RBAC; riêng `POST /api/orders/:id/cancel` tách 2 nhánh `UNPAID`/`PAID`). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
-- **87 cặp `METHOD + PATH` duy nhất** (đúng bằng số dòng bảng trừ 1 do `cancel` tách 2 nhánh), tương ứng **69 key `paths`** trong OpenAPI `src/api/docs/openapi.js`.
+- **90/90 dòng** trong bảng Mục 2 đã qua đủ 5 nguyên tắc (1 dòng `GET /api/health` + 89 dòng RBAC; riêng `POST /api/orders/:id/cancel` tách 2 nhánh `UNPAID`/`PAID`). Không còn đường dẫn dạng động từ (`/api/getOrder`, `/api/doConfirm`, `/api/deleteOrder`), không còn chữ in hoa, không còn `snake_case` trong path.
+- **89 cặp `METHOD + PATH` duy nhất** (đúng bằng số dòng bảng trừ 1 do `cancel` tách 2 nhánh), tương ứng **70 key `paths`** trong OpenAPI `src/api/docs/openapi.js` *(2 endpoint `PATCH`/`DELETE /api/operating-expenses/:id` sẽ đồng bộ vào `openapi.js` khi triển khai code Mức 2 `UC-29`)*.
 - **Quyền không đổi 1 ô nào**: mọi dòng giữ nguyên chức vụ + phạm vi chi nhánh như [phan-quyen.md](phan-quyen.md). Chỉ **hình dạng đường dẫn** được chuẩn hóa, không thêm/bớt quyền, không lộ Use Case Bản sau (`UC-03`, `UC-05`, `UC-07`, `UC-08`, `UC-10`…`UC-33` trừ `UC-32` đều **không** xuất hiện).
 
 ### 3.4 Trạng thái đồng bộ với các tài liệu khác (đã xử lý ngày 2026-12-15)

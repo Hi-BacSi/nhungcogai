@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import type { OperatingExpenseItem } from "@/api/operating-expenses";
 import { ExpenseTabs } from "@/components/features/expenses/ExpenseTabs";
+import { OperatingExpenseDeleteModal } from "@/components/features/operating-expenses/OperatingExpenseDeleteModal";
+import { OperatingExpenseEditModal } from "@/components/features/operating-expenses/OperatingExpenseEditModal";
 import { OperatingExpenseFilters } from "@/components/features/operating-expenses/OperatingExpenseFilters";
 import { OperatingExpenseFormCard } from "@/components/features/operating-expenses/OperatingExpenseFormCard";
 import { OperatingExpenseTable } from "@/components/features/operating-expenses/OperatingExpenseTable";
@@ -28,6 +30,8 @@ export default function OperatingExpensesPage() {
     canView,
     canCreate,
     canReview,
+    isAdmin,
+    submitting,
     items,
     meta,
     summary,
@@ -40,6 +44,8 @@ export default function OperatingExpensesPage() {
     createExpense,
     approveExpense,
     rejectExpense,
+    updateExpense,
+    deleteExpense,
     reloadMe,
   } = useOperatingExpenses();
 
@@ -47,6 +53,9 @@ export default function OperatingExpensesPage() {
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [approving, setApproving] = useState<OperatingExpenseItem | null>(null);
   const [rejecting, setRejecting] = useState<OperatingExpenseItem | null>(null);
+  const [editing, setEditing] = useState<OperatingExpenseItem | null>(null);
+  const [deleting, setDeleting] = useState<OperatingExpenseItem | null>(null);
+  const [deleteError, setDeleteError] = useState<UiActionError | null>(null);
   const [dialogLoading, setDialogLoading] = useState(false);
   const [dialogError, setDialogError] = useState<UiActionError | null>(null);
 
@@ -89,6 +98,18 @@ export default function OperatingExpensesPage() {
       () => setRejecting(null),
       "Đã từ chối phiếu chi vận hành.",
     );
+  }
+
+  async function confirmDelete() {
+    if (!deleting || submitting) return;
+    setDeleteError(null);
+    const outcome = await deleteExpense(deleting.id);
+    if (!outcome.ok) {
+      setDeleteError(outcome.error);
+      return;
+    }
+    setDeleting(null);
+    setSuccessNotice("Đã xóa mềm phiếu chi vận hành.");
   }
 
   function handleFilterSubmit() {
@@ -218,6 +239,7 @@ export default function OperatingExpensesPage() {
             error={error}
             canReview={canReview}
             canCreate={canCreate}
+            isAdmin={isAdmin}
             showBranchColumn={!isBranchLocked && !params.branch_id}
             onRetry={() => void refetch()}
             onPageChange={(nextPage) => setParams((prev) => ({ ...prev, page: nextPage }))}
@@ -228,6 +250,13 @@ export default function OperatingExpensesPage() {
             onReject={(item) => {
               setDialogError(null);
               setRejecting(item);
+            }}
+            onEdit={(item) => {
+              setEditing(item);
+            }}
+            onDelete={(item) => {
+              setDeleteError(null);
+              setDeleting(item);
             }}
             onCreateClick={() => setShowForm(true)}
           />
@@ -266,6 +295,28 @@ export default function OperatingExpensesPage() {
           error={dialogError}
           onCancel={() => setRejecting(null)}
           onConfirm={confirmReject}
+        />
+      )}
+
+      {isAdmin && editing && (
+        <OperatingExpenseEditModal
+          key={`edit-${editing.id}`}
+          expense={editing}
+          submitting={submitting}
+          onClose={() => setEditing(null)}
+          onSubmit={(id, payload) => updateExpense(id, payload)}
+          onSuccess={(msg) => setSuccessNotice(msg)}
+        />
+      )}
+
+      {isAdmin && deleting && (
+        <OperatingExpenseDeleteModal
+          key={`delete-${deleting.id}`}
+          expense={deleting}
+          loading={submitting}
+          error={deleteError}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDelete()}
         />
       )}
     </div>

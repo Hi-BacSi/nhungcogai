@@ -108,6 +108,31 @@ const rejectExpenseBodySchema = z
   })
   .strict();
 
+const updateExpenseBodySchema = z
+  .object({
+    category: z.string().trim().min(1).max(50).optional(),
+    expense_date: z
+      .string()
+      .trim()
+      .refine(isValidCalendarYmd, "Ngày chi phải có dạng YYYY-MM-DD hợp lệ.")
+      .optional(),
+    amount_vnd: z.number().int().max(2147483647).optional(),
+    funding_source: z.string().trim().min(1).max(50).optional(),
+    payment_channel: z.enum(["CASH", "BANK_TRANSFER"]).optional(),
+    note: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .optional()
+      .transform((val) => (val === "" ? null : val)),
+  })
+  .strict()
+  .refine(
+    (val) => Object.values(val).some((v) => v !== undefined),
+    "Cần ít nhất 1 trường để cập nhật.",
+  );
+
 /**
  * Tạo router chi phí vận hành chi nhánh (gắn trên `/api/operating-expenses`).
  * @param {{
@@ -203,6 +228,48 @@ export function createOperatingExpenseRouter({ operatingExpenseService, authn, a
         next(err);
       }
     },
+  );
+
+  async function handleUpdateExpense(req, res, next) {
+    try {
+      const updated = await operatingExpenseService.updateOperatingExpense({
+        authUser: req.user,
+        id: req.params.id,
+        payload: req.body,
+      });
+      res.status(200).json(updated);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async function handleDeleteExpense(req, res, next) {
+    try {
+      const result = await operatingExpenseService.deleteOperatingExpense({
+        authUser: req.user,
+        id: req.params.id,
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  router.patch(
+    "/:id",
+    authn,
+    authz.requireRoles([ROLES.ADMIN], { entityType: "operating_expenses" }),
+    validateParams(idParamSchema),
+    validateBody(updateExpenseBodySchema),
+    handleUpdateExpense,
+  );
+
+  router.delete(
+    "/:id",
+    authn,
+    authz.requireRoles([ROLES.ADMIN], { entityType: "operating_expenses" }),
+    validateParams(idParamSchema),
+    handleDeleteExpense,
   );
 
   return router;

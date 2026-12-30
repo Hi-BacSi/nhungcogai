@@ -15,6 +15,10 @@ import { isValidCalendarYmd } from "../lib/date-vn.js";
 import { pickFields } from "../lib/query-helpers.js";
 import { assertBranchAccess, hasAnyRole } from "../lib/scope.js";
 import { formatLocalDateYmd } from "./batch.service.js";
+import {
+  deleteOperatingExpenseFlow,
+  updateOperatingExpenseFlow,
+} from "./operating-expense-mutation.helper.js";
 
 const EXPENSE_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 const EXPENSE_CREATE_ROLES = [ROLES.ADMIN, ROLES.BRANCH_OPS];
@@ -508,11 +512,46 @@ export function createOperatingExpenseService({
     });
   }
 
+  async function updateOperatingExpense({ authUser, id, payload }) {
+    const expenseId = Number(id);
+    await assertAccessWithAudit(
+      authUser,
+      [ROLES.ADMIN],
+      null,
+      expenseId,
+      "Chức vụ không có quyền sửa phiếu chi vận hành (E8)",
+    );
+    return updateOperatingExpenseFlow({
+      authUser,
+      id: expenseId,
+      payload,
+      deps: { operatingExpenseRepository, cashbookRepository, auditLogRepository, now },
+    });
+  }
+
+  async function deleteOperatingExpense({ authUser, id }) {
+    const expenseId = Number(id);
+    await assertAccessWithAudit(
+      authUser,
+      [ROLES.ADMIN],
+      null,
+      expenseId,
+      "Chức vụ không có quyền xóa phiếu chi vận hành (E8)",
+    );
+    return deleteOperatingExpenseFlow({
+      authUser,
+      id: expenseId,
+      deps: { operatingExpenseRepository, cashbookRepository, auditLogRepository },
+    });
+  }
+
   return {
     listOperatingExpenses,
     createOperatingExpense,
     approveOperatingExpense,
     rejectOperatingExpense,
+    updateOperatingExpense,
+    deleteOperatingExpense,
   };
 }
 

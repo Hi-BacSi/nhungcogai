@@ -86,6 +86,7 @@ const entriesQuerySchema = z
         "OPENING_BALANCE",
         "INGREDIENT_RECEIPT",
         "INGREDIENT_RECEIPT_REVERSAL",
+        "OPERATING_EXPENSE_REVERSAL",
       ])
       .optional(),
     from: ymdQuery,

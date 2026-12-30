@@ -16,7 +16,8 @@ export type CashbookSourceType =
   | "COD_REMITTANCE"
   | "OPENING_BALANCE"
   | "INGREDIENT_RECEIPT"
-  | "INGREDIENT_RECEIPT_REVERSAL";
+  | "INGREDIENT_RECEIPT_REVERSAL"
+  | "OPERATING_EXPENSE_REVERSAL";
 
 export interface CashbookSummary {
   period: { from: string; to: string };

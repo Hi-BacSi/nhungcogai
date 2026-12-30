@@ -379,6 +379,49 @@ export function createOperatingExpenseRepository(deps = {}) {
       return rows[0] ?? null;
     },
 
+    /** Cập nhật các trường nghiệp vụ của phiếu chi (không chạm status/reviewed_*). */
+    async updateOperatingExpenseDetails(
+      { id, category, expenseDate, amountVnd, fundingSource, paymentChannel, note = null },
+      client = null,
+    ) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `WITH updated AS (
+           UPDATE operating_expenses
+           SET category = $2,
+               expense_date = $3::date,
+               amount_vnd = $4,
+               funding_source = $5,
+               payment_channel = $6,
+               note = $7,
+               updated_at = NOW()
+           WHERE id = $1 AND deleted_at IS NULL
+           RETURNING *
+         )
+         SELECT ${SELECT_EXPENSE_COLUMNS}
+         FROM updated oe
+         JOIN branches b ON b.id = oe.branch_id
+         JOIN users cu ON cu.id = oe.created_by_user_id
+         LEFT JOIN users ru ON ru.id = oe.reviewed_by_user_id`,
+        [id, category, expenseDate, amountVnd, fundingSource, paymentChannel, note],
+      );
+      return rows[0] ?? null;
+    },
+
+    /** Xóa mềm phiếu chi vận hành (không chạm status/reviewed_*). */
+    async softDeleteOperatingExpense(id, client = null) {
+      const runner = client ?? requirePool();
+      const { rows } = await runner.query(
+        `UPDATE operating_expenses
+         SET deleted_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1 AND deleted_at IS NULL
+         RETURNING id`,
+        [id],
+      );
+      return rows[0] ?? null;
+    },
+
     /** Kiểm tra phiếu chi vận hành trùng lặp trong cửa sổ thời gian ngắn (chống gửi đúp). */
     async findRecentDuplicateOperatingExpense(
       {

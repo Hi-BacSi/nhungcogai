@@ -97,6 +97,8 @@ const ROLES_TEXT = {
     "`ADMIN` Được · `BRANCH_OPS` CN · `ACCOUNTANT` `SALE_CSKH` `SHIPPER` `403 AUTH-002`.",
   operatingExpenseReview:
     "`ADMIN` Được · `ACCOUNTANT` CN (1 chi nhánh) · còn lại `403 AUTH-002`.",
+  operatingExpenseEdit:
+    "**Chỉ** `ADMIN` · còn lại `403 AUTH-002`.",
   marketingExpense:
     "`ADMIN` Được (mọi chi nhánh + đa chi nhánh) · `ACCOUNTANT` CN (1 chi nhánh duy nhất; chỉ thấy phần phân bổ CN mình, không lộ `total_amount_vnd` gốc) · `SALE_CSKH` `BRANCH_OPS` `SHIPPER` `403 AUTH-002`.",
   careReminder:
@@ -1616,6 +1618,7 @@ export const openApiDocument = {
               "OPENING_BALANCE",
               "INGREDIENT_RECEIPT",
               "INGREDIENT_RECEIPT_REVERSAL",
+              "OPERATING_EXPENSE_REVERSAL",
             ],
             example: "ORDER_PAYMENT",
           },
@@ -1800,6 +1803,55 @@ export const openApiDocument = {
         required: ["reason"],
         properties: {
           reason: { type: "string", maxLength: 500, example: "Thiếu hóa đơn chứng từ" },
+        },
+      },
+      UpdateOperatingExpenseRequest: {
+        type: "object",
+        description: "Sửa phiếu chi (ít nhất 1 trường; khóa branch_id/status/reviewed_*; body rỗng → 400 VAL-001).",
+        properties: {
+          category: {
+            type: "string",
+            enum: ["DELIVERY_FUEL", "FRIDGE_ELECTRICITY", "PACKAGING_SUPPLIES", "OTHER_OPERATING"],
+            example: "DELIVERY_FUEL",
+          },
+          expense_date: { type: "string", format: "date", example: "2026-12-21" },
+          amount_vnd: { type: "integer", example: 150000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      OperatingExpenseUpdateResponse: {
+        type: "object",
+        description: "Phiếu chi sau khi cập nhật; kèm `reversal_cashbook_entry_ids` khi có bút toán bù trừ.",
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          category: { type: "string", example: "DELIVERY_FUEL" },
+          expense_date: { type: "string", format: "date", example: "2026-12-21" },
+          amount_vnd: { type: "integer", example: 150000 },
+          funding_source: { type: "string", example: "BRANCH_FUND" },
+          payment_channel: { type: "string", example: "CASH" },
+          status: { type: "string", example: "APPROVED" },
+          note: { type: "string", nullable: true },
+          reversal_cashbook_entry_ids: {
+            type: "array",
+            items: { type: "integer" },
+            example: [12, 13],
+          },
+        },
+      },
+      OperatingExpenseDeleteResponse: {
+        type: "object",
+        required: ["id", "deleted"],
+        properties: {
+          id: { type: "integer", example: 1 },
+          deleted: { type: "boolean", example: true },
+          reversal_cashbook_entry_id: { type: "integer", nullable: true, example: 14 },
         },
       },
       MarketingExpenseAllocation: {
@@ -5356,6 +5408,7 @@ export const openApiDocument = {
                 "OPENING_BALANCE",
                 "INGREDIENT_RECEIPT",
                 "INGREDIENT_RECEIPT_REVERSAL",
+                "OPERATING_EXPENSE_REVERSAL",
               ],
             },
           },
@@ -5651,6 +5704,74 @@ export const openApiDocument = {
           "422": { $ref: "#/components/responses/Error422" },
         },
         "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-015", "BIZ-010"],
+      },
+    },
+    "/api/operating-expenses/{id}": {
+      patch: {
+        tags: ["Chi phí vận hành"],
+        summary: "Admin sửa phiếu chi vận hành (mọi trạng thái, không giới hạn thời gian) (SCR-13, UC-29)",
+        operationId: "updateOperatingExpense",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.operatingExpenseEdit,
+          "Sửa phiếu `PENDING_APPROVAL`/`REJECTED`/`APPROVED` (khóa `branch_id`, không đổi `status`/`reviewed_*`/`rejection_reason`); phiếu `APPROVED` giữ dòng `OPERATING_EXPENSE` cũ và ghi bù trừ `OPERATING_EXPENSE_REVERSAL` (`source_id = NULL`), nếu phát sinh `OUT` mới khóa `branches FOR UPDATE` kiểm số dư kênh (`409 BIZ-015`); ghi `audit_logs.OPERATING_EXPENSE_UPDATED`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`, `409 BIZ-015`, `422 VAL-003` `VAL-004`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateOperatingExpenseRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Đã cập nhật phiếu chi vận hành.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OperatingExpenseUpdateResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+          "409": { $ref: "#/components/responses/Error409" },
+          "422": { $ref: "#/components/responses/Error422" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002", "BIZ-015", "VAL-003", "VAL-004"],
+      },
+      delete: {
+        tags: ["Chi phí vận hành"],
+        summary: "Admin xóa mềm phiếu chi vận hành (mọi trạng thái, không giới hạn thời gian) (SCR-13, UC-29)",
+        operationId: "deleteOperatingExpense",
+        security: [{ cookieAuth: [] }],
+        description: describeWithRoles(
+          ROLES_TEXT.operatingExpenseEdit,
+          "Khóa dòng phiếu `FOR UPDATE` (`WHERE id = $1 AND deleted_at IS NULL`), đặt `deleted_at = NOW()`; nếu phiếu `APPROVED` dùng `BRANCH_FUND` ghi hoàn quỹ `IN` `OPERATING_EXPENSE_REVERSAL` (`source_id = NULL`, không chặn `BIZ-015`); ghi `audit_logs.OPERATING_EXPENSE_DELETED`. Gọi lần 2 → `404 APP-002`.",
+          "",
+          "**Mã lỗi:** `400 VAL-001`, `401 AUTH-001`, `403 AUTH-002`, `404 APP-002`.",
+        ),
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
+        responses: {
+          "200": {
+            description: "Đã xóa mềm phiếu chi vận hành.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/OperatingExpenseDeleteResponse" },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/Error400" },
+          "401": { $ref: "#/components/responses/Error401" },
+          "403": { $ref: "#/components/responses/Error403" },
+          "404": { $ref: "#/components/responses/Error404" },
+        },
+        "x-error-codes": ["VAL-001", "AUTH-001", "AUTH-002", "APP-002"],
       },
     },
     "/api/marketing-expenses": {
