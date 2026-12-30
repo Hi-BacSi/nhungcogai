@@ -120,7 +120,7 @@ export const openApiDocument = {
       "chứa nghiệp vụ và kiểm tra quyền `AUTH-002`; frontend không bao giờ truy cập CSDL trực tiếp.",
       "",
       "**Khuôn lỗi thống nhất** (mọi endpoint, không ngoại lệ):",
-      '`{ "code": "AUTH-002", "message": "…", "details": [] }` — xem `docs/bang-ma-loi.md` v1.2 (30 mã).',
+      '`{ "code": "AUTH-002", "message": "…", "details": [] }` — xem `docs/bang-ma-loi.md` (45 mã).',
       "",
       "**Mã tương quan:** mọi phản hồi đều kèm header `X-Trace-Id` để tra log hệ thống.",
     ].join("\n"),
@@ -174,6 +174,10 @@ export const openApiDocument = {
     {
       name: "Chi phí vận hành",
       description: "Lập phiếu chi vận hành chi nhánh, duyệt/từ chối và trừ quỹ khi duyệt (UC-29 SCR-13).",
+    },
+    {
+      name: "Chi phí marketing",
+      description: "Ghi nhận và phân bổ chi phí marketing theo chi nhánh (UC-30 SCR-14).",
     },
     {
       name: "Chăm sóc khách hàng",
@@ -1465,7 +1469,7 @@ export const openApiDocument = {
           unit_actual_cost_vnd: { type: "integer", example: 3969 },
           funding_source: {
             type: "string",
-            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET", "INGREDIENT_STOCK"],
             example: "BRANCH_FUND",
           },
           purchase_note: { type: "string", nullable: true, example: "Chợ Bà Chiểu" },
@@ -1737,7 +1741,7 @@ export const openApiDocument = {
           amount_vnd: { type: "integer", example: 150000 },
           funding_source: {
             type: "string",
-            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET", "INGREDIENT_STOCK"],
             example: "BRANCH_FUND",
           },
           payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
@@ -1784,7 +1788,7 @@ export const openApiDocument = {
           amount_vnd: { type: "integer", example: 150000 },
           funding_source: {
             type: "string",
-            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET", "INGREDIENT_STOCK"],
             example: "BRANCH_FUND",
           },
           payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
@@ -1825,7 +1829,7 @@ export const openApiDocument = {
           total_amount_vnd: { type: "integer", example: 300000 },
           funding_source: {
             type: "string",
-            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET", "INGREDIENT_STOCK"],
             example: "BRANCH_FUND",
           },
           payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
@@ -1881,7 +1885,7 @@ export const openApiDocument = {
           total_amount_vnd: { type: "integer", example: 300000 },
           funding_source: {
             type: "string",
-            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET", "INGREDIENT_STOCK"],
             example: "BRANCH_FUND",
           },
           payment_channel: { type: "string", enum: ["CASH", "BANK_TRANSFER"], example: "CASH" },
@@ -2379,6 +2383,340 @@ export const openApiDocument = {
           },
         },
       },
+      CreateHistoricalOrderRequest: {
+        type: "object",
+        required: ["branch_id", "paid_date", "payment_method", "items"],
+        properties: {
+          branch_id: { type: "integer", description: "Số nguyên dương." },
+          paid_date: { type: "string", format: "date", example: "2026-12-01" },
+          payment_method: {
+            type: "string",
+            enum: ["CASH", "BANK_TRANSFER"],
+            example: "CASH",
+          },
+          delivery_method: {
+            type: "string",
+            enum: ["INTERNAL_BIKE", "SELF_PICKUP"],
+            default: "SELF_PICKUP",
+          },
+          is_walk_in: { type: "boolean", default: false },
+          customer_phone: { type: "string", nullable: true },
+          customer_name: { type: "string", maxLength: 120, nullable: true },
+          delivery_address: { type: "string", maxLength: 300, nullable: true },
+          care_owner_user_id: { type: "integer", nullable: true },
+          apply_loyalty: { type: "boolean" },
+          force_loyalty_redeem: { type: "boolean", default: false },
+          historical_cogs_vnd: { type: "integer", minimum: 0, nullable: true },
+          create_care_reminder: { type: "boolean", default: false },
+          note: { type: "string", maxLength: 500, nullable: true },
+          items: {
+            type: "array",
+            minItems: 1,
+            items: { $ref: "#/components/schemas/OrderItemInput" },
+          },
+        },
+      },
+      RecipePreviewLine: {
+        type: "object",
+        properties: {
+          ingredient_id: { type: "integer", example: 1 },
+          ingredient_code: { type: "string", example: "DUONG" },
+          ingredient_name: { type: "string", example: "Đường" },
+          unit: { type: "string", example: "kg" },
+          quantity_per_batch: { type: "number", example: 0.8 },
+          suggested_quantity: { type: "number", example: 0.8 },
+          quantity: { type: "number", example: 0.8 },
+          on_hand: { type: "number", example: 5 },
+          sufficient: { type: "boolean", example: true },
+        },
+      },
+      RecipePreviewResponse: {
+        type: "object",
+        required: ["recipe_id", "standard_output_quantity", "ratio", "lines"],
+        properties: {
+          recipe_id: { type: "integer", example: 1 },
+          recipe_name: { type: "string", example: "Sữa chua nếp cẩm" },
+          standard_output_quantity: { type: "integer", example: 63 },
+          ratio: { type: "number", example: 1 },
+          lines: {
+            type: "array",
+            items: { $ref: "#/components/schemas/RecipePreviewLine" },
+          },
+        },
+      },
+      Ingredient: {
+        type: "object",
+        required: ["id", "code", "name", "unit", "is_active"],
+        properties: {
+          id: { type: "integer", example: 1 },
+          code: { type: "string", example: "DUONG" },
+          name: { type: "string", example: "Đường" },
+          unit: { type: "string", example: "kg" },
+          is_active: { type: "boolean", example: true },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      IngredientListResponse: {
+        type: "object",
+        required: ["data", "meta"],
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/Ingredient" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      CreateIngredientRequest: {
+        type: "object",
+        required: ["code", "name", "unit"],
+        properties: {
+          code: { type: "string", maxLength: 40, example: "DUONG" },
+          name: { type: "string", maxLength: 150, example: "Đường" },
+          unit: { type: "string", maxLength: 30, example: "kg" },
+        },
+      },
+      UpdateIngredientRequest: {
+        type: "object",
+        description: "Sửa một phần. Phải có ít nhất 1 trường — body rỗng → `400 VAL-001`.",
+        properties: {
+          name: { type: "string", maxLength: 150 },
+          unit: { type: "string", maxLength: 30 },
+          is_active: { type: "boolean" },
+        },
+      },
+      IngredientReceipt: {
+        type: "object",
+        required: ["id", "branch_id", "ingredient_id", "receipt_code", "quantity_received", "remaining_quantity", "unit_cost_vnd", "total_cost_vnd", "funding_source"],
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          ingredient_id: { type: "integer", example: 1 },
+          ingredient_code: { type: "string", example: "DUONG" },
+          ingredient_name: { type: "string", example: "Đường" },
+          unit: { type: "string", example: "kg" },
+          created_by_user_id: { type: "integer", example: 1 },
+          created_by_name: { type: "string", example: "Chủ Shop" },
+          receipt_code: { type: "string", example: "PN-SG-20261230-01" },
+          received_date: { type: "string", format: "date", example: "2026-12-30" },
+          quantity_received: { type: "number", example: 5 },
+          remaining_quantity: { type: "number", example: 5 },
+          unit_cost_vnd: { type: "integer", example: 25000 },
+          total_cost_vnd: { type: "integer", example: 125000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            example: "BRANCH_FUND",
+          },
+          payment_channel: {
+            type: "string",
+            enum: ["CASH", "BANK_TRANSFER"],
+            nullable: true,
+            example: "CASH",
+          },
+          note: { type: "string", maxLength: 500, nullable: true },
+          created_at: { type: "string", format: "date-time" },
+          is_within_edit_window: { type: "boolean", example: true },
+        },
+      },
+      IngredientReceiptListResponse: {
+        type: "object",
+        required: ["data", "meta"],
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/IngredientReceipt" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      CreateIngredientReceiptRequest: {
+        type: "object",
+        required: ["ingredient_id", "received_date", "quantity_received", "unit_cost_vnd"],
+        properties: {
+          branch_id: { type: "integer", description: "Tùy chọn — bắt buộc với tài khoản nhiều chi nhánh." },
+          ingredient_id: { type: "integer", example: 1 },
+          received_date: { type: "string", format: "date", example: "2026-12-30" },
+          quantity_received: { type: "number", example: 5 },
+          unit_cost_vnd: { type: "integer", example: 25000 },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+            default: "BRANCH_FUND",
+          },
+          payment_channel: {
+            type: "string",
+            enum: ["CASH", "BANK_TRANSFER"],
+          },
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      UpdateIngredientReceiptRequest: {
+        type: "object",
+        description: "Sửa một phần. Phải có ít nhất 1 trường — body rỗng → `400 VAL-001`.",
+        properties: {
+          ingredient_id: { type: "integer" },
+          received_date: { type: "string", format: "date" },
+          quantity_received: { type: "number" },
+          unit_cost_vnd: { type: "integer" },
+          funding_source: {
+            type: "string",
+            enum: ["BRANCH_FUND", "EXTERNAL_OUT_OF_POCKET"],
+          },
+          payment_channel: {
+            type: "string",
+            enum: ["CASH", "BANK_TRANSFER"],
+          },
+          note: { type: "string", maxLength: 500, nullable: true },
+        },
+      },
+      UpdateIngredientReceiptResponse: {
+        type: "object",
+        required: ["receipt", "audit_logged"],
+        properties: {
+          receipt: { $ref: "#/components/schemas/IngredientReceipt" },
+          audit_logged: { type: "boolean", example: true },
+        },
+      },
+      DeleteIngredientReceiptResponse: {
+        type: "object",
+        required: ["deleted", "id", "receipt_code", "reversed_cashbook_entry_id", "audit_logged"],
+        properties: {
+          deleted: { type: "boolean", example: true },
+          id: { type: "integer", example: 1 },
+          receipt_code: { type: "string", example: "PN-SG-20261230-01" },
+          reversed_cashbook_entry_id: { type: "integer", nullable: true, example: 10 },
+          audit_logged: { type: "boolean", example: true },
+        },
+      },
+      IngredientStockLot: {
+        type: "object",
+        properties: {
+          ingredient_receipt_id: { type: "integer", example: 1 },
+          receipt_code: { type: "string", example: "PN-SG-20261230-01" },
+          received_date: { type: "string", format: "date", example: "2026-12-30" },
+          remaining_quantity: { type: "number", example: 5 },
+          unit_cost_vnd: { type: "integer", example: 25000 },
+        },
+      },
+      IngredientStockItem: {
+        type: "object",
+        properties: {
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          ingredient_id: { type: "integer", example: 1 },
+          ingredient_code: { type: "string", example: "DUONG" },
+          ingredient_name: { type: "string", example: "Đường" },
+          unit: { type: "string", example: "kg" },
+          on_hand: { type: "number", example: 5 },
+          lots: { type: "array", items: { $ref: "#/components/schemas/IngredientStockLot" } },
+        },
+      },
+      IngredientStockListResponse: {
+        type: "object",
+        required: ["data"],
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/IngredientStockItem" } },
+        },
+      },
+      AdjustIngredientStockRequest: {
+        type: "object",
+        required: ["ingredient_id", "actual_quantity"],
+        properties: {
+          branch_id: { type: "integer" },
+          ingredient_id: { type: "integer", example: 1 },
+          actual_quantity: { type: "number", example: 4.5 },
+          reason: { type: "string" },
+          ingredient_receipt_id: { type: "integer" },
+          unit_cost_vnd: { type: "integer", nullable: true },
+        },
+      },
+      AdjustIngredientStockResponse: {
+        type: "object",
+        required: ["ingredient_id", "branch_id", "previous_on_hand", "actual_quantity", "delta", "movements", "audit_logged"],
+        properties: {
+          ingredient_id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          previous_on_hand: { type: "number", example: 5 },
+          actual_quantity: { type: "number", example: 4.5 },
+          delta: { type: "number", example: -0.5 },
+          movements: { type: "array", items: { type: "object" } },
+          audit_logged: { type: "boolean", example: true },
+        },
+      },
+      RecipeItemInput: {
+        type: "object",
+        required: ["ingredient_id", "quantity_per_batch"],
+        properties: {
+          ingredient_id: { type: "integer", example: 1 },
+          quantity_per_batch: { type: "number", example: 0.8 },
+        },
+      },
+      RecipeItem: {
+        type: "object",
+        properties: {
+          ingredient_id: { type: "integer", example: 1 },
+          ingredient_code: { type: "string", example: "DUONG" },
+          ingredient_name: { type: "string", example: "Đường" },
+          unit: { type: "string", example: "kg" },
+          quantity_per_batch: { type: "number", example: 0.8 },
+        },
+      },
+      Recipe: {
+        type: "object",
+        required: ["id", "branch_id", "product_id", "name", "standard_output_quantity", "is_active", "items"],
+        properties: {
+          id: { type: "integer", example: 1 },
+          branch_id: { type: "integer", example: 1 },
+          branch_code: { type: "string", example: "SG" },
+          branch_name: { type: "string", example: "Sài Gòn" },
+          product_id: { type: "integer", example: 1 },
+          product_name: { type: "string", example: "Sữa chua nếp cẩm" },
+          created_by_user_id: { type: "integer", example: 1 },
+          created_by_name: { type: "string", example: "Chủ Shop" },
+          name: { type: "string", example: "Sữa chua nếp cẩm" },
+          standard_output_quantity: { type: "integer", example: 63 },
+          is_active: { type: "boolean", example: true },
+          items: { type: "array", items: { $ref: "#/components/schemas/RecipeItem" } },
+          created_at: { type: "string", format: "date-time" },
+          updated_at: { type: "string", format: "date-time" },
+        },
+      },
+      RecipeListResponse: {
+        type: "object",
+        required: ["data", "meta"],
+        properties: {
+          data: { type: "array", items: { $ref: "#/components/schemas/Recipe" } },
+          meta: { $ref: "#/components/schemas/PaginationMeta" },
+        },
+      },
+      RecipeDetailResponse: {
+        type: "object",
+        required: ["recipe", "items"],
+        properties: {
+          recipe: { $ref: "#/components/schemas/Recipe" },
+          items: { type: "array", items: { $ref: "#/components/schemas/RecipeItem" } },
+        },
+      },
+      CreateRecipeRequest: {
+        type: "object",
+        required: ["branch_id", "product_id", "name", "items"],
+        properties: {
+          branch_id: { type: "integer", example: 1 },
+          product_id: { type: "integer", example: 1 },
+          name: { type: "string", maxLength: 150, example: "Sữa chua nếp cẩm" },
+          standard_output_quantity: { type: "integer", default: 63, example: 63 },
+          items: { type: "array", items: { $ref: "#/components/schemas/RecipeItemInput" } },
+        },
+      },
+      UpdateRecipeRequest: {
+        type: "object",
+        description: "Sửa một phần. Phải có ít nhất 1 trường — body rỗng → `400 VAL-001`.",
+        properties: {
+          name: { type: "string", maxLength: 150 },
+          standard_output_quantity: { type: "integer" },
+          items: { type: "array", items: { $ref: "#/components/schemas/RecipeItemInput" } },
+          is_active: { type: "boolean" },
+        },
+      },
     },
     responses: {
       Error400: {
@@ -2437,7 +2775,7 @@ export const openApiDocument = {
       },
       Error409: {
         description:
-          "Xung đột dữ liệu (`BIZ-001`…`BIZ-009`, `BIZ-011`, `BIZ-012`): trùng mã, đơn đã khóa, thiếu tồn FEFO.",
+          "Xung đột dữ liệu (`BIZ-001`…`BIZ-009`, `BIZ-011`, `BIZ-012`, `BIZ-014`, `BIZ-015`, `BIZ-017`, `BIZ-018`, `BIZ-020`, `BIZ-022`…`BIZ-025`, `BIZ-027`, `BIZ-028`): trùng mã, đơn đã khóa, thiếu tồn FEFO, vượt số dư quỹ, quá hạn 60 phút hoặc lô đã xuất dùng.",
         content: {
           "application/json": {
             schema: { $ref: "#/components/schemas/ErrorResponse" },
@@ -2451,7 +2789,7 @@ export const openApiDocument = {
       },
       Error422: {
         description:
-          "Đúng định dạng nhưng sai luật nghiệp vụ (`VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010`, `BIZ-013`).",
+          "Đúng định dạng nhưng sai luật nghiệp vụ (`VAL-003`, `VAL-004`, `VAL-005`, `BIZ-010`, `BIZ-013`, `BIZ-016`, `BIZ-019`, `BIZ-021`, `BIZ-026`).",
         content: {
           "application/json": {
             schema: { $ref: "#/components/schemas/ErrorResponse" },
@@ -3526,7 +3864,7 @@ export const openApiDocument = {
           {
             name: "is_active",
             in: "query",
-            schema: { type: "boolean" },
+            schema: { type: "string", enum: ["true", "false"] },
             description: "`true` = nhãn Đang dùng, `false` = nhãn Ngưng dùng.",
           },
         ],
@@ -3866,7 +4204,7 @@ export const openApiDocument = {
           required: true,
           content: {
             "application/json": {
-              schema: { type: "object" },
+              schema: { $ref: "#/components/schemas/CreateHistoricalOrderRequest" },
             },
           },
         },
@@ -4271,7 +4609,11 @@ export const openApiDocument = {
         responses: {
           "200": {
             description: "Đề xuất nguyên liệu theo tỷ lệ và trạng thái đủ tồn.",
-            content: { "application/json": { schema: { type: "object" } } },
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RecipePreviewResponse" },
+              },
+            },
           },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
@@ -4998,7 +5340,25 @@ export const openApiDocument = {
           { name: "branch_id", in: "query", required: false, schema: { type: "integer", example: 1 } },
           { name: "direction", in: "query", required: false, schema: { type: "string", enum: ["IN", "OUT"] } },
           { name: "payment_channel", in: "query", required: false, schema: { type: "string", enum: ["CASH", "BANK_TRANSFER"] } },
-          { name: "source_type", in: "query", required: false, schema: { type: "string" } },
+          {
+            name: "source_type",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              enum: [
+                "ORDER_PAYMENT",
+                "ORDER_PAYMENT_REVERSAL",
+                "BATCH_INGREDIENT",
+                "OPERATING_EXPENSE",
+                "MARKETING_EXPENSE",
+                "COD_REMITTANCE",
+                "OPENING_BALANCE",
+                "INGREDIENT_RECEIPT",
+                "INGREDIENT_RECEIPT_REVERSAL",
+              ],
+            },
+          },
           { name: "from", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-01" } },
           { name: "to", in: "query", required: false, schema: { type: "string", format: "date", example: "2026-12-21" } },
           { name: "sort", in: "query", required: false, schema: { type: "string", example: "-occurred_at" } },
@@ -5762,7 +6122,14 @@ export const openApiDocument = {
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
         ],
         responses: {
-          "200": { description: "Danh sách nguyên liệu.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Danh sách nguyên liệu.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/IngredientListResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5782,10 +6149,21 @@ export const openApiDocument = {
         ),
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object", required: ["code", "name", "unit"] } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateIngredientRequest" },
+            },
+          },
         },
         responses: {
-          "201": { description: "Đã tạo nguyên liệu.", content: { "application/json": { schema: { type: "object" } } } },
+          "201": {
+            description: "Đã tạo nguyên liệu.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Ingredient" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5809,10 +6187,21 @@ export const openApiDocument = {
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateIngredientRequest" },
+            },
+          },
         },
         responses: {
-          "200": { description: "Đã cập nhật nguyên liệu.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Đã cập nhật nguyên liệu.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Ingredient" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5845,7 +6234,14 @@ export const openApiDocument = {
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
         ],
         responses: {
-          "200": { description: "Danh sách phiếu nhập kho.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Danh sách phiếu nhập kho.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/IngredientReceiptListResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5866,10 +6262,21 @@ export const openApiDocument = {
         ),
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateIngredientReceiptRequest" },
+            },
+          },
         },
         responses: {
-          "201": { description: "Đã tạo phiếu nhập kho.", content: { "application/json": { schema: { type: "object" } } } },
+          "201": {
+            description: "Đã tạo phiếu nhập kho.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/IngredientReceipt" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5895,10 +6302,21 @@ export const openApiDocument = {
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateIngredientReceiptRequest" },
+            },
+          },
         },
         responses: {
-          "200": { description: "Đã cập nhật phiếu nhập kho.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Đã cập nhật phiếu nhập kho.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UpdateIngredientReceiptResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5921,7 +6339,14 @@ export const openApiDocument = {
         ),
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } }],
         responses: {
-          "200": { description: "Đã xóa mềm phiếu nhập kho.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Đã xóa mềm phiếu nhập kho.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/DeleteIngredientReceiptResponse" },
+              },
+            },
+          },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
           "404": { $ref: "#/components/responses/Error404" },
@@ -5947,7 +6372,14 @@ export const openApiDocument = {
           { name: "ingredient_id", in: "query", schema: { type: "integer" } },
         ],
         responses: {
-          "200": { description: "Tồn kho nguyên liệu.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Tồn kho nguyên liệu.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/IngredientStockListResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -5969,10 +6401,21 @@ export const openApiDocument = {
         ),
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/AdjustIngredientStockRequest" },
+            },
+          },
         },
         responses: {
-          "201": { description: "Đã ghi nhận kiểm kê điều chỉnh.", content: { "application/json": { schema: { type: "object" } } } },
+          "201": {
+            description: "Đã ghi nhận kiểm kê điều chỉnh.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/AdjustIngredientStockResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -6003,7 +6446,14 @@ export const openApiDocument = {
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
         ],
         responses: {
-          "200": { description: "Danh sách định mức công thức.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Danh sách định mức công thức.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RecipeListResponse" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -6023,10 +6473,21 @@ export const openApiDocument = {
         ),
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object", required: ["branch_id", "product_id", "name", "items"] } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateRecipeRequest" },
+            },
+          },
         },
         responses: {
-          "201": { description: "Đã tạo định mức công thức.", content: { "application/json": { schema: { type: "object" } } } },
+          "201": {
+            description: "Đã tạo định mức công thức.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Recipe" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
@@ -6051,7 +6512,14 @@ export const openApiDocument = {
         ),
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
         responses: {
-          "200": { description: "Chi tiết định mức công thức.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Chi tiết định mức công thức.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RecipeDetailResponse" },
+              },
+            },
+          },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
           "404": { $ref: "#/components/responses/Error404" },
@@ -6072,10 +6540,21 @@ export const openApiDocument = {
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object" } } },
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateRecipeRequest" },
+            },
+          },
         },
         responses: {
-          "200": { description: "Đã cập nhật định mức công thức.", content: { "application/json": { schema: { type: "object" } } } },
+          "200": {
+            description: "Đã cập nhật định mức công thức.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Recipe" },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/Error400" },
           "401": { $ref: "#/components/responses/Error401" },
           "403": { $ref: "#/components/responses/Error403" },
