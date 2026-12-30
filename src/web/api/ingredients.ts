@@ -43,6 +43,7 @@ export interface IngredientReceiptItem {
   payment_channel: PaymentChannel;
   note: string | null;
   created_at?: string;
+  is_within_edit_window?: boolean;
 }
 
 export interface IngredientReceiptListResponse {
@@ -83,6 +84,29 @@ export interface CreateReceiptInput {
   funding_source?: FundingSource;
   payment_channel?: PaymentChannel;
   note?: string | null;
+}
+
+export interface UpdateReceiptInput {
+  ingredient_id?: number;
+  received_date?: string;
+  quantity_received?: number;
+  unit_cost_vnd?: number;
+  funding_source?: FundingSource;
+  payment_channel?: PaymentChannel;
+  note?: string | null;
+}
+
+export interface UpdateReceiptResponse {
+  receipt: IngredientReceiptItem;
+  audit_logged: boolean;
+}
+
+export interface DeleteReceiptResponse {
+  deleted: boolean;
+  id: number;
+  receipt_code: string;
+  reversed_cashbook_entry_id: number | null;
+  audit_logged: boolean;
 }
 
 export interface AdjustStockInput {
@@ -153,6 +177,22 @@ export function createIngredientReceipt(payload: CreateReceiptInput): Promise<In
   return apiRequest<IngredientReceiptItem>("/ingredient-receipts", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export function updateIngredientReceipt(
+  id: number,
+  payload: UpdateReceiptInput,
+): Promise<UpdateReceiptResponse> {
+  return apiRequest<UpdateReceiptResponse>(`/ingredient-receipts/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteIngredientReceipt(id: number): Promise<DeleteReceiptResponse> {
+  return apiRequest<DeleteReceiptResponse>(`/ingredient-receipts/${id}`, {
+    method: "DELETE",
   });
 }
 

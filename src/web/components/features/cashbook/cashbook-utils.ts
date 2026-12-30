@@ -30,6 +30,7 @@ export const SOURCE_TYPE_OPTIONS: Array<{ value: CashbookSourceType; label: stri
   { value: "COD_REMITTANCE", label: "Nộp tiền thu hộ" },
   { value: "OPENING_BALANCE", label: "Số dư đầu kỳ" },
   { value: "INGREDIENT_RECEIPT", label: "Nhập kho nguyên liệu" },
+  { value: "INGREDIENT_RECEIPT_REVERSAL", label: "Bù trừ phiếu nhập nguyên liệu" },
 ];
 
 export const SOURCE_TYPE_LABEL: Record<CashbookSourceType, string> = {
@@ -41,6 +42,7 @@ export const SOURCE_TYPE_LABEL: Record<CashbookSourceType, string> = {
   COD_REMITTANCE: "Nộp tiền thu hộ",
   OPENING_BALANCE: "Số dư đầu kỳ",
   INGREDIENT_RECEIPT: "Nhập kho nguyên liệu",
+  INGREDIENT_RECEIPT_REVERSAL: "Bù trừ phiếu nhập nguyên liệu",
 };
 
 export function directionTone(direction: CashbookDirection): BadgeTone {

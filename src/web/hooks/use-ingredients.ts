@@ -7,15 +7,18 @@ import {
   adjustIngredientStock,
   createIngredient,
   createIngredientReceipt,
+  deleteIngredientReceipt,
   fetchIngredientReceipts,
   fetchIngredients,
   fetchIngredientStock,
   updateIngredient,
+  updateIngredientReceipt,
   type AdjustStockInput,
   type CreateReceiptInput,
   type IngredientItem,
   type IngredientReceiptItem,
   type IngredientStockRow,
+  type UpdateReceiptInput,
 } from "@/api/ingredients";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 import { toUiErrorState, type UiActionError } from "@/lib/api-error";
@@ -190,6 +193,10 @@ function buildActions(
       runAction(async () => { const r = await updateIngredient(id, payload); await reloadReference(); return r; }),
     submitCreateReceipt: (payload: CreateReceiptInput) =>
       runAction(async () => { const r = await createIngredientReceipt(payload); await refetch(); return r; }),
+    submitUpdateReceipt: (id: number, payload: UpdateReceiptInput) =>
+      runAction(async () => { const r = await updateIngredientReceipt(id, payload); await refetch(); return r; }),
+    submitDeleteReceipt: (id: number) =>
+      runAction(async () => { const r = await deleteIngredientReceipt(id); await refetch(); return r; }),
     submitAdjustStock: (payload: AdjustStockInput) =>
       runAction(async () => { const r = await adjustIngredientStock(payload); await refetch(); return r; }),
   };

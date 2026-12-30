@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { IngredientAdjustForm } from "@/components/features/ingredients/IngredientAdjustForm";
 import { IngredientCatalogSection } from "@/components/features/ingredients/IngredientCatalogSection";
+import { IngredientReceiptDeleteModal } from "@/components/features/ingredients/IngredientReceiptDeleteModal";
+import { IngredientReceiptEditModal } from "@/components/features/ingredients/IngredientReceiptEditModal";
 import { IngredientReceiptForm } from "@/components/features/ingredients/IngredientReceiptForm";
 import { IngredientReceiptsTable, IngredientStockTable } from "@/components/features/ingredients/IngredientTables";
 import { Alert } from "@/components/ui/Alert";
@@ -25,8 +27,11 @@ export default function IngredientsPage() {
     me, ingredients, stock, receipts, receiptMeta, loading, error, initError,
     params, setParams, isAdmin, canWrite, canView, submitting, refetch, reloadReference,
     submitCreateIngredient, submitUpdateIngredient, submitCreateReceipt, submitAdjustStock,
+    submitUpdateReceipt, submitDeleteReceipt,
   } = state;
   const [notice, setNotice] = useState<string | null>(null);
+  const [editingReceipt, setEditingReceipt] = useState<(typeof receipts)[number] | null>(null);
+  const [deletingReceipt, setDeletingReceipt] = useState<(typeof receipts)[number] | null>(null);
 
   const isBranchLocked = !me?.roles.some((r) => r.scope_type === "GLOBAL");
   const lockedBranchId = String(me?.allowed_branches[0]?.id ?? "");
@@ -126,10 +131,38 @@ export default function IngredientsPage() {
       >
         <div className="flex flex-col" style={{ gap: "var(--space-xl)" }}>
           <IngredientStockTable stock={stock} branchLabel={branchLabel} />
-          <IngredientReceiptsTable receipts={receipts} />
+          <IngredientReceiptsTable
+            receipts={receipts}
+            canWrite={canWrite}
+            onEdit={(receipt) => setEditingReceipt(receipt)}
+            onDelete={(receipt) => setDeletingReceipt(receipt)}
+          />
           <Pagination meta={receiptMeta} disabled={loading} onPageChange={(page) => setParams({ page })} />
         </div>
       </StateView>
+
+      {editingReceipt && (
+        <IngredientReceiptEditModal
+          key={editingReceipt.id}
+          receipt={editingReceipt}
+          ingredients={ingredients}
+          isAdmin={isAdmin}
+          submitting={submitting}
+          onClose={() => setEditingReceipt(null)}
+          onSubmit={submitUpdateReceipt}
+          onSuccess={(msg) => { setNotice(msg); }}
+        />
+      )}
+      {deletingReceipt && (
+        <IngredientReceiptDeleteModal
+          key={deletingReceipt.id}
+          receipt={deletingReceipt}
+          submitting={submitting}
+          onClose={() => setDeletingReceipt(null)}
+          onConfirm={submitDeleteReceipt}
+          onSuccess={() => { setNotice("Đã xóa phiếu nhập kho và ghi bù trừ sổ kho/sổ quỹ."); }}
+        />
+      )}
     </div>
   );
 }

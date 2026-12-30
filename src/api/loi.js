@@ -8,7 +8,7 @@
  *
  * Thêm vào đó: ghi log có cấu trúc (`logger`) và gửi lỗi >= 500 cho Sentry.
  *
- * Nguồn sự thật: docs/bang-ma-loi.md v1.8 — 44 mã (AUTH 6 · VAL 6 · BIZ 27 ·
+ * Nguồn sự thật: docs/bang-ma-loi.md — 45 mã (AUTH 6 · VAL 6 · BIZ 28 ·
  * APP 4 · DB 1). Không tự chế mã mới trong code; thêm mã phải sửa tài liệu trước.
  */
 
@@ -233,7 +233,12 @@ export const ERROR_CATALOG = Object.freeze({
   "BIZ-027": {
     httpStatus: 409,
     message:
-      "Lô nguyên liệu không đủ tồn để điều chỉnh hoặc xuất kho, vui lòng kiểm tra lại số lượng thực tế.",
+      "Lô nguyên liệu không đủ tồn để điều chỉnh/xuất hoặc đã phát sinh xuất dùng nên không thể xóa/giảm dưới phần đã xuất hay đổi nguyên liệu, đơn giá, ngày nhập. Vui lòng kiểm tra lại số lượng thực tế.",
+  },
+  "BIZ-028": {
+    httpStatus: 409,
+    message:
+      "Phiếu nhập kho đã quá 60 phút, không thể xóa hoặc sửa số liệu; bạn chỉ có thể sửa Ghi chú.",
   },
 });
 

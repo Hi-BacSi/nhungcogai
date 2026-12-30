@@ -16,6 +16,7 @@ import { AppError } from "../loi.js";
 import { isValidCalendarYmd, formatLocalDateYmd } from "../lib/date-vn.js";
 import { pickFields, parseSort } from "../lib/query-helpers.js";
 import { assertBranchAccess, resolveAllowedBranchIds } from "../lib/scope.js";
+import { createReceiptMutationHelper } from "./ingredient-receipt-mutation.helper.js";
 
 export const IDENTITY_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
 export const RECIPE_READ_ROLES = [ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.BRANCH_OPS];
@@ -53,6 +54,7 @@ export const RECEIPT_ALLOWED_FIELDS = new Set([
   "payment_channel",
   "note",
   "created_at",
+  "is_within_edit_window",
 ]);
 export const STOCK_SORT_FIELDS = new Set([
   "received_date",
@@ -560,12 +562,22 @@ export function createIngredientService({ ingredientRepository, auditLogReposito
     );
   }
 
+  const receiptMutation = createReceiptMutationHelper({
+    ingredientRepository,
+    auditLogRepository,
+    cashbookRepository,
+    assertAccess,
+    writeRoles: INGREDIENT_STOCK_WRITE_ROLES,
+  });
+
   return {
     listIngredients,
     createIngredient,
     updateIngredient,
     listReceipts,
     createReceipt,
+    updateReceipt: receiptMutation.updateReceipt,
+    deleteReceipt: receiptMutation.deleteReceipt,
     listStock,
     adjustStock,
     // Dùng tạm cho chặng 3b nếu cần đọc thông tin nguyên liệu.

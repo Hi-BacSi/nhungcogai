@@ -9,17 +9,18 @@ export interface IngredientSelectFieldProps {
   ingredients: IngredientItem[];
   isAdmin?: boolean;
   showUnit?: boolean;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }
 
 /** Ô chọn nguyên liệu dùng chung kèm gợi ý tiếng Việt khi danh mục rỗng. */
 export function IngredientSelectField({
-  id, value, ingredients, isAdmin = false, showUnit = false, onChange,
+  id, value, ingredients, isAdmin = false, showUnit = false, disabled = false, onChange,
 }: IngredientSelectFieldProps) {
   const activeIngredients = ingredients.filter((i) => i.is_active);
   return (
     <div className="flex flex-col" style={{ gap: "var(--space-sm)" }}>
-      <Select id={id} label="Nguyên liệu" requiredMark value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select id={id} label="Nguyên liệu" requiredMark value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         <option value="">{activeIngredients.length === 0 ? "Chưa có nguyên liệu nào" : "Chọn nguyên liệu..."}</option>
         {activeIngredients.map((i) => (
           <option key={i.id} value={String(i.id)}>{showUnit ? `${i.name} (${i.unit})` : i.name}</option>
