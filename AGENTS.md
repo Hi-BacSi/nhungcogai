@@ -39,6 +39,6 @@
 - Cấm chép bí mật vào image Docker (layer cũ vẫn giữ tệp dù dòng sau xóa) và cấm chạy container bằng `root`.
 
 ## 6. Trạng thái hiện tại
-- **Đang dừng ở đâu:** Nhánh `feat/cashbook-opening-balance` (cắt từ `main` `b809bc2`, đã gồm PR #62) có 2 commit chưa `git push`: tính năng Mức 2 `UC-31`/`SCR-12` Admin nhập số dư đầu kỳ / bù trừ (`OPENING_BALANCE`, migration `012` `42 → 43` mã `audit_logs`, `107f14c`) và bản ghi nhật ký đóng phiên `docs/nhat-ky/2026-12-29.md` + `AGENTS.md`.
-- **Việc tiếp theo:** `git push -u origin feat/cashbook-opening-balance` mở PR vào `main` sau khi Chủ dự án duyệt; dọn nợ `TD-041`, `TD-040`, `TD-035`–`TD-039`; nộp `sitemap.xml` lên GSC/Bing.
-- **Lưu ý nóng:** Không sửa `001`–`011`; không lộ `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` ra client hay log; không gọi trùng `GET /api/customer-tags`; `OPENING_BALANCE` không tính vào `UC-32`; hỏi xác nhận trước `git push`/đụng DB thật; `npm test`/Playwright/build/git ghi chạy ngoài sandbox; sau Playwright phải `npm run build` lại; không hardcode ngày tuyệt đối trong test.
+- **Đang dừng ở đâu:** `main` (`e6a22ef`, đã merge PR #64 — nâng cấp Mức 2 `UC-31`/`SCR-12` Admin nhập số dư đầu kỳ / bù trừ `OPENING_BALANCE` + Migration `012`, `12/12` migration `001`–`012`, `43` mã `audit_logs`); Staging & Production cùng chạy `e6a22ef` (`3/3` container `(healthy)`, đường lùi Production `ab72737`).
+- **Việc tiếp theo:** đồng bộ tài liệu sau Go-Live trên nhánh docs; dọn nợ `TD-041`, `TD-040`, `TD-035`–`TD-039`; nộp `sitemap.xml` lên GSC/Bing.
+- **Lưu ý nóng:** Không sửa `001`–`012`; không lộ `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` ra client hay log; không gọi trùng `GET /api/customer-tags`; `OPENING_BALANCE` không tính vào `UC-32`; hỏi xác nhận trước `git push`/đụng DB thật; `npm test`/Playwright/build/git ghi chạy ngoài sandbox; sau Playwright phải `npm run build` lại; không hardcode ngày tuyệt đối trong test.
