@@ -889,32 +889,52 @@
 
 ### Phân hệ 6: Tài chính & Báo cáo
 
-#### UC-29 — Ghi nhận chi phí vận hành chi nhánh
+#### UC-29 — Ghi nhận chi phí vận hành chi nhánh *(v1.1, Mức 2 Admin sửa/xóa)*
 
 - **Mã:** `UC-29`
 - **Tên:** Ghi nhận chi phí vận hành chi nhánh
 - **Vai trò:**
-  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — lập phiếu chi trong đúng 1 chi nhánh (nguyên liệu, xăng ship, điện tủ lạnh...). `Kế toán` — duyệt và từ chối phiếu chi **trên đúng 1 chi nhánh được gán** (v1.6 — `1B`/`4A`); cố duyệt/từ chối/xem phiếu chi của chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`. `Chủ shop (Admin)` — toàn quyền, duyệt/từ chối mọi chi nhánh.
-  - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — không truy cập; `Vận hành chi nhánh (Bếp & Kho)` bị chặn duyệt/từ chối phiếu chi; `Vận hành chi nhánh` bị chặn lập phiếu chi cho chi nhánh khác.
+  - **Được phép:** `Vận hành chi nhánh (Bếp & Kho)` — lập phiếu chi trong đúng 1 chi nhánh (nguyên liệu, xăng ship, điện tủ lạnh...). `Kế toán` — duyệt và từ chối phiếu chi **trên đúng 1 chi nhánh được gán** (v1.6 — `1B`/`4A`); cố duyệt/từ chối/xem phiếu chi của chi nhánh khác → `403 AUTH-002` + `audit_logs.AUTH_DENIED`. `Chủ shop (Admin)` — toàn quyền, duyệt/từ chối mọi chi nhánh, và **duy nhất được Sửa / Xóa mềm phiếu chi vận hành ở mọi trạng thái (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`), không giới hạn thời gian**.
+  - **Từ chối:** `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` — không truy cập; `Vận hành chi nhánh (Bếp & Kho)` bị chặn duyệt/từ chối phiếu chi; `Vận hành chi nhánh` bị chặn lập phiếu chi cho chi nhánh khác; **4 vai trò còn lại (`Vận hành chi nhánh`, `Kế toán`, `Sale & CSKH`, `Giao hàng`) bị chặn Sửa / Xóa mềm phiếu chi vận hành** (`403 AUTH-002` + `audit_logs.AUTH_DENIED`).
 - **Luồng chính:**
   1. `Vận hành chi nhánh (Bếp & Kho)` mở màn hình Chi phí chi nhánh và tạo khoản chi mới (phiếu chi).
   2. Chọn danh mục chi phí vận hành: `Tiền xăng tự đi ship`, `Tiền điện tủ lạnh`, `Vật tư phụ / hộp / muỗng`, hoặc `Chi phí vận hành khác`.
   3. Nhập ngày chi, số tiền (VND), nguồn tiền (quỹ chi nhánh hoặc chi riêng), ghi chú và lưu ở trạng thái `Chờ duyệt`.
   4. `Kế toán` duyệt hoặc từ chối phiếu chi. Khi được duyệt, hệ thống ghi nhận khoản chi vào chi phí của đúng chi nhánh đó và trừ quỹ chi nhánh (nếu chi từ quỹ). Mọi thao tác tạo/duyệt/từ chối đều ghi nhật ký thao tác nhạy cảm.
+  5. **Sửa phiếu chi bởi `Chủ shop (Admin)` (`PATCH /api/operating-expenses/:id`):**
+     - **Không giới hạn thời gian** — `Admin` được sửa phiếu chi ở mọi trạng thái (`PENDING_APPROVAL`, `APPROVED`, `REJECTED`). Trường cho phép sửa: `category`, `expense_date`, `amount_vnd`, `funding_source`, `payment_channel`, `note` (tối thiểu 1 trường; khóa `branch_id` — muốn đổi chi nhánh thì xóa mềm rồi tạo mới; **không thay đổi** `status`, `reviewed_by_user_id`, `reviewed_at`, `rejection_reason` để giữ nguyên trạng thái `REJECTED`/`APPROVED`/`PENDING_APPROVAL` và bảo toàn `ck_operating_expenses_reviewed_consistent`, `ck_operating_expenses_rejected_requires_reason`).
+     - **Phiếu `PENDING_APPROVAL` hoặc `REJECTED`:** cập nhật trực tiếp trên `operating_expenses`, **không tác động `cashbook_entries`**.
+     - **Phiếu `APPROVED`:** giữ nguyên dòng `OPERATING_EXPENSE` cũ (`cashbook_entries` append-only); mọi bút toán điều chỉnh chênh lệch dùng `source_type = 'OPERATING_EXPENSE_REVERSAL'` với **`source_id = NULL`** (ghi rõ mã phiếu & `#id` trong `note`) để sửa nhiều lần không đụng `uq_cashbook_entries_source`:
+       - `EXTERNAL_OUT_OF_POCKET → BRANCH_FUND`: khóa `branches FOR UPDATE`, kiểm số dư kênh đích (`409 BIZ-015`), ghi `OUT new_amount_vnd`.
+       - `BRANCH_FUND → EXTERNAL_OUT_OF_POCKET`: ghi `IN old_amount_vnd` (không chặn `BIZ-015`).
+       - Cùng `BRANCH_FUND`, đổi kênh `CASH ↔ BANK_TRANSFER`: khóa `branches FOR UPDATE`, kiểm số dư kênh đích (`409 BIZ-015`), ghi cặp `IN old_amount_vnd` (kênh cũ) + `OUT new_amount_vnd` (kênh mới).
+       - Cùng `BRANCH_FUND` & cùng kênh, tăng số tiền: khóa `branches FOR UPDATE`, kiểm số dư (`409 BIZ-015`), ghi `OUT (new_amount_vnd - old_amount_vnd)`.
+       - Cùng `BRANCH_FUND` & cùng kênh, giảm số tiền: ghi `IN (old_amount_vnd - new_amount_vnd)` (không chặn `BIZ-015`).
+       - Không đổi số tiền/nguồn tiền/kênh tiền hoặc cả cũ & mới đều `EXTERNAL_OUT_OF_POCKET`: không ghi dòng sổ quỹ mới.
+     - Báo cáo lãi lỗ `UC-32` tổng hợp từ `operating_expenses` (`status = 'APPROVED' AND deleted_at IS NULL`) nên tự cập nhật. Ghi `audit_logs.OPERATING_EXPENSE_UPDATED` (`before_value`/`after_value`).
+  6. **Xóa mềm phiếu chi bởi `Chủ shop (Admin)` (`DELETE /api/operating-expenses/:id`):**
+     - **Không giới hạn thời gian**; bọc trong `withTransaction`, khóa dòng phiếu `WHERE id = $1 AND deleted_at IS NULL FOR UPDATE` (chống bấm đúp `DELETE`: yêu cầu sau thấy 0 dòng → `404 APP-002`, không hoàn quỹ 2 lần), đặt `deleted_at = NOW(), updated_at = NOW()` (không đổi `status`/`reviewed_by_user_id`/`reviewed_at`/`rejection_reason`).
+     - **Phiếu `PENDING_APPROVAL` / `REJECTED`:** chỉ đặt `deleted_at = NOW()` và ghi `audit_logs.OPERATING_EXPENSE_DELETED`, **không tác động `cashbook_entries`**.
+     - **Phiếu `APPROVED` dùng `BRANCH_FUND`:** giữ nguyên dòng `OPERATING_EXPENSE` gốc, ghi thêm 1 dòng hoàn quỹ `IN` (`source_type = 'OPERATING_EXPENSE_REVERSAL'`, `source_id = NULL`, `amount_vnd = expense.amount_vnd`, `payment_channel = expense.payment_channel`, ghi mã phiếu & `#id` trong `note`) và **không chặn `BIZ-015`** vì chỉ phát sinh dòng `IN`.
+     - Báo cáo `UC-32` tự trừ khoản chi đã xóa mềm; ghi `audit_logs.OPERATING_EXPENSE_DELETED`.
 - **Luồng ngoại lệ:**
-  - **E1 (Tại bước 3 — Số tiền nhỏ hơn hoặc bằng 0, để trống, hoặc chưa chọn danh mục chi):** Hệ thống báo lỗi tại từng trường thiếu và không cho lưu, để không làm sai báo cáo lãi lỗ.
-  - **E2 (Tại bước 3 — Ngày chi để trống hoặc nằm trong tương lai):** Hệ thống báo lỗi và yêu cầu chọn ngày chi không vượt quá hôm nay.
-  - **E3 (Tại bước 3 — Số tiền chi vượt quá số dư quỹ hiện tại của chi nhánh):** Hệ thống hiển thị cảnh báo số dư quỹ không đủ và yêu cầu chọn nguồn tiền khác trước khi lưu.
-  - **E4 (Tại bước 4 — `Kế toán` từ chối phiếu chi nhưng bỏ trống lý do):** Hệ thống chặn xác nhận từ chối và yêu cầu nhập lý do.
+  - **E1 (Tại bước 3 — Số tiền nhỏ hơn hoặc bằng 0, để trống, hoặc chưa chọn danh mục chi):** Hệ thống báo lỗi tại từng trường thiếu và không cho lưu, để không làm sai báo cáo lãi lỗ (`400 VAL-001`, `422 VAL-003`, `422 VAL-004`).
+  - **E2 (Tại bước 3 — Ngày chi để trống hoặc nằm trong tương lai):** Hệ thống báo lỗi và yêu cầu chọn ngày chi không vượt quá hôm nay (`400 VAL-001` / `422 VAL-004`).
+  - **E3 (Tại bước 3 — Số tiền chi vượt quá số dư quỹ hiện tại của chi nhánh):** Hệ thống hiển thị cảnh báo số dư quỹ không đủ và yêu cầu chọn nguồn tiền khác trước khi lưu (`409 BIZ-015`).
+  - **E4 (Tại bước 4 — `Kế toán` từ chối phiếu chi nhưng bỏ trống lý do):** Hệ thống chặn xác nhận từ chối và yêu cầu nhập lý do (`422 BIZ-010`).
   - **E5 (Tại bước 1 — `Vận hành chi nhánh (Bếp & Kho)` lập phiếu chi cho chi nhánh ngoài phạm vi):** Hệ thống từ chối kèm mã `AUTH-002` và phiếu chi không được tạo.
   - **E6 (Tại bước 4 — Duyệt/từ chối phiếu chi bởi chức vụ không có quyền hoặc sai chi nhánh):** `Vận hành chi nhánh (Bếp & Kho)`, `Sale & CSKH`, `Giao hàng (Shipper nội bộ)` cố duyệt/từ chối, hoặc `Kế toán` chi nhánh Sài Gòn cố duyệt/từ chối phiếu chi Bảo Lộc → hệ thống từ chối kèm mã `AUTH-002` + `audit_logs.AUTH_DENIED`; chỉ `Kế toán` (đúng chi nhánh) và `Chủ shop (Admin)` được duyệt.
   - **E7 (Tại bước 1 — Cuối tháng, chi nhánh chưa có phiếu chi nào thuộc danh mục `Tiền điện tủ lạnh` hoặc `Tiền xăng tự đi ship`):** Đầu màn hình Chi phí chi nhánh hiển thị thông báo cảnh báo `Tháng này chưa ghi nhận chi phí điện/xăng`.
+  - **E8 (Tại bước 5–6 — Không phải `Admin` cố Sửa/Xóa phiếu chi):** `BRANCH_OPS`, `ACCOUNTANT`, `SALE_CSKH`, `SHIPPER` → `403 AUTH-002` + `audit_logs.AUTH_DENIED`, dữ liệu không đổi.
+  - **E9 (Tại bước 5–6 — Sửa phiếu `APPROVED` phát sinh `OUT` mới vượt số dư kênh quỹ, hoặc bấm đúp `DELETE`):** khóa `branches FOR UPDATE`; số dư kênh đích không đủ cho `OUT` phát sinh → `409 BIZ-015`, không thay đổi dữ liệu (riêng xóa mềm / giảm chi / đổi sang chi ngoài quỹ chỉ sinh `IN` không chặn `BIZ-015`); nếu gửi đồng thời 2 yêu cầu `DELETE` (`Promise.all`), yêu cầu sau thấy `deleted_at IS NOT NULL` → `404 APP-002`, không hoàn quỹ 2 lần.
 - **Tiêu chí chấp nhận:**
   - **TC-115:** Khi `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn lập phiếu chi `Tiền xăng tự đi ship` 150.000 VND và `Kế toán` duyệt thì số dư quỹ Sài Gòn giảm đúng 150.000 VND và tổng chi phí vận hành Sài Gòn tăng đúng 150.000 VND.
   - **TC-116:** Khi `Vận hành chi nhánh (Bếp & Kho)` nhập số tiền chi phí bằng 0 hoặc số âm thì hệ thống từ chối lưu; khi `Sale & CSKH` cố duyệt một phiếu chi thì hệ thống từ chối kèm mã `AUTH-002` và phiếu vẫn ở trạng thái `Chờ duyệt`.
   - **TC-117:** Khi `Vận hành chi nhánh (Bếp & Kho)` phạm vi Sài Gòn cố lập phiếu chi cho Bảo Lộc thì hệ thống từ chối kèm mã `AUTH-002` và phiếu chi không được tạo.
   - **TC-118:** Khi `Kế toán` bấm từ chối một phiếu chi mà bỏ trống lý do thì hệ thống chặn xác nhận, hiển thị lỗi tại trường lý do và phiếu vẫn ở trạng thái `Chờ duyệt`.
   - **TC-119:** Khi bước sang ngày cuối tháng mà chi nhánh chưa có phiếu chi nào thuộc danh mục `Tiền điện tủ lạnh` hoặc `Tiền xăng tự đi ship` trong tháng thì màn hình Chi phí chi nhánh hiển thị thông báo cảnh báo `Tháng này chưa ghi nhận chi phí điện/xăng`.
+  - **TC-119a:** Khi `Admin` sửa/xóa mềm phiếu `APPROVED` dùng `BRANCH_FUND` (kể cả sửa nhiều lần, đổi `BRANCH_FUND ↔ EXTERNAL_OUT_OF_POCKET`, đổi kênh `CASH ↔ BANK_TRANSFER`, hoặc xóa mềm): dòng `OPERATING_EXPENSE` cũ giữ nguyên, bút toán bù trừ/hoàn quỹ dùng `OPERATING_EXPENSE_REVERSAL` (`source_id = NULL`), `UC-32` tự cập nhật, ghi `OPERATING_EXPENSE_UPDATED` / `OPERATING_EXPENSE_DELETED`; sửa làm tăng chi/đổi kênh vượt số dư quỹ trả `409 BIZ-015`; bấm đúp `DELETE` chỉ hoàn quỹ 1 lần và yêu cầu thứ 2 trả `404 APP-002`.
+  - **TC-119b:** Khi `Admin` sửa/xóa mềm phiếu `PENDING_APPROVAL` hoặc `REJECTED` (không giới hạn thời gian) không tạo dòng `cashbook_entries`, phiếu `REJECTED` sau sửa vẫn giữ nguyên trạng thái `REJECTED`; 4 vai trò `BRANCH_OPS`, `ACCOUNTANT`, `SALE_CSKH`, `SHIPPER` gọi `PATCH`/`DELETE` trả `403 AUTH-002` + `audit_logs.AUTH_DENIED`.
 
 ---
 

@@ -70,6 +70,25 @@ export interface CreateOperatingExpensePayload {
   note?: string | null;
 }
 
+export interface UpdateOperatingExpensePayload {
+  category?: OperatingExpenseCategory;
+  expense_date?: string;
+  amount_vnd?: number;
+  funding_source?: OperatingExpenseFundingSource;
+  payment_channel?: PaymentChannel;
+  note?: string | null;
+}
+
+export interface UpdateOperatingExpenseResponse extends OperatingExpenseItem {
+  reversal_cashbook_entry_ids?: number[];
+}
+
+export interface DeleteOperatingExpenseResponse {
+  id: number | string;
+  deleted: boolean;
+  reversal_cashbook_entry_id?: number | string | null;
+}
+
 export function fetchOperatingExpenses(
   params: OperatingExpenseListParams = {},
 ): Promise<OperatingExpenseListResponse> {
@@ -113,5 +132,23 @@ export function rejectOperatingExpense(
   return apiRequest<OperatingExpenseItem>(`/operating-expenses/${expenseId}/reject`, {
     method: "POST",
     body: JSON.stringify({ reason }),
+  });
+}
+
+export function updateOperatingExpense(
+  expenseId: number | string,
+  payload: UpdateOperatingExpensePayload,
+): Promise<UpdateOperatingExpenseResponse> {
+  return apiRequest<UpdateOperatingExpenseResponse>(`/operating-expenses/${expenseId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteOperatingExpense(
+  expenseId: number | string,
+): Promise<DeleteOperatingExpenseResponse> {
+  return apiRequest<DeleteOperatingExpenseResponse>(`/operating-expenses/${expenseId}`, {
+    method: "DELETE",
   });
 }

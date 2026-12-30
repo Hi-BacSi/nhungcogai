@@ -6,14 +6,19 @@ import { getMe, type MeResponse } from "@/api/auth";
 import {
   approveOperatingExpense,
   createOperatingExpense,
+  deleteOperatingExpense,
   fetchOperatingExpenses,
   rejectOperatingExpense,
+  updateOperatingExpense,
   type CreateOperatingExpensePayload,
+  type DeleteOperatingExpenseResponse,
   type OperatingExpenseCategory,
   type OperatingExpenseItem,
   type OperatingExpenseListParams,
   type OperatingExpenseStatus,
   type OperatingExpenseSummary,
+  type UpdateOperatingExpensePayload,
+  type UpdateOperatingExpenseResponse,
 } from "@/api/operating-expenses";
 import type { PaginationMeta } from "@/components/ui/Pagination";
 import { toUiErrorState, type UiActionError } from "@/lib/api-error";
@@ -58,8 +63,10 @@ export function useOperatingExpenses(
   const [summary, setSummary] = useState<OperatingExpenseSummary>(DEFAULT_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UiErrorState | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -102,6 +109,7 @@ export function useOperatingExpenses(
     roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT") || roleCodes.has("BRANCH_OPS");
   const canCreate = roleCodes.has("ADMIN") || roleCodes.has("BRANCH_OPS");
   const canReview = roleCodes.has("ADMIN") || roleCodes.has("ACCOUNTANT");
+  const isAdmin = roleCodes.has("ADMIN");
 
   const refetch = useCallback(async () => {
     if (!me || !canView) {
@@ -191,6 +199,65 @@ export function useOperatingExpenses(
     [refetch],
   );
 
+  const updateExpense = useCallback(
+    async (
+      expenseId: number | string,
+      payload: UpdateOperatingExpensePayload,
+    ): Promise<
+      | { ok: true; data: UpdateOperatingExpenseResponse }
+      | { ok: false; error: UiErrorState }
+    > => {
+      if (submittingRef.current) {
+        return {
+          ok: false,
+          error: { code: null, message: "Yêu cầu đang được xử lý, vui lòng chờ." },
+        };
+      }
+      submittingRef.current = true;
+      setSubmitting(true);
+      try {
+        const updated = await updateOperatingExpense(expenseId, payload);
+        await refetch();
+        return { ok: true, data: updated };
+      } catch (err) {
+        return { ok: false, error: toUiErrorState(err) };
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [refetch],
+  );
+
+  const deleteExpense = useCallback(
+    async (
+      expenseId: number | string,
+    ): Promise<
+      | { ok: true; data: DeleteOperatingExpenseResponse }
+      | { ok: false; error: UiErrorState }
+    > => {
+      if (submittingRef.current) {
+        return {
+          ok: false,
+          error: { code: null, message: "Yêu cầu đang được xử lý, vui lòng chờ." },
+        };
+      }
+      submittingRef.current = true;
+      setSubmitting(true);
+      try {
+        const deleted = await deleteOperatingExpense(expenseId);
+        await refetch();
+        return { ok: true, data: deleted };
+      } catch (err) {
+        return { ok: false, error: toUiErrorState(err) };
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [refetch],
+  );
+
   return {
     me,
     roleCodes,
@@ -200,6 +267,8 @@ export function useOperatingExpenses(
     canView,
     canCreate,
     canReview,
+    isAdmin,
+    submitting,
     items,
     meta,
     summary,
@@ -212,6 +281,8 @@ export function useOperatingExpenses(
     createExpense,
     approveExpense,
     rejectExpense,
+    updateExpense,
+    deleteExpense,
     reloadMe: loadMe,
   };
 }
