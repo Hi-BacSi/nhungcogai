@@ -40,7 +40,7 @@
 | Đợt | Thứ tự Use Case | Nội dung khép vòng & Màn hình |
 |---|---|---|
 | **v1.1 — Bước 1** | `UC-07` | Ghi nhận hao hụt / xuất không thu tiền theo lô (`SCR-11` `/hao-hut`), trừ tồn lô + ghi nhật ký thao tác nhạy cảm. |
-| **v1.1 — Bước 2** | `UC-31` | Sổ quỹ thu chi chi nhánh (tách Tiền mặt / Chuyển khoản), gom dòng tiền tự động và nộp tiền thu hộ của Shipper (`SCR-12` `/quy-chi-nhanh`). |
+| **v1.1 — Bước 2** | `UC-31` | Sổ quỹ thu chi chi nhánh (tách Tiền mặt / Chuyển khoản), gom dòng tiền tự động và nộp tiền thu hộ của Shipper (`SCR-12` `/quy-chi-nhanh`); nâng cấp Mức 2 (2026-12-29): `Admin` nhập nhiều lần số dư đầu kỳ / bù trừ `OPENING_BALANCE` (`IN`/`OUT`, bắt buộc lý do, chặn sửa tay `E7`, không tính vào `UC-32`, Migration `012`). |
 | **v1.1 — Bước 3** | `UC-29` | Lập phiếu chi vận hành chi nhánh (`Vận hành`), duyệt/từ chối (`Kế toán`/`Admin`), trừ quỹ khi duyệt (`SCR-13` `/chi-phi`). |
 | **v1.1 — Bước 4** | `UC-30` | Ghi nhận & phân bổ chi phí marketing theo chi nhánh (`Admin`/`Kế toán`, `SCR-14` `/chi-phi-marketing`). |
 | **v1.1 — Đóng nợ** | `UC-32` | Cập nhật công thức lãi lỗ (`SCR-09`) gồm hao hụt + vận hành + marketing thực tế, đóng `TD-002`. |

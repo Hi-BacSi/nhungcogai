@@ -78,7 +78,7 @@ Soạn & giao FEFO → Thu tiền → Xem báo cáo lãi lỗ.**
 | Thứ tự | Mã | Hạng mục | Màn hình | Lý do vào đợt v1.1 |
 |---|---|---|---|---|
 | 1 | `UC-07` | Ghi nhận hao hụt và xuất không thu tiền | `SCR-11` (`/hao-hut`) | Khớp tồn kho tủ lạnh thực tế và đưa thiệt hại (giá vốn lô) vào lãi lỗ `UC-32`. |
-| 2 | `UC-31` | Theo dõi thu chi quỹ chi nhánh | `SCR-12` (`/quy-chi-nhanh`) | Gom dòng tiền vào/ra (đơn thu, nguyên liệu, phiếu chi, marketing) và đối soát nộp tiền thu hộ của Shipper; làm nền cho `UC-29`. |
+| 2 | `UC-31` | Theo dõi thu chi quỹ chi nhánh | `SCR-12` (`/quy-chi-nhanh`) | Gom dòng tiền vào/ra (đơn thu, nguyên liệu, phiếu chi, marketing) và đối soát nộp tiền thu hộ của Shipper; làm nền cho `UC-29`; nâng cấp Mức 2 (2026-12-29): `Admin` nhập nhiều lần số dư đầu kỳ / bù trừ `OPENING_BALANCE` (`IN`/`OUT`, bắt buộc lý do, chặn sửa tay `E7`, không tính vào `UC-32`, Migration `012`). |
 | 3 | `UC-29` | Ghi nhận chi phí vận hành chi nhánh | `SCR-13` (`/chi-phi`) | Lập phiếu chi vận hành (xăng ship, điện tủ lạnh, vật tư phụ) và duyệt/từ chối trừ quỹ chi nhánh. |
 | 4 | `UC-30` | Ghi nhận chi phí marketing theo chi nhánh | `SCR-14` (`/chi-phi-marketing`) | Phân bổ chi phí quảng cáo, tem nhãn, bao bì cho từng chi nhánh vào lãi lỗ `UC-32`. |
 | Sau cùng | `UC-32` | Cập nhật công thức báo cáo lãi lỗ | `SCR-09` (`/bao-cao`) | Đưa hao hụt (`UC-07`), vận hành (`UC-29`), marketing (`UC-30`) vào công thức lãi ròng và đóng `TD-002`. |

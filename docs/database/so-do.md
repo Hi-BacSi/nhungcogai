@@ -1054,13 +1054,13 @@ erDiagram
 
 ---
 
-## 5I. Kế hoạch file migration mới cho nhập số dư đầu kỳ sổ quỹ (`012_v1_1_cashbook_opening_balance`, không sửa `001`–`011`)
+## 5I. Migration đã triển khai cho nhập số dư đầu kỳ sổ quỹ (`012_v1_1_cashbook_opening_balance`, không sửa `001`–`011`)
 
 > **Ràng buộc tương thích ngược:** giữ nguyên tuyệt đối `001`–`011`. Migration `012` **không thêm bảng hoặc cột mới** (giữ nguyên **31 bảng** và nguyên cấu trúc `cashbook_entries`, vì `source_type = 'OPENING_BALANCE'` và `direction IN ('IN', 'OUT')` đã có sẵn từ migration `003`); chỉ mở rộng `ck_audit_logs_action_type` từ 42 lên **43 mã** (`+CASHBOOK_OPENING_BALANCE`) để ghi nhật ký thao tác nhập số dư đầu kỳ / bù trừ.
 
 - **Tệp `src/api/db/migrations/012_v1_1_cashbook_opening_balance.up.sql`:** `ALTER TABLE audit_logs` thay `ck_audit_logs_action_type` mở rộng 42 → **43 mã** (`+CASHBOOK_OPENING_BALANCE`).
 - **Tệp `src/api/db/migrations/012_v1_1_cashbook_opening_balance.down.sql`:** khôi phục `ck_audit_logs_action_type` về 42 mã (tương thích ngược 100%).
-- **Kiểm chứng:** chạy `up → down → up` trên PostgreSQL 16 tạm (`11 → 12 → 11 → 12` migration), xác nhận vẫn 31 bảng nghiệp vụ và 43 mã `audit_logs`.
+- **Kiểm chứng:** đã chạy `up → down → re-up` trên PostgreSQL 16 tạm (`11 → 12 → 11 → 12` migration), xác nhận vẫn 31 bảng nghiệp vụ và 43 mã `audit_logs`; đã áp dụng thành công trên Production (`12/12` migration, `43` mã `ck_audit_logs_action_type`, 2026-12-29).
 
 ---
 
@@ -1118,5 +1118,5 @@ erDiagram
 | 2026-12-23 | **Nâng lên v1.6 (`ACCOUNTANT` bắt buộc 1 chi nhánh — `1B`/`6A`):** cập nhật `roles` (`ACCOUNTANT`: `is_global_scope_required = false`, `is_single_branch_required = true`); chuyển các dòng `user_branch_roles` đang hoạt động có `ACCOUNTANT / GLOBAL` sang `BRANCH / SG`; vẫn **24 bảng**, tạo `009_v1_6_accountant_branch_scope.{up,down}.sql` idempotent tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-24 | **Nâng lên v1.7 (Kho nguyên liệu & Định mức công thức — `1B–8A`):** thêm 6 bảng (`ingredients`, `ingredient_receipts`, `ingredient_stock_movements`, `product_recipes`, `recipe_items`, `production_batch_ingredients`) → **30 bảng**; mở rộng `production_batches` (`recipe_id`, `ingredient_cost_source`, `funding_source = INGREDIENT_STOCK`), `cashbook_entries` (`INGREDIENT_RECEIPT`), `audit_logs` 35 → **40 mã**; tạo `010_v1_7_ingredient_inventory_recipes.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-29 | **Nâng cấp danh mục nhãn khách hàng dùng chung (`UC-35`, Mức 2):** thêm bảng `customer_tags` (30 → **31 bảng**), seed 8 nhãn chuẩn, ràng buộc `uq_customer_tags_name_active` (`LOWER(TRIM(name))`) + `idx_customer_tags_active_name`; giữ nguyên `customers.tags TEXT[]`; mở rộng `ck_audit_logs_action_type` 40 → **42 mã** (`CUSTOMER_TAG_CREATED`, `CUSTOMER_TAG_UPDATED`); tạo `011_v1_3_customer_tags.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
-| 2026-12-29 | **Nhập số dư đầu kỳ / bù trừ sổ quỹ (`UC-31`, Mức 2):** giữ nguyên 31 bảng và `cashbook_entries` (`source_type = 'OPENING_BALANCE'` đã có sẵn), mở rộng `ck_audit_logs_action_type` 42 → **43 mã** (`CASHBOOK_OPENING_BALANCE`); kế hoạch `012_v1_1_cashbook_opening_balance.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
+| 2026-12-29 | **Nhập số dư đầu kỳ / bù trừ sổ quỹ (`UC-31`, Mức 2):** giữ nguyên 31 bảng và `cashbook_entries` (`source_type = 'OPENING_BALANCE'` đã có sẵn), mở rộng `ck_audit_logs_action_type` 42 → **43 mã** (`CASHBOOK_OPENING_BALANCE`); tạo và áp dụng `012_v1_1_cashbook_opening_balance.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
 | 2026-12-30 | **Sửa/xóa mềm phiếu nhập kho trong 60 phút (`UC-38`, Mức 2):** giữ nguyên 31 bảng, mở rộng `ck_audit_logs_action_type` 43 → **45 mã** (`+INGREDIENT_RECEIPT_UPDATED`, `+INGREDIENT_RECEIPT_DELETED`) và `ck_cashbook_entries_source_type` (`+INGREDIENT_RECEIPT_REVERSAL`); lập kế hoạch `013_v1_7_ingredient_receipt_edit_delete.{up,down}.sql` thuần bổ sung tương thích ngược 100% | [ADR 001](../adr/001-chon-cong-nghe.md) |
